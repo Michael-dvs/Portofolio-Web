@@ -1,4 +1,5 @@
 ---
+import Icon from '@/components/shared/Icon.astro';
 import type { Profile } from '@/lib/content/schema';
 
 interface Props {
@@ -21,15 +22,24 @@ const { profile } = Astro.props;
 
       <dl class="about-facts">
         <div class="about-fact">
-          <dt>Location</dt>
+          <dt class="about-fact__label">
+            <Icon name="map-pin" size={15} class="about-fact__icon" />
+            <span>Location</span>
+          </dt>
           <dd>{profile.contact.location}</dd>
         </div>
         <div class="about-fact">
-          <dt>Institution</dt>
+          <dt class="about-fact__label">
+            <Icon name="building" size={15} class="about-fact__icon" />
+            <span>Institution</span>
+          </dt>
           <dd>{profile.education.institution}</dd>
         </div>
         <div class="about-fact">
-          <dt>Academic standing</dt>
+          <dt class="about-fact__label">
+            <Icon name="graduation-cap" size={15} class="about-fact__icon" />
+            <span>Academic standing</span>
+          </dt>
           <dd>GPA {profile.education.gpa}</dd>
         </div>
       </dl>
@@ -54,29 +64,38 @@ const { profile } = Astro.props;
 
   .about-facts {
     margin-top: var(--space-8);
-    padding-top: var(--space-6);
-    border-top: 1px solid var(--color-border);
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-5);
+    gap: var(--space-4);
   }
 
   .about-fact {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-5);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
   }
 
-  .about-fact dt {
+  .about-fact__label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     font-size: var(--text-caption);
     font-weight: 500;
     color: var(--color-text-muted);
   }
 
+  .about-fact__icon {
+    color: var(--color-accent);
+  }
+
   .about-fact dd {
     margin: 0;
     font-size: var(--text-meta);
-    font-weight: 600;
+    font-weight: 650;
     color: var(--color-text);
   }
 
@@ -90,7 +109,7 @@ const { profile } = Astro.props;
   @media (max-width: 639px) {
     .about-facts {
       grid-template-columns: 1fr;
-      gap: var(--space-4);
+      gap: var(--space-3);
     }
   }
 </style>

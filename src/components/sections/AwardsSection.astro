@@ -1,4 +1,5 @@
 ---
+import Icon from '@/components/shared/Icon.astro';
 import type { Innovation } from '@/lib/content/schema';
 
 interface Props {
@@ -20,7 +21,12 @@ const supportingDelegates = innovations.slice(1);
       leadAward && (
         <article class="award-highlight">
           <div class="award-highlight__meta">
-            <p class="award-highlight__badge">{leadAward.outcomeLabel}</p>
+            <div class="award-highlight__badge-row">
+              <span class="award-highlight__icon">
+                <Icon name="trophy" size={18} />
+              </span>
+              <p class="award-highlight__badge">{leadAward.outcomeLabel}</p>
+            </div>
             <p class="meta-label">
               {leadAward.dateLabel} · {leadAward.organization}
             </p>
@@ -37,7 +43,8 @@ const supportingDelegates = innovations.slice(1);
             {leadAward.detail && (
               <div class="award-highlight__action">
                 <a href={`/innovation/${leadAward.slug}`} class="action-link">
-                  Explore {leadAward.title}
+                  <span>Explore {leadAward.title}</span>
+                  <Icon name="arrow-right" size={16} />
                 </a>
               </div>
             )}
@@ -52,7 +59,12 @@ const supportingDelegates = innovations.slice(1);
           {supportingDelegates.map((entry) => (
             <li class="delegate-row">
               <div class="delegate-row__main">
-                <h3 class="delegate-row__title">{entry.outcomeLabel}</h3>
+                <div class="delegate-row__title-wrap">
+                  <span class="delegate-row__icon">
+                    <Icon name="award" size={16} />
+                  </span>
+                  <h3 class="delegate-row__title">{entry.outcomeLabel}</h3>
+                </div>
                 <p class="delegate-row__desc">
                   {entry.eventName} · {entry.subtitle ?? entry.summary}
                 </p>
@@ -62,7 +74,8 @@ const supportingDelegates = innovations.slice(1);
                   href={`/projects/${entry.relatedProjectSlug}`}
                   class="action-link delegate-row__link"
                 >
-                  View Windexer case study
+                  <span>View Windexer case study</span>
+                  <Icon name="arrow-right" size={16} />
                 </a>
               )}
             </li>
@@ -72,7 +85,10 @@ const supportingDelegates = innovations.slice(1);
     }
 
     <div class="awards-footer">
-      <a href="/innovation" class="btn-secondary">Explore research &amp; innovation</a>
+      <a href="/innovation" class="btn-secondary">
+        <span>Explore research &amp; innovation</span>
+        <Icon name="arrow-right" size={16} />
+      </a>
     </div>
   </div>
 </section>
@@ -82,8 +98,28 @@ const supportingDelegates = innovations.slice(1);
     display: grid;
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
     gap: var(--space-6) clamp(2rem, 5vw, 5rem);
-    padding-block: var(--space-8);
-    border-top: 1px solid var(--color-border);
+    padding: var(--space-8);
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+  }
+
+  .award-highlight__badge-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .award-highlight__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-control);
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
+    flex-shrink: 0;
   }
 
   .award-highlight__badge {
@@ -94,7 +130,8 @@ const supportingDelegates = innovations.slice(1);
   }
 
   .award-highlight__meta .meta-label {
-    margin-top: var(--space-2);
+    margin-top: var(--space-3);
+    padding-left: calc(34px + var(--space-3));
   }
 
   .award-highlight__title {
@@ -125,6 +162,7 @@ const supportingDelegates = innovations.slice(1);
   }
 
   .delegate-list {
+    margin-top: var(--space-6);
     border-top: 1px solid var(--color-border);
   }
 
@@ -138,6 +176,17 @@ const supportingDelegates = innovations.slice(1);
     border-bottom: 1px solid var(--color-border);
   }
 
+  .delegate-row__title-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .delegate-row__icon {
+    color: var(--color-accent);
+    display: inline-flex;
+  }
+
   .delegate-row__title {
     font-size: 1rem;
     font-weight: 650;
@@ -146,6 +195,7 @@ const supportingDelegates = innovations.slice(1);
 
   .delegate-row__desc {
     margin-top: var(--space-1);
+    padding-left: calc(16px + var(--space-2));
     font-size: var(--text-meta);
     color: var(--color-text-secondary);
   }
@@ -158,6 +208,7 @@ const supportingDelegates = innovations.slice(1);
     .award-highlight {
       grid-template-columns: 1fr;
       gap: var(--space-4);
+      padding: var(--space-6);
     }
   }
 </style>

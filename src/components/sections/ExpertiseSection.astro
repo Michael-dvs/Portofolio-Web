@@ -1,4 +1,6 @@
 ---
+import Icon from '@/components/shared/Icon.astro';
+import type { IconName } from '@/lib/ui/icons';
 import type { ExpertiseGroup, Project } from '@/lib/content/schema';
 
 interface Props {
@@ -8,6 +10,15 @@ interface Props {
 
 const { groups, projects } = Astro.props;
 const projectTitleBySlug = new Map(projects.map((p) => [p.slug, p.title]));
+
+const iconByKey: Record<string, IconName> = {
+  'EX-BACKEND': 'code',
+  'EX-AI': 'cpu',
+  'EX-RELIABILITY': 'activity',
+  'EX-FRONTEND': 'layers',
+  'EX-DATA': 'database',
+  'EX-AUTOMATION': 'workflow',
+};
 ---
 
 <section id="expertise" class="section section--bordered">
@@ -21,29 +32,43 @@ const projectTitleBySlug = new Map(projects.map((p) => [p.slug, p.title]));
 
     <div class="expertise-grid">
       {
-        groups.map((group) => (
-          <div class="expertise-item">
-            <h3 class="expertise-item__title">{group.label}</h3>
-            <p class="expertise-item__tech">{group.technologies.join(', ')}</p>
-            <p class="expertise-item__evidence">
-              {group.evidenceProjectSlugs.length > 0 ? (
-                <>
-                  <span class="expertise-item__context-label">Applied in:</span>{' '}
-                  {group.evidenceProjectSlugs.map((slug, idx) => (
-                    <>
-                      <a href={`/projects/${slug}`} class="expertise-link">
-                        {projectTitleBySlug.get(slug) ?? slug}
-                      </a>
-                      {idx < group.evidenceProjectSlugs.length - 1 && ', '}
-                    </>
-                  ))}
-                </>
-              ) : (
-                <span>{group.evidenceNote}</span>
-              )}
-            </p>
-          </div>
-        ))
+        groups.map((group) => {
+          const iconName: IconName = iconByKey[group.sourceKey] ?? 'code';
+          return (
+            <article class="expertise-card">
+              <div class="expertise-card__header">
+                <span class="expertise-card__icon">
+                  <Icon name={iconName} size={18} />
+                </span>
+                <h3 class="expertise-card__title">{group.label}</h3>
+              </div>
+
+              <ul class="expertise-card__tech-list" aria-label={`${group.label} technologies`}>
+                {group.technologies.map((tech) => (
+                  <li class="expertise-card__tech-chip">{tech}</li>
+                ))}
+              </ul>
+
+              <p class="expertise-card__evidence">
+                {group.evidenceProjectSlugs.length > 0 ? (
+                  <>
+                    <span class="expertise-card__context-label">Applied in:</span>{' '}
+                    {group.evidenceProjectSlugs.map((slug, idx) => (
+                      <>
+                        <a href={`/projects/${slug}`} class="expertise-link">
+                          {projectTitleBySlug.get(slug) ?? slug}
+                        </a>
+                        {idx < group.evidenceProjectSlugs.length - 1 && ', '}
+                      </>
+                    ))}
+                  </>
+                ) : (
+                  <span>{group.evidenceNote}</span>
+                )}
+              </p>
+            </article>
+          );
+        })
       }
     </div>
   </div>
@@ -53,42 +78,76 @@ const projectTitleBySlug = new Map(projects.map((p) => [p.slug, p.title]));
   .expertise-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-10) clamp(2rem, 4vw, 3.5rem);
+    gap: var(--space-5);
   }
 
-  .expertise-item {
-    padding-top: var(--space-5);
-    border-top: 1px solid var(--color-border);
+  .expertise-card {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-6);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
   }
 
-  .expertise-item__title {
+  .expertise-card__header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .expertise-card__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-control);
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
+    flex-shrink: 0;
+  }
+
+  .expertise-card__title {
     font-size: 1.0625rem;
     font-weight: 700;
     line-height: 1.3;
     color: var(--color-text);
   }
 
-  .expertise-item__tech {
-    margin-top: var(--space-3);
-    font-size: var(--text-body);
-    line-height: 1.65;
-    color: var(--color-text-secondary);
+  .expertise-card__tech-list {
+    margin-top: var(--space-5);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
-  .expertise-item__evidence {
-    margin-top: var(--space-3);
+  .expertise-card__tech-chip {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--color-text);
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: 0.25rem 0.625rem;
+    line-height: 1.4;
+  }
+
+  .expertise-card__evidence {
+    margin-top: auto;
+    padding-top: var(--space-5);
     font-size: var(--text-caption);
     line-height: 1.5;
     color: var(--color-text-muted);
   }
 
-  .expertise-item__context-label {
+  .expertise-card__context-label {
     font-weight: 500;
   }
 
   .expertise-link {
     color: var(--color-accent);
-    font-weight: 500;
+    font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
@@ -102,7 +161,7 @@ const projectTitleBySlug = new Map(projects.map((p) => [p.slug, p.title]));
   @media (max-width: 639px) {
     .expertise-grid {
       grid-template-columns: 1fr;
-      gap: var(--space-8);
+      gap: var(--space-4);
     }
   }
 </style>

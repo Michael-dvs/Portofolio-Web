@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
+import Icon from '@/components/shared/Icon.astro';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import type { Project, PublicAsset } from '@/lib/content/schema';
 
@@ -54,12 +55,18 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
               <h3 class="work-lead__title">{leadProject.title}</h3>
               <p class="work-lead__headline">{leadProject.headline}</p>
               <p class="work-lead__desc">{leadProject.shortDescription}</p>
-              <p class="work-stack-line">{leadProject.stack.slice(0, 4).join(' · ')}</p>
+
+              <ul class="work-chip-list" aria-label={`${leadProject.title} technology stack`}>
+                {leadProject.stack.slice(0, 4).map((tech) => (
+                  <li class="work-chip">{tech}</li>
+                ))}
+              </ul>
 
               <div class="work-actions">
                 {leadProject.detail ? (
                   <a href={`/projects/${leadProject.slug}`} class="action-link">
-                    Explore project<span class="sr-only">: {leadProject.title}</span>
+                    <span>Explore project<span class="sr-only">: {leadProject.title}</span></span>
+                    <Icon name="arrow-right" size={16} />
                   </a>
                 ) : (
                   leadProject.repositoryUrl && (
@@ -69,8 +76,8 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      View repository
-                      <span class="sr-only"> for {leadProject.title} (opens in new tab)</span>
+                      <span>View repository<span class="sr-only"> for {leadProject.title} (opens in new tab)</span></span>
+                      <Icon name="arrow-up-right" size={16} />
                     </a>
                   )
                 )}
@@ -82,8 +89,8 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    GitHub
-                    <span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span>
+                    <span>GitHub<span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span></span>
+                    <Icon name="arrow-up-right" size={15} />
                   </a>
                 )}
               </div>
@@ -120,12 +127,18 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
               <h3 class="work-split__title">{secondProject.title}</h3>
               <p class="work-split__headline">{secondProject.headline}</p>
               <p class="work-split__desc">{secondProject.shortDescription}</p>
-              <p class="work-stack-line">{secondProject.stack.slice(0, 4).join(' · ')}</p>
+
+              <ul class="work-chip-list" aria-label={`${secondProject.title} technology stack`}>
+                {secondProject.stack.slice(0, 4).map((tech) => (
+                  <li class="work-chip">{tech}</li>
+                ))}
+              </ul>
 
               <div class="work-actions">
                 {secondProject.detail ? (
                   <a href={`/projects/${secondProject.slug}`} class="action-link">
-                    Explore project<span class="sr-only">: {secondProject.title}</span>
+                    <span>Explore project<span class="sr-only">: {secondProject.title}</span></span>
+                    <Icon name="arrow-right" size={16} />
                   </a>
                 ) : (
                   secondProject.repositoryUrl && (
@@ -135,8 +148,8 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      View repository
-                      <span class="sr-only"> for {secondProject.title} (opens in new tab)</span>
+                      <span>View repository<span class="sr-only"> for {secondProject.title} (opens in new tab)</span></span>
+                      <Icon name="arrow-up-right" size={16} />
                     </a>
                   )
                 )}
@@ -148,8 +161,8 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    GitHub
-                    <span class="sr-only"> repository for {secondProject.title} (opens in new tab)</span>
+                    <span>GitHub<span class="sr-only"> repository for {secondProject.title} (opens in new tab)</span></span>
+                    <Icon name="arrow-up-right" size={15} />
                   </a>
                 )}
               </div>
@@ -215,12 +228,18 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                     <h3 class="work-secondary-item__title">{project.title}</h3>
                     <p class="work-secondary-item__headline">{project.headline}</p>
                     <p class="work-secondary-item__desc">{project.shortDescription}</p>
-                    <p class="work-stack-line">{project.stack.slice(0, 3).join(' · ')}</p>
+
+                    <ul class="work-chip-list" aria-label={`${project.title} technology stack`}>
+                      {project.stack.slice(0, 3).map((tech) => (
+                        <li class="work-chip">{tech}</li>
+                      ))}
+                    </ul>
 
                     <div class="work-actions">
                       {project.detail ? (
                         <a href={`/projects/${project.slug}`} class="action-link">
-                          Explore project<span class="sr-only">: {project.title}</span>
+                          <span>Explore project<span class="sr-only">: {project.title}</span></span>
+                          <Icon name="arrow-right" size={16} />
                         </a>
                       ) : (
                         project.repositoryUrl && (
@@ -230,8 +249,8 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            View repository
-                            <span class="sr-only"> for {project.title} (opens in new tab)</span>
+                            <span>View repository<span class="sr-only"> for {project.title} (opens in new tab)</span></span>
+                            <Icon name="arrow-up-right" size={16} />
                           </a>
                         )
                       )}
@@ -243,8 +262,8 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          GitHub
-                          <span class="sr-only"> repository for {project.title} (opens in new tab)</span>
+                          <span>GitHub<span class="sr-only"> repository for {project.title} (opens in new tab)</span></span>
+                          <Icon name="arrow-up-right" size={15} />
                         </a>
                       )}
                     </div>
@@ -258,7 +277,10 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
     </div>
 
     <div class="work-footer">
-      <a href="/projects" class="btn-secondary">View all projects</a>
+      <a href="/projects" class="btn-secondary">
+        <span>View all projects</span>
+        <Icon name="arrow-right" size={16} />
+      </a>
     </div>
   </div>
 </section>
@@ -367,11 +389,22 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
     max-width: 52ch;
   }
 
-  .work-stack-line {
+  .work-chip-list {
     margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .work-chip {
     font-size: var(--text-caption);
     font-weight: 500;
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: 0.2rem 0.625rem;
+    line-height: 1.4;
   }
 
   .work-actions {
@@ -385,6 +418,7 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
   .work-secondary-link {
     display: inline-flex;
     align-items: center;
+    gap: 0.25rem;
     min-height: 44px;
     font-size: var(--text-meta);
     font-weight: 500;

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Icon from '@/components/shared/Icon.astro';
 import { getSiteContent } from '@/lib/content/loader';
 
 const content = await getSiteContent();
@@ -29,7 +30,12 @@ const supportingInnovations = content.innovations.slice(1);
         leadInnovation && (
           <article class="inn-lead">
             <div class="inn-lead__meta">
-              <p class="inn-lead__outcome">{leadInnovation.outcomeLabel}</p>
+              <div class="inn-lead__outcome-wrap">
+                <span class="inn-lead__icon">
+                  <Icon name="trophy" size={18} />
+                </span>
+                <p class="inn-lead__outcome">{leadInnovation.outcomeLabel}</p>
+              </div>
               <p class="meta-label">
                 {leadInnovation.dateLabel} · {leadInnovation.organization}
               </p>
@@ -111,6 +117,24 @@ const supportingInnovations = content.innovations.slice(1);
     border-bottom: 1px solid var(--color-border);
   }
 
+  .inn-lead__outcome-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .inn-lead__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-control);
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
+    flex-shrink: 0;
+  }
+
   .inn-lead__outcome {
     font-size: 1.0625rem;
     font-weight: 700;
@@ -120,6 +144,7 @@ const supportingInnovations = content.innovations.slice(1);
 
   .inn-lead__meta .meta-label {
     margin-top: var(--space-2);
+    padding-left: calc(34px + var(--space-3));
   }
 
   .inn-lead__title {

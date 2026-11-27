@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
+import Icon from '@/components/shared/Icon.astro';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import { getSiteContent } from '@/lib/content/loader';
 import type { Project } from '@/lib/content/schema';
@@ -107,12 +108,18 @@ function getProjectMedia(project: Project) {
                   <h2 class="archive-item__title">{project.title}</h2>
                   <p class="archive-item__headline">{project.headline}</p>
                   <p class="archive-item__desc">{project.shortDescription}</p>
-                  <p class="archive-item__stack">{project.stack.join(' · ')}</p>
+
+                  <ul class="archive-chip-list" aria-label={`${project.title} technology stack`}>
+                    {project.stack.map((tech) => (
+                      <li class="archive-chip">{tech}</li>
+                    ))}
+                  </ul>
 
                   <div class="archive-item__actions">
                     {project.detail ? (
                       <a href={`/projects/${project.slug}`} class="action-link">
-                        Explore project<span class="sr-only">: {project.title}</span>
+                        <span>Explore project<span class="sr-only">: {project.title}</span></span>
+                        <Icon name="arrow-right" size={16} />
                       </a>
                     ) : (
                       project.repositoryUrl && (
@@ -122,8 +129,8 @@ function getProjectMedia(project: Project) {
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          View repository
-                          <span class="sr-only"> for {project.title} (opens in new tab)</span>
+                          <span>View repository<span class="sr-only"> for {project.title} (opens in new tab)</span></span>
+                          <Icon name="arrow-up-right" size={16} />
                         </a>
                       )
                     )}
@@ -135,8 +142,8 @@ function getProjectMedia(project: Project) {
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        View repository
-                        <span class="sr-only"> for {project.title} (opens in new tab)</span>
+                        <span>View repository<span class="sr-only"> for {project.title} (opens in new tab)</span></span>
+                        <Icon name="arrow-up-right" size={15} />
                       </a>
                     )}
                   </div>
@@ -324,11 +331,22 @@ function getProjectMedia(project: Project) {
     max-width: 54ch;
   }
 
-  .archive-item__stack {
+  .archive-chip-list {
     margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .archive-chip {
     font-size: var(--text-caption);
     font-weight: 500;
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: 0.2rem 0.625rem;
+    line-height: 1.4;
   }
 
   .archive-item__actions {
@@ -342,6 +360,7 @@ function getProjectMedia(project: Project) {
   .archive-repo-link {
     display: inline-flex;
     align-items: center;
+    gap: 0.25rem;
     min-height: 44px;
     font-size: var(--text-meta);
     font-weight: 500;

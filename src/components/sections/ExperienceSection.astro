@@ -1,4 +1,5 @@
 ---
+import Icon from '@/components/shared/Icon.astro';
 import type { Experience } from '@/lib/content/schema';
 
 interface Props {
@@ -10,7 +11,6 @@ const { experiences } = Astro.props;
 const primaryExperiences = experiences.filter((exp) => !exp.isSupplementary);
 const supplementaryExperiences = experiences.filter((exp) => exp.isSupplementary);
 
-// Group consecutive roles at the same organization (e.g., separate LePKom roles) without collapsing dates
 interface OrgGroup {
   organization: string;
   roles: Experience[];
@@ -41,12 +41,21 @@ for (const exp of primaryExperiences) {
         groupedPrimary.map((group) => (
           <article class="exp-org">
             <div class="exp-org__meta">
-              <h3 class="exp-org__name">{group.organization}</h3>
+              <div class="exp-org__badge">
+                <span class="exp-org__icon-box">
+                  <Icon
+                    name={group.organization.includes('LePKom') ? 'book-open' : 'briefcase'}
+                    size={16}
+                  />
+                </span>
+                <h3 class="exp-org__name">{group.organization}</h3>
+              </div>
             </div>
 
             <div class="exp-org__roles">
               {group.roles.map((role) => (
                 <div class="exp-role">
+                  <span class="exp-role__node" aria-hidden="true" />
                   <div class="exp-role__header">
                     <h4 class="exp-role__title">{role.role}</h4>
                     {role.periodLabel && <p class="exp-role__period">{role.periodLabel}</p>}
@@ -69,10 +78,11 @@ for (const exp of primaryExperiences) {
                   )}
 
                   {role.focusAreas.length > 0 && (
-                    <p class="exp-role__focus">
-                      <span class="exp-role__focus-label">Focus:</span>{' '}
-                      {role.focusAreas.join(' · ')}
-                    </p>
+                    <ul class="exp-focus-tags" aria-label="Focus areas">
+                      {role.focusAreas.map((area) => (
+                        <li class="exp-focus-tag">{area}</li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               ))}
@@ -94,10 +104,11 @@ for (const exp of primaryExperiences) {
                 <h4 class="exp-role__title">{item.role}</h4>
                 <p class="exp-role__summary">{item.summary}</p>
                 {item.focusAreas.length > 0 && (
-                  <p class="exp-role__focus">
-                    <span class="exp-role__focus-label">Focus:</span>{' '}
-                    {item.focusAreas.join(' · ')}
-                  </p>
+                  <ul class="exp-focus-tags" aria-label="Focus areas">
+                    {item.focusAreas.map((area) => (
+                      <li class="exp-focus-tag">{area}</li>
+                    ))}
+                  </ul>
                 )}
               </div>
             </div>
@@ -122,6 +133,25 @@ for (const exp of primaryExperiences) {
     border-top: 1px solid var(--color-border);
   }
 
+  .exp-org__badge {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .exp-org__icon-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-control);
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
   .exp-org__name {
     font-size: 1.125rem;
     font-weight: 700;
@@ -130,9 +160,28 @@ for (const exp of primaryExperiences) {
   }
 
   .exp-org__roles {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--color-border);
+  }
+
+  .exp-role {
+    position: relative;
+  }
+
+  .exp-role__node {
+    position: absolute;
+    left: calc(-1 * var(--space-6) - 5px);
+    top: 7px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: var(--color-accent);
+    border: 2px solid var(--color-bg);
+    box-shadow: 0 0 0 1px var(--color-accent);
   }
 
   .exp-role__header {
@@ -177,16 +226,22 @@ for (const exp of primaryExperiences) {
     font-weight: 600;
   }
 
-  .exp-role__focus {
-    margin-top: var(--space-3);
-    font-size: var(--text-caption);
-    line-height: 1.55;
-    color: var(--color-text-muted);
+  .exp-focus-tags {
+    margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
-  .exp-role__focus-label {
-    font-weight: 600;
+  .exp-focus-tag {
+    font-size: var(--text-caption);
+    font-weight: 500;
     color: var(--color-text-secondary);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: 0.2rem 0.625rem;
+    line-height: 1.4;
   }
 
   .exp-supplementary {
@@ -212,6 +267,14 @@ for (const exp of primaryExperiences) {
     .exp-supplementary__row {
       grid-template-columns: 1fr;
       gap: var(--space-4);
+    }
+
+    .exp-org__roles {
+      padding-left: var(--space-5);
+    }
+
+    .exp-role__node {
+      left: calc(-1 * var(--space-5) - 5px);
     }
 
     .exp-role__header {

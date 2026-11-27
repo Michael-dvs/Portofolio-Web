@@ -1,4 +1,5 @@
 ---
+import Icon from '@/components/shared/Icon.astro';
 import type { Profile } from '@/lib/content/schema';
 
 interface Props {
@@ -18,7 +19,8 @@ const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !==
 
       <div class="contact-actions">
         <a href={`mailto:${profile.contact.email}`} class="btn-primary">
-          Email me
+          <Icon name="mail" size={16} />
+          <span>Email me</span>
         </a>
 
         {
@@ -29,7 +31,8 @@ const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !==
               target="_blank"
               rel="noopener noreferrer"
             >
-              {link.label}
+              <span>{link.label}</span>
+              <Icon name="arrow-up-right" size={15} />
               <span class="sr-only"> (opens in new tab)</span>
             </a>
           ))
@@ -42,14 +45,16 @@ const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !==
               download="Michael-Aristyo-Rahadiyan-CV.pdf"
               class="btn-secondary"
             >
-              Download CV
+              <Icon name="download" size={16} />
+              <span>Download CV</span>
             </a>
           )
         }
       </div>
 
       <p class="contact-meta">
-        {profile.contact.email} · {profile.contact.location}
+        <Icon name="map-pin" size={14} />
+        <span>{profile.contact.email} · {profile.contact.location}</span>
       </p>
     </div>
   </div>
@@ -78,6 +83,9 @@ const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !==
 
   .contact-meta {
     margin-top: var(--space-6);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     font-size: var(--text-meta);
     color: var(--color-text-muted);
   }

@@ -1,4 +1,5 @@
 ---
+import Icon from '@/components/shared/Icon.astro';
 import type { Profile } from '@/lib/content/schema';
 
 interface Props {
@@ -41,14 +42,7 @@ const { links } = Astro.props;
                 <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
               </svg>
             )}
-            {link.platform === 'huggingface' && (
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none" />
-                <circle cx="15" cy="10" r="1" fill="currentColor" stroke="none" />
-                <path d="M8.5 14.5c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2" />
-              </svg>
-            )}
+            {link.platform === 'huggingface' && <Icon name="huggingface" size={22} />}
           </a>
         </li>
       );

@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import Icon from '@/components/shared/Icon.astro';
 import SocialIcons from '@/components/shared/SocialIcons.astro';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import type { Profile, PublicAsset } from '@/lib/content/schema';
@@ -58,7 +59,8 @@ const nameParts = profile.fullName.split(' ');
       <div class="hero__actions">
         <SocialIcons links={profile.verifiedSocialLinks} />
         <a href="/#selected-work" class="action-link hero__explore">
-          Explore my work
+          <span>Explore my work</span>
+          <Icon name="arrow-right" size={16} />
         </a>
       </div>
     </div>
