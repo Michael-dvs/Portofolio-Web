@@ -1,0 +1,109 @@
+---
+interface Props {
+  nodes: string[];
+  label: string;
+  compact?: boolean;
+}
+
+const { nodes, label, compact = false } = Astro.props;
+---
+
+<figure class:list={['arch-flow', { 'arch-flow--compact': compact }]} aria-label={label}>
+  <figcaption class="arch-flow__caption">{label}</figcaption>
+  <ol class="arch-flow__list">
+    {
+      nodes.map((node, index) => (
+        <li class="arch-flow__item">
+          <span class="arch-flow__step" aria-hidden="true">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+          <span class="arch-flow__label">{node}</span>
+          {index < nodes.length - 1 && (
+            <span class="arch-flow__connector" aria-hidden="true">
+              →
+            </span>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</figure>
+
+<style>
+  .arch-flow {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+    padding: clamp(1.25rem, 3vw, 2rem);
+  }
+
+  .arch-flow--compact {
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+  }
+
+  .arch-flow__caption {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-5);
+  }
+
+  .arch-flow__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .arch-flow__item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .arch-flow__step {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-accent);
+  }
+
+  .arch-flow__label {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.5rem 0.875rem;
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-text);
+    line-height: 1.35;
+  }
+
+  .arch-flow__connector {
+    color: var(--color-text-muted);
+    font-size: var(--text-meta);
+    user-select: none;
+  }
+
+  @media (max-width: 639px) {
+    .arch-flow__list {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .arch-flow__item {
+      justify-content: flex-start;
+    }
+
+    .arch-flow__label {
+      flex: 1 1 auto;
+    }
+
+    .arch-flow__connector {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,432 @@
+---
+import { Image } from 'astro:assets';
+import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
+import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import type { Project, PublicAsset } from '@/lib/content/schema';
+
+interface Props {
+  projects: Project[];
+  assets: PublicAsset[];
+}
+
+const { projects, assets } = Astro.props;
+
+function getProjectHeroAsset(project: Project) {
+  const record = assets.find(
+    (asset) =>
+      asset.entityType === 'project' &&
+      asset.entitySourceKey === project.sourceKey &&
+      asset.purpose === 'hero_media'
+  );
+  if (!record) return null;
+  const local = getLocalImageAsset(record.sourceKey);
+  return local ? { image: local, alt: record.altText } : null;
+}
+
+const leadProject = projects[0] ?? null;
+const secondProject = projects[1] ?? null;
+const secondaryProjects = projects.slice(2, 4);
+
+const leadMedia = leadProject ? getProjectHeroAsset(leadProject) : null;
+const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
+---
+
+<section id="selected-work" class="section section--bordered">
+  <div class="container">
+    <header class="section-header">
+      <h2 class="section-title">Selected work.</h2>
+      <p class="section-intro">
+        A selection of projects across intelligent software, automation, and desktop engineering.
+      </p>
+    </header>
+
+    <div class="work-stack">
+      {
+        leadProject && (
+          <article class="work-lead">
+            <div class="work-lead__text">
+              <div class="work-meta-row">
+                <span class="meta-label">{leadProject.categoryLabel}</span>
+                {leadProject.lifecycleLabel && (
+                  <span class="work-status">{leadProject.lifecycleLabel}</span>
+                )}
+              </div>
+              <h3 class="work-lead__title">{leadProject.title}</h3>
+              <p class="work-lead__headline">{leadProject.headline}</p>
+              <p class="work-lead__desc">{leadProject.shortDescription}</p>
+              <p class="work-stack-line">{leadProject.stack.slice(0, 4).join(' · ')}</p>
+
+              <div class="work-actions">
+                {leadProject.detail ? (
+                  <a href={`/projects/${leadProject.slug}`} class="action-link">
+                    Explore project<span class="sr-only">: {leadProject.title}</span>
+                  </a>
+                ) : (
+                  leadProject.repositoryUrl && (
+                    <a
+                      href={leadProject.repositoryUrl}
+                      class="action-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View repository
+                      <span class="sr-only"> for {leadProject.title} (opens in new tab)</span>
+                    </a>
+                  )
+                )}
+
+                {leadProject.detail && leadProject.repositoryUrl && (
+                  <a
+                    href={leadProject.repositoryUrl}
+                    class="work-secondary-link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    GitHub
+                    <span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {leadMedia && (
+              <div class="media-stage media-stage--interactive work-lead__media">
+                <Image
+                  src={leadMedia.image}
+                  alt={leadMedia.alt}
+                  widths={[640, 960, 1280]}
+                  sizes="(max-width: 959px) 100vw, 640px"
+                  format="webp"
+                  quality={88}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+            )}
+          </article>
+        )
+      }
+
+      {
+        secondProject && (
+          <article class="work-split">
+            <div class="work-split__text">
+              <div class="work-meta-row">
+                <span class="meta-label">{secondProject.categoryLabel}</span>
+                {secondProject.lifecycleLabel && (
+                  <span class="work-status">{secondProject.lifecycleLabel}</span>
+                )}
+              </div>
+              <h3 class="work-split__title">{secondProject.title}</h3>
+              <p class="work-split__headline">{secondProject.headline}</p>
+              <p class="work-split__desc">{secondProject.shortDescription}</p>
+              <p class="work-stack-line">{secondProject.stack.slice(0, 4).join(' · ')}</p>
+
+              <div class="work-actions">
+                {secondProject.detail ? (
+                  <a href={`/projects/${secondProject.slug}`} class="action-link">
+                    Explore project<span class="sr-only">: {secondProject.title}</span>
+                  </a>
+                ) : (
+                  secondProject.repositoryUrl && (
+                    <a
+                      href={secondProject.repositoryUrl}
+                      class="action-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View repository
+                      <span class="sr-only"> for {secondProject.title} (opens in new tab)</span>
+                    </a>
+                  )
+                )}
+
+                {secondProject.detail && secondProject.repositoryUrl && (
+                  <a
+                    href={secondProject.repositoryUrl}
+                    class="work-secondary-link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    GitHub
+                    <span class="sr-only"> repository for {secondProject.title} (opens in new tab)</span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div class="work-split__visual">
+              {secondMedia ? (
+                <div class="media-stage media-stage--interactive work-split__media">
+                  <Image
+                    src={secondMedia.image}
+                    alt={secondMedia.alt}
+                    widths={[600, 960]}
+                    sizes="(max-width: 959px) 100vw, 560px"
+                    format="webp"
+                    quality={88}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              ) : (
+                secondProject.detail && (
+                  <ArchitectureFlow
+                    nodes={secondProject.detail.architectureNodes}
+                    label={`${secondProject.title} documented system flow`}
+                    compact
+                  />
+                )
+              )}
+            </div>
+          </article>
+        )
+      }
+
+      {
+        secondaryProjects.length > 0 && (
+          <div class="work-secondary-grid">
+            {secondaryProjects.map((project) => {
+              const media = getProjectHeroAsset(project);
+              return (
+                <article class="work-secondary-item">
+                  {media && (
+                    <div class="media-stage media-stage--interactive work-secondary-item__media">
+                      <Image
+                        src={media.image}
+                        alt={media.alt}
+                        widths={[480, 760]}
+                        sizes="(max-width: 899px) 100vw, 560px"
+                        format="webp"
+                        quality={86}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                  )}
+
+                  <div class="work-secondary-item__body">
+                    <div class="work-meta-row">
+                      <span class="meta-label">{project.categoryLabel}</span>
+                      {project.lifecycleLabel && (
+                        <span class="work-status">{project.lifecycleLabel}</span>
+                      )}
+                    </div>
+                    <h3 class="work-secondary-item__title">{project.title}</h3>
+                    <p class="work-secondary-item__headline">{project.headline}</p>
+                    <p class="work-secondary-item__desc">{project.shortDescription}</p>
+                    <p class="work-stack-line">{project.stack.slice(0, 3).join(' · ')}</p>
+
+                    <div class="work-actions">
+                      {project.detail ? (
+                        <a href={`/projects/${project.slug}`} class="action-link">
+                          Explore project<span class="sr-only">: {project.title}</span>
+                        </a>
+                      ) : (
+                        project.repositoryUrl && (
+                          <a
+                            href={project.repositoryUrl}
+                            class="action-link"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View repository
+                            <span class="sr-only"> for {project.title} (opens in new tab)</span>
+                          </a>
+                        )
+                      )}
+
+                      {project.detail && project.repositoryUrl && (
+                        <a
+                          href={project.repositoryUrl}
+                          class="work-secondary-link"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          GitHub
+                          <span class="sr-only"> repository for {project.title} (opens in new tab)</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )
+      }
+    </div>
+
+    <div class="work-footer">
+      <a href="/projects" class="btn-secondary">View all projects</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .work-stack {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3.5rem, 7vw, 6rem);
+  }
+
+  .work-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .work-status {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--color-accent);
+    background-color: var(--color-accent-soft);
+    padding: 0.125rem 0.5rem;
+    border-radius: 4px;
+  }
+
+  .work-lead {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+    padding-bottom: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .work-lead__title {
+    margin-top: var(--space-3);
+    font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+    font-weight: 750;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    color: var(--color-text);
+  }
+
+  .work-lead__headline {
+    margin-top: var(--space-3);
+    font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--color-text);
+  }
+
+  .work-lead__desc {
+    margin-top: var(--space-3);
+    font-size: var(--text-body);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    max-width: 50ch;
+  }
+
+  .work-lead__media {
+    aspect-ratio: 16 / 11;
+    background-color: #1f1f1f;
+  }
+
+  .work-lead__media img {
+    object-fit: contain;
+    object-position: center;
+  }
+
+  .work-split {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+    padding-bottom: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .work-split__title,
+  .work-secondary-item__title {
+    margin-top: var(--space-3);
+    font-size: var(--text-project-title);
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+
+  .work-split__headline,
+  .work-secondary-item__headline {
+    margin-top: var(--space-2);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--color-text);
+  }
+
+  .work-split__desc,
+  .work-secondary-item__desc {
+    margin-top: var(--space-3);
+    font-size: var(--text-body);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    max-width: 52ch;
+  }
+
+  .work-stack-line {
+    margin-top: var(--space-4);
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  .work-actions {
+    margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+  }
+
+  .work-secondary-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .work-secondary-link:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+
+  .work-secondary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .work-secondary-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  .work-secondary-item__media {
+    aspect-ratio: 4 / 3;
+  }
+
+  .work-footer {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  @media (max-width: 959px) {
+    .work-lead,
+    .work-split {
+      grid-template-columns: 1fr;
+      gap: var(--space-6);
+    }
+
+    .work-secondary-grid {
+      grid-template-columns: 1fr;
+      gap: var(--space-10);
+    }
+  }
+</style>

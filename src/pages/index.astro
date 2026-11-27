@@ -1,0 +1,34 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import HeroSection from '@/components/sections/HeroSection.astro';
+import AboutSection from '@/components/sections/AboutSection.astro';
+import ExperienceSection from '@/components/sections/ExperienceSection.astro';
+import SelectedWorkSection from '@/components/sections/SelectedWorkSection.astro';
+import ExpertiseSection from '@/components/sections/ExpertiseSection.astro';
+import AwardsSection from '@/components/sections/AwardsSection.astro';
+import EducationCredentialsSection from '@/components/sections/EducationCredentialsSection.astro';
+import ContactSection from '@/components/sections/ContactSection.astro';
+import { getSiteContent } from '@/lib/content/loader';
+
+const content = await getSiteContent();
+const portraitAsset =
+  content.assets.find(
+    (asset) => asset.entityType === 'profile' && asset.purpose === 'hero_portrait'
+  ) ?? null;
+---
+
+<BaseLayout
+  content={content}
+  title={content.profile.seo.title}
+  description={content.profile.seo.description}
+  pathname="/"
+>
+  <HeroSection profile={content.profile} portraitAsset={portraitAsset} />
+  <AboutSection profile={content.profile} />
+  <ExperienceSection experiences={content.experiences} />
+  <SelectedWorkSection projects={content.featuredProjects} assets={content.assets} />
+  <ExpertiseSection groups={content.expertise} projects={content.projects} />
+  <AwardsSection innovations={content.innovations} />
+  <EducationCredentialsSection profile={content.profile} credentials={content.credentials} />
+  <ContactSection profile={content.profile} publicCvUrl={content.publicCvUrl} />
+</BaseLayout>

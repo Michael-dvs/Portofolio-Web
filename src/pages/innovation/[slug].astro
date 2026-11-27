@@ -1,0 +1,190 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getSiteContent } from '@/lib/content/loader';
+import { buildRouteManifest } from '@/lib/content/routes';
+
+export async function getStaticPaths() {
+  const content = await getSiteContent();
+  const manifest = buildRouteManifest(content);
+
+  return manifest.innovationDetailSlugs.map((slug) => ({
+    params: { slug },
+  }));
+}
+
+const content = await getSiteContent();
+const { slug } = Astro.params;
+const innovation = content.innovations.find((item) => item.slug === slug);
+
+if (!innovation || !innovation.detail) {
+  throw new Error(`Requested innovation detail "${slug}" is not published.`);
+}
+
+const detail = innovation.detail;
+---
+
+<BaseLayout
+  content={content}
+  title={detail.seo.title}
+  description={detail.seo.description}
+  pathname={`/innovation/${innovation.slug}`}
+>
+  <article>
+    <header class="page-header">
+      <div class="container">
+        <a href="/innovation" class="back-link">← Back to innovation</a>
+        <p class="inn-detail__award">
+          {innovation.outcomeLabel} · {innovation.dateLabel} · {innovation.organization}
+        </p>
+        <h1 class="page-title">{innovation.title}</h1>
+        {innovation.subtitle && <p class="page-intro">{innovation.subtitle}</p>}
+        <p class="meta-label inn-detail__role">
+          {innovation.role ? `${innovation.role} · ` : ''}
+          {innovation.teamContext}
+        </p>
+      </div>
+    </header>
+
+    <div class="container inn-detail__body">
+      <div class="reading-column inn-detail__sections">
+        <section class="inn-detail__section">
+          <h2>Overview</h2>
+          <p>{detail.overview}</p>
+        </section>
+
+        <section class="inn-detail__section">
+          <h2>The problem and approach</h2>
+          <p>{detail.problemAndApproach}</p>
+        </section>
+
+        <section class="inn-detail__section">
+          <h2>My contribution</h2>
+          <p>{detail.contribution}</p>
+        </section>
+
+        {
+          detail.evaluationSummary && (
+            <section class="inn-detail__section">
+              <h2>Evaluation</h2>
+              <p>{detail.evaluationSummary}</p>
+              {detail.approvedMetrics && detail.approvedMetrics.length > 0 && (
+                <dl class="metrics-grid">
+                  {detail.approvedMetrics.map((metric) => (
+                    <div class="metric-item">
+                      <dt>{metric.label}</dt>
+                      <dd class="metric-value">{metric.value}</dd>
+                      <dd class="metric-context">{metric.context}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </section>
+          )
+        }
+
+        <section class="inn-detail__section">
+          <h2>Recognition</h2>
+          <p>{detail.recognition}</p>
+        </section>
+
+        {
+          detail.evidenceLinks.length > 0 && (
+            <section class="inn-detail__section">
+              <h2>Supporting links</h2>
+              <div class="inn-detail__links">
+                {detail.evidenceLinks.map((link) => (
+                  <a
+                    href={link.url}
+                    class="btn-secondary"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {link.label}
+                    <span class="sr-only"> (opens in new tab)</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )
+        }
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .inn-detail__award {
+    font-size: var(--text-meta);
+    font-weight: 600;
+    color: var(--color-accent);
+    margin-bottom: var(--space-3);
+  }
+
+  .inn-detail__role {
+    margin-top: var(--space-4);
+  }
+
+  .inn-detail__body {
+    padding-bottom: clamp(3.5rem, 7vw, 6rem);
+  }
+
+  .inn-detail__sections {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(2.25rem, 4vw, 3rem);
+  }
+
+  .inn-detail__section h2 {
+    font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--color-text);
+  }
+
+  .inn-detail__section p {
+    margin-top: var(--space-3);
+    font-size: var(--text-body-lg);
+    line-height: 1.72;
+    color: var(--color-text-secondary);
+  }
+
+  .metrics-grid {
+    margin-top: var(--space-5);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-4);
+  }
+
+  .metric-item {
+    padding: var(--space-4) var(--space-5);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+  }
+
+  .metric-item dt {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+
+  .metric-value {
+    margin: var(--space-1) 0 0;
+    font-size: 1.5rem;
+    font-weight: 750;
+    color: var(--color-text);
+  }
+
+  .metric-context {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-caption);
+    color: var(--color-text-secondary);
+  }
+
+  .inn-detail__links {
+    margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+</style>

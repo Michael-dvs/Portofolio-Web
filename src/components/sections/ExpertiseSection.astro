@@ -1,0 +1,108 @@
+---
+import type { ExpertiseGroup, Project } from '@/lib/content/schema';
+
+interface Props {
+  groups: ExpertiseGroup[];
+  projects: Project[];
+}
+
+const { groups, projects } = Astro.props;
+const projectTitleBySlug = new Map(projects.map((p) => [p.slug, p.title]));
+---
+
+<section id="expertise" class="section section--bordered">
+  <div class="container">
+    <header class="section-header">
+      <h2 class="section-title">Technical expertise.</h2>
+      <p class="section-intro">
+        Technologies and practices I use to build software, explore applied AI, and understand reliable systems.
+      </p>
+    </header>
+
+    <div class="expertise-grid">
+      {
+        groups.map((group) => (
+          <div class="expertise-item">
+            <h3 class="expertise-item__title">{group.label}</h3>
+            <p class="expertise-item__tech">{group.technologies.join(', ')}</p>
+            <p class="expertise-item__evidence">
+              {group.evidenceProjectSlugs.length > 0 ? (
+                <>
+                  <span class="expertise-item__context-label">Applied in:</span>{' '}
+                  {group.evidenceProjectSlugs.map((slug, idx) => (
+                    <>
+                      <a href={`/projects/${slug}`} class="expertise-link">
+                        {projectTitleBySlug.get(slug) ?? slug}
+                      </a>
+                      {idx < group.evidenceProjectSlugs.length - 1 && ', '}
+                    </>
+                  ))}
+                </>
+              ) : (
+                <span>{group.evidenceNote}</span>
+              )}
+            </p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .expertise-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-10) clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .expertise-item {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .expertise-item__title {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--color-text);
+  }
+
+  .expertise-item__tech {
+    margin-top: var(--space-3);
+    font-size: var(--text-body);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+  }
+
+  .expertise-item__evidence {
+    margin-top: var(--space-3);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  .expertise-item__context-label {
+    font-weight: 500;
+  }
+
+  .expertise-link {
+    color: var(--color-accent);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  @media (max-width: 1023px) {
+    .expertise-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 639px) {
+    .expertise-grid {
+      grid-template-columns: 1fr;
+      gap: var(--space-8);
+    }
+  }
+</style>

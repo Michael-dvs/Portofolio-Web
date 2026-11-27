@@ -1,0 +1,60 @@
+---
+import '@fontsource-variable/inter';
+import '@/styles/tokens.css';
+import '@/styles/base.css';
+import '@/styles/layout.css';
+import SiteHeader from '@/components/navigation/SiteHeader.astro';
+import SiteFooter from '@/components/navigation/SiteFooter.astro';
+import { buildPageMeta } from '@/lib/seo/meta';
+import type { PublicSiteContent } from '@/lib/content/schema';
+
+interface Props {
+  content: PublicSiteContent;
+  title: string;
+  description: string;
+  pathname: string;
+  noindex?: boolean;
+}
+
+const { content, title, description, pathname, noindex = false } = Astro.props;
+const meta = buildPageMeta({ title, description, pathname, noindex });
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{meta.title}</title>
+    <meta name="description" content={meta.description} />
+    {meta.noindex && <meta name="robots" content="noindex, nofollow" />}
+    {meta.canonicalUrl && <link rel="canonical" href={meta.canonicalUrl} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content={meta.title} />
+    <meta property="og:description" content={meta.description} />
+    {meta.canonicalUrl && <meta property="og:url" content={meta.canonicalUrl} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={meta.title} />
+    <meta name="twitter:description" content={meta.description} />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <SiteHeader
+      wordmark={content.profile.wordmark}
+      publicCvUrl={content.publicCvUrl}
+      currentPath={pathname}
+    />
+    <main id="main-content" tabindex="-1">
+      <slot />
+    </main>
+    <SiteFooter
+      wordmark={content.profile.wordmark}
+      fullName={content.profile.fullName}
+      socialLinks={content.profile.verifiedSocialLinks}
+      publicCvUrl={content.publicCvUrl}
+    />
+  </body>
+</html>

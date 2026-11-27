@@ -1,0 +1,84 @@
+---
+import type { Profile } from '@/lib/content/schema';
+
+interface Props {
+  profile: Profile;
+  publicCvUrl: string | null;
+}
+
+const { profile, publicCvUrl } = Astro.props;
+const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !== 'email');
+---
+
+<section id="contact" class="section section--surface section--bordered">
+  <div class="container">
+    <div class="contact-inner">
+      <h2 class="section-title">{profile.contact.heading}</h2>
+      <p class="contact-invitation">{profile.contact.invitation}</p>
+
+      <div class="contact-actions">
+        <a href={`mailto:${profile.contact.email}`} class="btn-primary">
+          Email me
+        </a>
+
+        {
+          externalSocials.map((link) => (
+            <a
+              href={link.url}
+              class="btn-secondary"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {link.label}
+              <span class="sr-only"> (opens in new tab)</span>
+            </a>
+          ))
+        }
+
+        {
+          publicCvUrl && (
+            <a
+              href={publicCvUrl}
+              download="Michael-Aristyo-Rahadiyan-CV.pdf"
+              class="btn-secondary"
+            >
+              Download CV
+            </a>
+          )
+        }
+      </div>
+
+      <p class="contact-meta">
+        {profile.contact.email} · {profile.contact.location}
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .contact-inner {
+    max-width: 720px;
+  }
+
+  .contact-invitation {
+    margin-top: var(--space-4);
+    font-size: var(--text-body-lg);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    max-width: 56ch;
+  }
+
+  .contact-actions {
+    margin-top: var(--space-8);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .contact-meta {
+    margin-top: var(--space-6);
+    font-size: var(--text-meta);
+    color: var(--color-text-muted);
+  }
+</style>

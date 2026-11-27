@@ -1,0 +1,163 @@
+---
+import type { Innovation } from '@/lib/content/schema';
+
+interface Props {
+  innovations: Innovation[];
+}
+
+const { innovations } = Astro.props;
+const leadAward = innovations[0] ?? null;
+const supportingDelegates = innovations.slice(1);
+---
+
+<section id="awards" class="section section--surface section--bordered">
+  <div class="container">
+    <header class="section-header">
+      <h2 class="section-title">Ideas put into practice.</h2>
+    </header>
+
+    {
+      leadAward && (
+        <article class="award-highlight">
+          <div class="award-highlight__meta">
+            <p class="award-highlight__badge">{leadAward.outcomeLabel}</p>
+            <p class="meta-label">
+              {leadAward.dateLabel} · {leadAward.organization}
+            </p>
+          </div>
+
+          <div class="award-highlight__body">
+            <h3 class="award-highlight__title">{leadAward.title}</h3>
+            <p class="award-highlight__context">
+              {leadAward.teamContext}
+              {leadAward.role && ` · ${leadAward.role}`}
+            </p>
+            <p class="award-highlight__summary">{leadAward.summary}</p>
+
+            {leadAward.detail && (
+              <div class="award-highlight__action">
+                <a href={`/innovation/${leadAward.slug}`} class="action-link">
+                  Explore {leadAward.title}
+                </a>
+              </div>
+            )}
+          </div>
+        </article>
+      )
+    }
+
+    {
+      supportingDelegates.length > 0 && (
+        <ul class="delegate-list">
+          {supportingDelegates.map((entry) => (
+            <li class="delegate-row">
+              <div class="delegate-row__main">
+                <h3 class="delegate-row__title">{entry.outcomeLabel}</h3>
+                <p class="delegate-row__desc">
+                  {entry.eventName} · {entry.subtitle ?? entry.summary}
+                </p>
+              </div>
+              {entry.relatedProjectSlug && (
+                <a
+                  href={`/projects/${entry.relatedProjectSlug}`}
+                  class="action-link delegate-row__link"
+                >
+                  View Windexer case study
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+
+    <div class="awards-footer">
+      <a href="/innovation" class="btn-secondary">Explore research &amp; innovation</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .award-highlight {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
+    gap: var(--space-6) clamp(2rem, 5vw, 5rem);
+    padding-block: var(--space-8);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .award-highlight__badge {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--color-accent);
+  }
+
+  .award-highlight__meta .meta-label {
+    margin-top: var(--space-2);
+  }
+
+  .award-highlight__title {
+    font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+
+  .award-highlight__context {
+    margin-top: var(--space-2);
+    font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  .award-highlight__summary {
+    margin-top: var(--space-4);
+    font-size: var(--text-body-lg);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    max-width: 60ch;
+  }
+
+  .award-highlight__action {
+    margin-top: var(--space-4);
+  }
+
+  .delegate-list {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .delegate-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    padding-block: var(--space-6);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .delegate-row__title {
+    font-size: 1rem;
+    font-weight: 650;
+    color: var(--color-text);
+  }
+
+  .delegate-row__desc {
+    margin-top: var(--space-1);
+    font-size: var(--text-meta);
+    color: var(--color-text-secondary);
+  }
+
+  .awards-footer {
+    margin-top: var(--space-8);
+  }
+
+  @media (max-width: 899px) {
+    .award-highlight {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+  }
+</style>

@@ -1,0 +1,96 @@
+---
+import type { Profile } from '@/lib/content/schema';
+
+interface Props {
+  profile: Profile;
+}
+
+const { profile } = Astro.props;
+---
+
+<section id="about" class="section">
+  <div class="container about-grid">
+    <div class="about-grid__heading">
+      <h2 class="section-title">{profile.aboutHeading}</h2>
+    </div>
+
+    <div class="about-grid__body">
+      <div class="prose about-prose">
+        {profile.aboutParagraphs.map((paragraph) => <p>{paragraph}</p>)}
+      </div>
+
+      <dl class="about-facts">
+        <div class="about-fact">
+          <dt>Location</dt>
+          <dd>{profile.contact.location}</dd>
+        </div>
+        <div class="about-fact">
+          <dt>Institution</dt>
+          <dd>{profile.education.institution}</dd>
+        </div>
+        <div class="about-fact">
+          <dt>Academic standing</dt>
+          <dd>GPA {profile.education.gpa}</dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: start;
+  }
+
+  .about-prose {
+    font-size: var(--text-body-lg);
+    line-height: 1.7;
+    color: var(--color-text-secondary);
+    max-width: 64ch;
+  }
+
+  .about-facts {
+    margin-top: var(--space-8);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .about-fact {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .about-fact dt {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  .about-fact dd {
+    margin: 0;
+    font-size: var(--text-meta);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  @media (max-width: 959px) {
+    .about-grid {
+      grid-template-columns: 1fr;
+      gap: var(--space-6);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .about-facts {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+  }
+</style>

@@ -1,0 +1,202 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getSiteContent } from '@/lib/content/loader';
+
+const content = await getSiteContent();
+const leadInnovation = content.innovations[0] ?? null;
+const supportingInnovations = content.innovations.slice(1);
+---
+
+<BaseLayout
+  content={content}
+  title="Research & Innovation — Michael Aristyo Rahadiyan"
+  description="Undergraduate research, machine learning experiments, and software competition achievements."
+  pathname="/innovation"
+>
+  <section class="page-header">
+    <div class="container">
+      <a href="/" class="back-link">← Back to home</a>
+      <h1 class="page-title">Research &amp; innovation.</h1>
+      <p class="page-intro">
+        Exploring technical ideas through undergraduate research, applied machine learning, and software competitions.
+      </p>
+    </div>
+  </section>
+
+  <section class="section section--compact section--bordered">
+    <div class="container">
+      {
+        leadInnovation && (
+          <article class="inn-lead">
+            <div class="inn-lead__meta">
+              <p class="inn-lead__outcome">{leadInnovation.outcomeLabel}</p>
+              <p class="meta-label">
+                {leadInnovation.dateLabel} · {leadInnovation.organization}
+              </p>
+              <p class="meta-label">
+                {leadInnovation.teamContext}
+                {leadInnovation.role && ` · ${leadInnovation.role}`}
+              </p>
+            </div>
+
+            <div class="inn-lead__body">
+              <h2 class="inn-lead__title">{leadInnovation.title}</h2>
+              {leadInnovation.subtitle && (
+                <p class="inn-lead__subtitle">{leadInnovation.subtitle}</p>
+              )}
+              <p class="inn-lead__summary">{leadInnovation.summary}</p>
+
+              {leadInnovation.detail && (
+                <div class="inn-lead__action">
+                  <a href={`/innovation/${leadInnovation.slug}`} class="action-link">
+                    Explore innovation
+                  </a>
+                </div>
+              )}
+            </div>
+          </article>
+        )
+      }
+
+      {
+        supportingInnovations.length > 0 && (
+          <div class="inn-list">
+            {supportingInnovations.map((item) => (
+              <article class="inn-row">
+                <div class="inn-row__meta">
+                  <p class="inn-row__label">{item.teamContext}</p>
+                  <p class="meta-label">{item.eventName}</p>
+                  <p class="meta-label">{item.organization}</p>
+                </div>
+
+                <div class="inn-row__body">
+                  <h2 class="inn-row__title">{item.title}</h2>
+                  <p class="inn-row__summary">{item.summary}</p>
+
+                  {item.relatedProjectSlug && (
+                    <div class="inn-row__action">
+                      <a href={`/projects/${item.relatedProjectSlug}`} class="action-link">
+                        View canonical Windexer case study
+                      </a>
+                    </div>
+                  )}
+
+                  {item.detail && (
+                    <div class="inn-row__action">
+                      <a href={`/innovation/${item.slug}`} class="action-link">
+                        Explore {item.title}
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )
+      }
+
+      <div class="inn-footer">
+        <a href="/credentials" class="btn-secondary">View credentials &amp; recognition</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .inn-lead {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
+    gap: var(--space-6) clamp(2rem, 5vw, 5rem);
+    padding-bottom: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .inn-lead__outcome {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--color-accent);
+    line-height: 1.35;
+  }
+
+  .inn-lead__meta .meta-label {
+    margin-top: var(--space-2);
+  }
+
+  .inn-lead__title {
+    font-size: clamp(1.5rem, 2.5vw, 2.125rem);
+    font-weight: 750;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    color: var(--color-text);
+  }
+
+  .inn-lead__subtitle {
+    margin-top: var(--space-2);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    color: var(--color-text);
+  }
+
+  .inn-lead__summary {
+    margin-top: var(--space-4);
+    font-size: var(--text-body-lg);
+    line-height: 1.68;
+    color: var(--color-text-secondary);
+    max-width: 60ch;
+  }
+
+  .inn-lead__action,
+  .inn-row__action {
+    margin-top: var(--space-4);
+  }
+
+  .inn-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .inn-row {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
+    gap: var(--space-6) clamp(2rem, 5vw, 5rem);
+    padding-block: var(--space-8);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .inn-row__label {
+    font-size: var(--text-meta);
+    font-weight: 650;
+    color: var(--color-text);
+  }
+
+  .inn-row__meta .meta-label {
+    margin-top: var(--space-1);
+  }
+
+  .inn-row__title {
+    font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--color-text);
+  }
+
+  .inn-row__summary {
+    margin-top: var(--space-3);
+    font-size: var(--text-body);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    max-width: 60ch;
+  }
+
+  .inn-footer {
+    margin-top: var(--space-10);
+  }
+
+  @media (max-width: 899px) {
+    .inn-lead,
+    .inn-row {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+  }
+</style>

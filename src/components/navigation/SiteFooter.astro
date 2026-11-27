@@ -1,0 +1,120 @@
+---
+import type { Profile } from '@/lib/content/schema';
+
+interface Props {
+  wordmark: string;
+  fullName: string;
+  socialLinks: Profile['verifiedSocialLinks'];
+  publicCvUrl: string | null;
+}
+
+const { wordmark, fullName, socialLinks, publicCvUrl } = Astro.props;
+const currentYear = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container site-footer__inner">
+    <div class="site-footer__identity">
+      <a href="/" class="footer-wordmark">{wordmark}</a>
+      <p class="footer-copy">© {currentYear} {fullName}.</p>
+    </div>
+
+    <nav class="site-footer__links" aria-label="Footer">
+      <a href="/#contact" class="footer-link">Contact</a>
+      {
+        socialLinks.map((link) => {
+          const isExternal = link.url.startsWith('https://');
+          return (
+            <a
+              href={link.url}
+              class="footer-link"
+              target={isExternal ? '_blank' : undefined}
+              rel={isExternal ? 'noopener noreferrer' : undefined}
+            >
+              {link.label}
+              {isExternal && <span class="sr-only"> (opens in new tab)</span>}
+            </a>
+          );
+        })
+      }
+      {
+        publicCvUrl && (
+          <a
+            href={publicCvUrl}
+            download="Michael-Aristyo-Rahadiyan-CV.pdf"
+            class="footer-link"
+          >
+            Download CV
+          </a>
+        )
+      }
+      <a href="#top" class="footer-link footer-link--top">Back to top</a>
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    border-top: 1px solid var(--color-border);
+    background-color: var(--color-bg);
+    padding-block: var(--space-10);
+  }
+
+  .site-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-6);
+  }
+
+  .site-footer__identity {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .footer-wordmark {
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+    text-decoration: none;
+    width: fit-content;
+  }
+
+  .footer-wordmark:hover {
+    color: var(--color-accent);
+  }
+
+  .footer-copy {
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+  }
+
+  .site-footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+  }
+
+  .footer-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .footer-link:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+
+  .footer-link--top {
+    color: var(--color-text-muted);
+  }
+</style>

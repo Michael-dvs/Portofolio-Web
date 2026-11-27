@@ -1,0 +1,222 @@
+---
+import type { Experience } from '@/lib/content/schema';
+
+interface Props {
+  experiences: Experience[];
+}
+
+const { experiences } = Astro.props;
+
+const primaryExperiences = experiences.filter((exp) => !exp.isSupplementary);
+const supplementaryExperiences = experiences.filter((exp) => exp.isSupplementary);
+
+// Group consecutive roles at the same organization (e.g., separate LePKom roles) without collapsing dates
+interface OrgGroup {
+  organization: string;
+  roles: Experience[];
+}
+
+const groupedPrimary: OrgGroup[] = [];
+for (const exp of primaryExperiences) {
+  const previous = groupedPrimary[groupedPrimary.length - 1];
+  if (previous && previous.organization === exp.organization) {
+    previous.roles.push(exp);
+  } else {
+    groupedPrimary.push({ organization: exp.organization, roles: [exp] });
+  }
+}
+---
+
+<section id="experience" class="section section--bordered">
+  <div class="container">
+    <header class="section-header">
+      <h2 class="section-title">Experience.</h2>
+      <p class="section-intro">
+        Working with software in practice, from enterprise systems to hands-on technical education.
+      </p>
+    </header>
+
+    <div class="exp-list">
+      {
+        groupedPrimary.map((group) => (
+          <article class="exp-org">
+            <div class="exp-org__meta">
+              <h3 class="exp-org__name">{group.organization}</h3>
+            </div>
+
+            <div class="exp-org__roles">
+              {group.roles.map((role) => (
+                <div class="exp-role">
+                  <div class="exp-role__header">
+                    <h4 class="exp-role__title">{role.role}</h4>
+                    {role.periodLabel && <p class="exp-role__period">{role.periodLabel}</p>}
+                  </div>
+
+                  <p class="exp-role__summary">{role.summary}</p>
+
+                  {role.additionalNote && (
+                    <p class="exp-role__note">
+                      {role.additionalNote}
+                      {role.relatedProjectSlug && (
+                        <>
+                          {' '}
+                          <a href={`/projects/${role.relatedProjectSlug}`} class="exp-inline-link">
+                            Explore proof of concept
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  )}
+
+                  {role.focusAreas.length > 0 && (
+                    <p class="exp-role__focus">
+                      <span class="exp-role__focus-label">Focus:</span>{' '}
+                      {role.focusAreas.join(' · ')}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </article>
+        ))
+      }
+    </div>
+
+    {
+      supplementaryExperiences.length > 0 && (
+        <aside class="exp-supplementary" aria-label="Additional professional experience">
+          {supplementaryExperiences.map((item) => (
+            <div class="exp-supplementary__row">
+              <div class="exp-org__meta">
+                <h3 class="exp-supplementary__heading">{item.organization}</h3>
+              </div>
+              <div class="exp-supplementary__body">
+                <h4 class="exp-role__title">{item.role}</h4>
+                <p class="exp-role__summary">{item.summary}</p>
+                {item.focusAreas.length > 0 && (
+                  <p class="exp-role__focus">
+                    <span class="exp-role__focus-label">Focus:</span>{' '}
+                    {item.focusAreas.join(' · ')}
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
+        </aside>
+      )
+    }
+  </div>
+</section>
+
+<style>
+  .exp-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .exp-org {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
+    gap: var(--space-6) clamp(2rem, 5vw, 5rem);
+    padding-block: var(--space-8);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .exp-org__name {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--color-text);
+  }
+
+  .exp-org__roles {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .exp-role__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .exp-role__title {
+    font-size: 1.0625rem;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--color-text);
+  }
+
+  .exp-role__period {
+    font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+
+  .exp-role__summary {
+    margin-top: var(--space-3);
+    font-size: var(--text-body);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    max-width: 64ch;
+  }
+
+  .exp-role__note {
+    margin-top: var(--space-3);
+    font-size: var(--text-meta);
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+    max-width: 64ch;
+  }
+
+  .exp-inline-link {
+    font-weight: 600;
+  }
+
+  .exp-role__focus {
+    margin-top: var(--space-3);
+    font-size: var(--text-caption);
+    line-height: 1.55;
+    color: var(--color-text-muted);
+  }
+
+  .exp-role__focus-label {
+    font-weight: 600;
+    color: var(--color-text-secondary);
+  }
+
+  .exp-supplementary {
+    margin-top: var(--space-4);
+    padding-top: var(--space-8);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .exp-supplementary__row {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
+    gap: var(--space-4) clamp(2rem, 5vw, 5rem);
+  }
+
+  .exp-supplementary__heading {
+    font-size: var(--text-meta);
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+
+  @media (max-width: 899px) {
+    .exp-org,
+    .exp-supplementary__row {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+
+    .exp-role__header {
+      flex-direction: column;
+      gap: var(--space-1);
+    }
+  }
+</style>

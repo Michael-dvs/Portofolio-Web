@@ -1,0 +1,355 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
+import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { getSiteContent } from '@/lib/content/loader';
+import { buildRouteManifest } from '@/lib/content/routes';
+
+export async function getStaticPaths() {
+  const content = await getSiteContent();
+  const manifest = buildRouteManifest(content);
+
+  return manifest.projectDetailSlugs.map((slug) => ({
+    params: { slug },
+  }));
+}
+
+const content = await getSiteContent();
+const { slug } = Astro.params;
+const eligibleProjects = content.projects.filter((p) => p.detail !== null);
+const currentIndex = eligibleProjects.findIndex((p) => p.slug === slug);
+const project = eligibleProjects[currentIndex];
+
+if (!project || !project.detail) {
+  throw new Error(`Requested project case study "${slug}" is not published.`);
+}
+
+const detail = project.detail;
+const prevProject = currentIndex > 0 ? eligibleProjects[currentIndex - 1] : null;
+const nextProject =
+  currentIndex < eligibleProjects.length - 1 ? eligibleProjects[currentIndex + 1] : null;
+
+const heroAsset = content.assets.find(
+  (asset) =>
+    asset.entityType === 'project' &&
+    asset.entitySourceKey === project.sourceKey &&
+    asset.purpose === 'hero_media'
+);
+const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
+---
+
+<BaseLayout
+  content={content}
+  title={detail.seo.title}
+  description={detail.seo.description}
+  pathname={`/projects/${project.slug}`}
+>
+  <article class="case-study">
+    <header class="page-header">
+      <div class="container">
+        <nav aria-label="Breadcrumb" class="breadcrumb">
+          <a href="/projects" class="back-link">← Back to projects</a>
+        </nav>
+
+        <div class="case-header__meta-top">
+          <span class="meta-label">{project.categoryLabel}</span>
+          {project.lifecycleLabel && <span class="case-status">{project.lifecycleLabel}</span>}
+        </div>
+
+        <h1 class="page-title">{project.title}</h1>
+        <p class="case-subtitle">{project.headline}</p>
+
+        <dl class="case-meta-grid">
+          <div class="case-meta-item">
+            <dt>Role</dt>
+            <dd>{detail.roleLabel}</dd>
+          </div>
+          <div class="case-meta-item">
+            <dt>Ownership</dt>
+            <dd>{project.ownership}</dd>
+          </div>
+          <div class="case-meta-item">
+            <dt>Stack</dt>
+            <dd>{project.stack.join(' · ')}</dd>
+          </div>
+        </dl>
+      </div>
+    </header>
+
+    {
+      localHero && heroAsset && (
+        <div class="container case-hero-media">
+          <figure class="media-stage case-hero-media__stage">
+            <Image
+              src={localHero}
+              alt={heroAsset.altText}
+              widths={[720, 1120, 1440]}
+              sizes="(max-width: 959px) 100vw, 1120px"
+              format="webp"
+              quality={90}
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
+            />
+          </figure>
+        </div>
+      )
+    }
+
+    <div class="container case-body">
+      <div class="reading-column case-sections">
+        <section class="case-section">
+          <h2>Overview</h2>
+          <p>{detail.overview}</p>
+        </section>
+
+        <section class="case-section">
+          <h2>The problem</h2>
+          <p>{detail.problem}</p>
+        </section>
+
+        <section class="case-section">
+          <h2>The approach</h2>
+          <p>{detail.approach}</p>
+        </section>
+
+        <section class="case-section">
+          <h2>Architecture &amp; decisions</h2>
+          <p>{detail.architectureSummary}</p>
+        </section>
+      </div>
+
+      <div class="case-diagram-breakout">
+        <ArchitectureFlow
+          nodes={detail.architectureNodes}
+          label={`${project.title} documented component flow`}
+        />
+      </div>
+
+      <div class="reading-column case-sections">
+        <section class="case-section">
+          <h2>My contribution</h2>
+          <p>{detail.contribution}</p>
+        </section>
+
+        <section class="case-section">
+          <h2>Limitations</h2>
+          <p>{detail.limitations}</p>
+        </section>
+
+        {
+          (detail.evidenceLinks.length > 0 || detail.relatedInnovationSlug) && (
+            <section class="case-section">
+              <h2>Project links</h2>
+              <div class="case-links">
+                {detail.evidenceLinks.map((link) => (
+                  <a
+                    href={link.url}
+                    class="btn-secondary"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {link.label}
+                    <span class="sr-only"> (opens in new tab)</span>
+                  </a>
+                ))}
+
+                {detail.relatedInnovationSlug && (
+                  <a href="/innovation" class="action-link">
+                    View related GEMASTIK record
+                  </a>
+                )}
+              </div>
+            </section>
+          )
+        }
+      </div>
+    </div>
+
+    <nav class="case-pager" aria-label="Other projects">
+      <div class="container case-pager__inner">
+        <div>
+          {
+            prevProject ? (
+              <a href={`/projects/${prevProject.slug}`} class="case-pager__link">
+                <span class="meta-label">Previous project</span>
+                <span class="case-pager__title">{prevProject.title}</span>
+              </a>
+            ) : (
+              <a href="/projects" class="case-pager__link">
+                <span class="meta-label">Archive</span>
+                <span class="case-pager__title">All projects</span>
+              </a>
+            )
+          }
+        </div>
+
+        <div class="case-pager__next">
+          {
+            nextProject && (
+              <a href={`/projects/${nextProject.slug}`} class="case-pager__link">
+                <span class="meta-label">Next project</span>
+                <span class="case-pager__title">{nextProject.title}</span>
+              </a>
+            )
+          }
+        </div>
+      </div>
+    </nav>
+  </article>
+</BaseLayout>
+
+<style>
+  .case-header__meta-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .case-status {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--color-accent);
+    background-color: var(--color-accent-soft);
+    padding: 0.125rem 0.5rem;
+    border-radius: 4px;
+  }
+
+  .case-subtitle {
+    margin-top: var(--space-4);
+    font-size: clamp(1.1875rem, 1.8vw, 1.5rem);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--color-text-secondary);
+    max-width: 58ch;
+  }
+
+  .case-meta-grid {
+    margin-top: var(--space-8);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+
+  .case-meta-item dt {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+
+  .case-meta-item dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-meta);
+    line-height: 1.5;
+    color: var(--color-text);
+  }
+
+  .case-hero-media {
+    margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .case-hero-media__stage {
+    padding: clamp(1rem, 2.5vw, 2rem);
+    background-color: var(--color-surface);
+  }
+
+  .case-hero-media__stage img {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 600px;
+    object-fit: contain;
+    margin-inline: auto;
+    border-radius: var(--radius-control);
+    border: 1px solid rgba(32, 33, 36, 0.08);
+  }
+
+  .case-body {
+    padding-bottom: clamp(3.5rem, 7vw, 6rem);
+  }
+
+  .case-sections {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(2.25rem, 4vw, 3.25rem);
+  }
+
+  .case-section h2 {
+    font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+
+  .case-section p {
+    margin-top: var(--space-3);
+    font-size: var(--text-body-lg);
+    line-height: 1.72;
+    color: var(--color-text-secondary);
+  }
+
+  .case-diagram-breakout {
+    margin-block: clamp(2rem, 4vw, 3.25rem);
+    max-width: 980px;
+  }
+
+  .case-links {
+    margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .case-pager {
+    border-top: 1px solid var(--color-border);
+    padding-block: var(--space-10);
+  }
+
+  .case-pager__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-6);
+  }
+
+  .case-pager__link {
+    display: inline-flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    text-decoration: none;
+  }
+
+  .case-pager__title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  .case-pager__link:hover .case-pager__title {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+
+  .case-pager__next {
+    text-align: right;
+  }
+
+  @media (max-width: 767px) {
+    .case-meta-grid {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+
+    .case-pager__next {
+      text-align: left;
+    }
+  }
+</style>

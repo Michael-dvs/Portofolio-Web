@@ -1,0 +1,58 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getSiteContent } from '@/lib/content/loader';
+
+const content = await getSiteContent();
+---
+
+<BaseLayout
+  content={content}
+  title="Page not found — Michael Aristyo Rahadiyan"
+  description="The page you're looking for may have moved or is no longer available."
+  pathname="/404"
+  noindex={true}
+>
+  <section class="section not-found">
+    <div class="container">
+      <div class="not-found__inner">
+        <p class="not-found__code">404</p>
+        <h1 class="page-title">Page not found.</h1>
+        <p class="page-intro">
+          The page you're looking for may have moved or is no longer available.
+        </p>
+
+        <div class="not-found__actions">
+          <a href="/" class="btn-primary">Back to home</a>
+          {
+            content.projects.length > 0 && (
+              <a href="/projects" class="btn-secondary">
+                Explore projects
+              </a>
+            )
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found__inner {
+    max-width: 640px;
+  }
+
+  .not-found__code {
+    font-family: var(--font-mono);
+    font-size: var(--text-meta);
+    font-weight: 600;
+    color: var(--color-accent);
+    margin-bottom: var(--space-3);
+  }
+
+  .not-found__actions {
+    margin-top: var(--space-8);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+</style>

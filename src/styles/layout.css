@@ -1,0 +1,198 @@
+/* Shared layout geometry, editorial rhythm, and reusable patterns */
+.container {
+  width: 100%;
+  max-width: var(--max-width);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.reading-column {
+  max-width: var(--reading-width);
+}
+
+.section {
+  padding-block: var(--section-gap);
+}
+
+.section--compact {
+  padding-block: clamp(3rem, 6vw, 5.5rem);
+}
+
+.section--surface {
+  background-color: var(--color-surface);
+}
+
+.section--bordered {
+  border-top: 1px solid var(--color-border);
+}
+
+.section-header {
+  max-width: var(--reading-width);
+  margin-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+
+.section-title {
+  font-size: var(--text-section-title);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--color-text);
+}
+
+.section-intro {
+  margin-top: var(--space-4);
+  font-size: var(--text-body-lg);
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+  max-width: 60ch;
+}
+
+.page-header {
+  padding-top: clamp(3rem, 6vw, 5rem);
+  padding-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+
+.page-title {
+  font-size: var(--text-page-title);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--color-text);
+}
+
+.page-intro {
+  margin-top: var(--space-5);
+  font-size: var(--text-body-lg);
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+  max-width: 62ch;
+}
+
+.meta-label {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  letter-spacing: 0.01em;
+}
+
+/* Buttons & editorial action links */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+  background-color: var(--color-accent);
+  color: #ffffff;
+  font-size: var(--text-nav);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.btn-primary:hover {
+  background-color: var(--color-accent-hover);
+  color: #ffffff;
+}
+
+.btn-primary--pill {
+  border-radius: var(--radius-pill);
+  padding-inline: 1.375rem;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0.625rem 1.125rem;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-nav);
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.btn-secondary:hover {
+  background-color: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  font-size: var(--text-nav);
+  font-weight: 600;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-color: rgba(34, 57, 111, 0.35);
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    text-decoration-color var(--duration-fast) var(--ease-standard);
+}
+
+.action-link:hover {
+  color: var(--color-accent-hover);
+  text-decoration-color: var(--color-accent-hover);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.media-stage {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-media);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.media-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--duration-normal) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .media-stage--interactive:hover img {
+    transform: scale(1.015);
+  }
+}
+
+.prose p + p {
+  margin-top: var(--space-4);
+}

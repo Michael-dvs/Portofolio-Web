@@ -1,0 +1,379 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
+import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { getSiteContent } from '@/lib/content/loader';
+import type { Project } from '@/lib/content/schema';
+
+const content = await getSiteContent();
+const disciplines = Array.from(new Set(content.projects.map((p) => p.discipline)));
+
+function getProjectMedia(project: Project) {
+  const asset = content.assets.find(
+    (a) =>
+      a.entityType === 'project' &&
+      a.entitySourceKey === project.sourceKey &&
+      a.purpose === 'hero_media'
+  );
+  if (!asset) return null;
+  const local = getLocalImageAsset(asset.sourceKey);
+  return local ? { image: local, alt: asset.altText } : null;
+}
+---
+
+<BaseLayout
+  content={content}
+  title="Projects — Michael Aristyo Rahadiyan"
+  description="A curated collection of engineering projects in local AI, business automation, desktop software, and data processing."
+  pathname="/projects"
+>
+  <section class="page-header">
+    <div class="container">
+      <a href="/" class="back-link">← Back to home</a>
+      <h1 class="page-title">Projects.</h1>
+      <p class="page-intro">
+        Independent engineering projects exploring practical software, intelligent systems, and automation.
+      </p>
+
+      {
+        disciplines.length > 1 && (
+          <div class="filter-bar" role="group" aria-label="Filter projects by discipline">
+            <button
+              type="button"
+              class="filter-btn is-selected"
+              aria-pressed="true"
+              data-filter-btn="all"
+            >
+              All ({content.projects.length})
+            </button>
+            {disciplines.map((discipline) => (
+              <button
+                type="button"
+                class="filter-btn"
+                aria-pressed="false"
+                data-filter-btn={discipline}
+              >
+                {discipline}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <section class="section section--compact section--bordered">
+    <div class="container">
+      <div class="archive-grid" data-archive-grid>
+        {
+          content.projects.map((project) => {
+            const media = getProjectMedia(project);
+            return (
+              <article class="archive-item" data-discipline={project.discipline}>
+                <div class="archive-item__visual">
+                  {media ? (
+                    <div class="media-stage media-stage--interactive archive-item__media">
+                      <Image
+                        src={media.image}
+                        alt={media.alt}
+                        widths={[520, 880]}
+                        sizes="(max-width: 899px) 100vw, 560px"
+                        format="webp"
+                        quality={86}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                  ) : (
+                    project.detail && (
+                      <ArchitectureFlow
+                        nodes={project.detail.architectureNodes}
+                        label={`${project.title} system flow`}
+                        compact
+                      />
+                    )
+                  )}
+                </div>
+
+                <div class="archive-item__body">
+                  <div class="archive-item__meta">
+                    <span class="meta-label">{project.categoryLabel}</span>
+                    {project.lifecycleLabel && (
+                      <span class="archive-status">{project.lifecycleLabel}</span>
+                    )}
+                  </div>
+
+                  <h2 class="archive-item__title">{project.title}</h2>
+                  <p class="archive-item__headline">{project.headline}</p>
+                  <p class="archive-item__desc">{project.shortDescription}</p>
+                  <p class="archive-item__stack">{project.stack.join(' · ')}</p>
+
+                  <div class="archive-item__actions">
+                    {project.detail ? (
+                      <a href={`/projects/${project.slug}`} class="action-link">
+                        Explore project<span class="sr-only">: {project.title}</span>
+                      </a>
+                    ) : (
+                      project.repositoryUrl && (
+                        <a
+                          href={project.repositoryUrl}
+                          class="action-link"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          View repository
+                          <span class="sr-only"> for {project.title} (opens in new tab)</span>
+                        </a>
+                      )
+                    )}
+
+                    {project.detail && project.repositoryUrl && (
+                      <a
+                        href={project.repositoryUrl}
+                        class="archive-repo-link"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        View repository
+                        <span class="sr-only"> for {project.title} (opens in new tab)</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        }
+      </div>
+
+      <div class="archive-empty" hidden data-archive-empty role="status" aria-live="polite">
+        <p class="archive-empty__title">No projects match this discipline.</p>
+        <button type="button" class="btn-secondary" data-filter-reset>
+          Show all projects
+        </button>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  function initProjectFilters(): void {
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-btn]'));
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-discipline]'));
+    const emptyState = document.querySelector<HTMLElement>('[data-archive-empty]');
+    const resetBtn = document.querySelector<HTMLButtonElement>('[data-filter-reset]');
+
+    if (buttons.length === 0 || cards.length === 0) return;
+
+    const validValues = new Set(buttons.map((b) => b.dataset.filterBtn ?? 'all'));
+
+    const applyFilter = (value: string, syncUrl = true): void => {
+      const target = validValues.has(value) ? value : 'all';
+      let visibleCount = 0;
+
+      for (const card of cards) {
+        const match = target === 'all' || card.dataset.discipline === target;
+        card.hidden = !match;
+        if (match) visibleCount += 1;
+      }
+
+      for (const btn of buttons) {
+        const selected = btn.dataset.filterBtn === target;
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', String(selected));
+      }
+
+      if (emptyState) {
+        emptyState.hidden = visibleCount > 0;
+      }
+
+      if (syncUrl) {
+        const url = new URL(window.location.href);
+        if (target === 'all') {
+          url.searchParams.delete('discipline');
+        } else {
+          url.searchParams.set('discipline', target);
+        }
+        window.history.replaceState({}, '', url);
+      }
+    };
+
+    for (const btn of buttons) {
+      btn.addEventListener('click', () => {
+        applyFilter(btn.dataset.filterBtn ?? 'all');
+      });
+    }
+
+    resetBtn?.addEventListener('click', () => applyFilter('all'));
+
+    window.addEventListener('popstate', () => {
+      const initial = new URLSearchParams(window.location.search).get('discipline') ?? 'all';
+      applyFilter(initial, false);
+    });
+
+    const initialDiscipline = new URLSearchParams(window.location.search).get('discipline');
+    if (initialDiscipline) {
+      applyFilter(initialDiscipline, false);
+    }
+  }
+
+  initProjectFilters();
+</script>
+
+<style>
+  .filter-bar {
+    margin-top: var(--space-8);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .filter-btn {
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    background-color: var(--color-bg);
+    color: var(--color-text-secondary);
+    font-size: var(--text-meta);
+    font-weight: 500;
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+
+  .filter-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .filter-btn.is-selected {
+    background-color: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #ffffff;
+  }
+
+  .archive-grid {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3rem, 6vw, 4.5rem);
+  }
+
+  .archive-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: clamp(1.75rem, 4vw, 3.5rem);
+    align-items: center;
+    padding-bottom: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .archive-item[hidden] {
+    display: none;
+  }
+
+  .archive-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .archive-item__media {
+    aspect-ratio: 4 / 3;
+  }
+
+  .archive-item__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .archive-status {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--color-accent);
+    background-color: var(--color-accent-soft);
+    padding: 0.125rem 0.5rem;
+    border-radius: 4px;
+  }
+
+  .archive-item__title {
+    margin-top: var(--space-3);
+    font-size: var(--text-project-title);
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+
+  .archive-item__headline {
+    margin-top: var(--space-2);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    color: var(--color-text);
+  }
+
+  .archive-item__desc {
+    margin-top: var(--space-3);
+    font-size: var(--text-body);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    max-width: 54ch;
+  }
+
+  .archive-item__stack {
+    margin-top: var(--space-4);
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  .archive-item__actions {
+    margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+  }
+
+  .archive-repo-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .archive-repo-link:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+
+  .archive-empty {
+    padding: var(--space-12) 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .archive-empty[hidden] {
+    display: none;
+  }
+
+  .archive-empty__title {
+    font-size: var(--text-body-lg);
+    color: var(--color-text-secondary);
+  }
+
+  @media (max-width: 899px) {
+    .archive-item {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

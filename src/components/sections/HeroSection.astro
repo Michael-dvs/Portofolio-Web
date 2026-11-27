@@ -1,0 +1,233 @@
+---
+import { Image } from 'astro:assets';
+import SocialIcons from '@/components/shared/SocialIcons.astro';
+import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import type { Profile, PublicAsset } from '@/lib/content/schema';
+
+interface Props {
+  profile: Profile;
+  portraitAsset: PublicAsset | null;
+}
+
+const { profile, portraitAsset } = Astro.props;
+const localPortrait = portraitAsset ? getLocalImageAsset(portraitAsset.sourceKey) : null;
+const nameParts = profile.fullName.split(' ');
+---
+
+<section class="hero" aria-label="Introduction">
+  <div class="hero__backdrop" aria-hidden="true">
+    <svg
+      class="hero__arc"
+      viewBox="0 0 640 720"
+      fill="none"
+      preserveAspectRatio="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <linearGradient id="hero-arc-tone" x1="0%" y1="15%" x2="100%" y2="85%">
+          <stop offset="0%" stop-color="#ececf6" />
+          <stop offset="100%" stop-color="#c3c2dc" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M350 0C160 140 65 360 105 720H640V0H350Z"
+        fill="url(#hero-arc-tone)"
+      />
+    </svg>
+  </div>
+
+  <div class="container hero__grid">
+    <div class="hero__content">
+      <p class="hero__eyebrow">{profile.heroEyebrow}</p>
+
+      <h1 class="hero__name">
+        {
+          nameParts.map((part, index) => (
+            <>
+              <span class="hero__name-line">{part}</span>
+              {index < nameParts.length - 1 && ' '}
+            </>
+          ))
+        }
+      </h1>
+
+      <p class="hero__headline">{profile.headline}</p>
+
+      <p class="hero__bio">{profile.heroBio}</p>
+
+      <div class="hero__actions">
+        <SocialIcons links={profile.verifiedSocialLinks} />
+        <a href="/#selected-work" class="action-link hero__explore">
+          Explore my work
+        </a>
+      </div>
+    </div>
+
+    <div class="hero__media">
+      {
+        localPortrait && portraitAsset && (
+          <Image
+            src={localPortrait}
+            alt={portraitAsset.altText}
+            widths={[404, 600, 808]}
+            sizes="(max-width: 959px) 300px, 440px"
+            format="webp"
+            quality={92}
+            loading="eager"
+            decoding="async"
+            fetchpriority="high"
+            class="hero__portrait"
+          />
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    background-color: #fbfaf7;
+    border-bottom: 1px solid var(--color-border);
+    overflow: clip;
+  }
+
+  .hero__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: clip;
+  }
+
+  .hero__arc {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(46vw, 620px);
+    height: 100%;
+  }
+
+  .hero__grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.92fr);
+    align-items: end;
+    gap: clamp(2rem, 5vw, 4.5rem);
+    min-height: clamp(540px, calc(100svh - var(--header-height)), 760px);
+  }
+
+  .hero__content {
+    align-self: center;
+    padding-block: clamp(3rem, 6vw, 5.5rem);
+    max-width: 660px;
+  }
+
+  .hero__eyebrow {
+    font-size: var(--text-hero-eyebrow);
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--color-text);
+    margin-bottom: var(--space-2);
+  }
+
+  .hero__name {
+    font-size: var(--text-hero-name);
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  .hero__name-line {
+    display: block;
+  }
+
+  .hero__headline {
+    margin-top: var(--space-4);
+    font-size: clamp(1rem, 1.45vw, 1.25rem);
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--color-accent);
+  }
+
+  .hero__bio {
+    margin-top: var(--space-6);
+    font-size: var(--text-body-lg);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    max-width: 50ch;
+  }
+
+  .hero__actions {
+    margin-top: var(--space-6);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-8);
+  }
+
+  .hero__explore {
+    font-size: var(--text-meta);
+  }
+
+  .hero__media {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    align-self: end;
+    padding-top: var(--space-8);
+  }
+
+  .hero__portrait {
+    width: min(100%, 420px);
+    height: auto;
+    object-fit: contain;
+    object-position: bottom center;
+  }
+
+  @media (max-width: 959px) {
+    .hero__grid {
+      grid-template-columns: 1fr;
+      min-height: auto;
+      gap: var(--space-4);
+    }
+
+    .hero__content {
+      padding-block: var(--space-10) var(--space-2);
+      max-width: 100%;
+    }
+
+    .hero__backdrop {
+      top: auto;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 135vw;
+      height: 290px;
+      border-radius: 50% 50% 0 0;
+      background: linear-gradient(155deg, #ececf6 0%, #c8c7df 100%);
+    }
+
+    .hero__arc {
+      display: none;
+    }
+
+    .hero__media {
+      padding-top: var(--space-4);
+      justify-content: center;
+    }
+
+    .hero__portrait {
+      width: min(74vw, 300px);
+    }
+  }
+
+  @media (max-width: 479px) {
+    .hero__name {
+      font-size: clamp(2.125rem, 10.5vw, 2.75rem);
+      line-height: 1.04;
+    }
+  }
+</style>
