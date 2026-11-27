@@ -1,0 +1,30 @@
+# Dependencies and build output
+node_modules/
+dist/
+.astro/
+
+# Environment files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Private source materials, internal references, specifications, and audit artifacts
+agents.md
+AGENTS.md
+design.md
+sitemap.md
+content.md
+architecture.md
+source-assets/
+references/
+artifacts/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Local agent/tooling files
+skills/
+.DS_Store
+*.log
+npm-debug.log*
