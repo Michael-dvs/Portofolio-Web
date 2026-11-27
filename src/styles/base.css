@@ -139,3 +139,15 @@ a:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* Reduced transparency honor (OS accessibility preference) */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg-header-top: #ffffff;
+    --glass-bg-header: #ffffff;
+    --glass-bg-overlay: #ffffff;
+    --glass-blur-header: 0px;
+    --glass-blur-overlay: 0px;
+    --glass-saturate: 100%;
+  }
+}

@@ -219,6 +219,42 @@ test.describe('Visual self-review screenshot captures', () => {
     }
   });
 
+  test('applies frosted glass sticky header state on scroll over dark media with AA contrast', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await loadAllImages(page);
+
+    const header = page.locator('.site-header');
+    await expect(header).not.toHaveClass(/is-scrolled/);
+
+    // Scroll so the sticky frosted header directly overlaps Music-Wails & FinExtract screenshots
+    await page.locator('.work-secondary-grid').scrollIntoViewIfNeeded();
+    await page.evaluate(() => {
+      const grid = document.querySelector('.work-secondary-grid');
+      if (grid) {
+        const top = grid.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: top + 90, behavior: 'instant' });
+      }
+    });
+    await expect(header).toHaveClass(/is-scrolled/);
+
+    const backdropFilter = await header.evaluate(
+      (el) => getComputedStyle(el, '::before').backdropFilter
+    );
+    expect(backdropFilter).toContain('blur(');
+
+    await page.screenshot({ path: resolve(ARTIFACT_DIR, 'desktop-1440-glass-header-scrolled.png') });
+
+    // Verify open Showcase dropdown + scrolled frosted header pass WCAG 2.2 AA
+    await page.locator('[data-disclosure-trigger]').click();
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   test('supports 200% text zoom without horizontal overflow and honors reduced motion', async ({
     page,
   }) => {

@@ -197,6 +197,14 @@ const isShowcaseActive =
 
 <script>
   function initHeaderNavigation(): void {
+    const header = document.querySelector<HTMLElement>('.site-header');
+    const syncHeaderScroll = (): void => {
+      if (!header) return;
+      header.classList.toggle('is-scrolled', window.scrollY > 8);
+    };
+    syncHeaderScroll();
+    window.addEventListener('scroll', syncHeaderScroll, { passive: true });
+
     const disclosure = document.querySelector<HTMLElement>('[data-disclosure]');
     const trigger = disclosure?.querySelector<HTMLButtonElement>('[data-disclosure-trigger]');
     const panel = disclosure?.querySelector<HTMLElement>('[data-disclosure-panel]');
@@ -285,8 +293,33 @@ const isShowcaseActive =
     position: sticky;
     top: 0;
     z-index: 100;
-    background-color: var(--color-bg);
     border-bottom: 1px solid var(--color-border);
+    transition: border-color var(--duration-normal) var(--ease-standard);
+  }
+
+  /* Dedicated glass backdrop pseudo-element so .site-header does not create a
+     Backdrop Root that blocks blur on child dropdown (#showcase-menu) and mobile drawer */
+  .site-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--glass-bg-header-top);
+    -webkit-backdrop-filter: blur(var(--glass-blur-header)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur-header)) saturate(var(--glass-saturate));
+    pointer-events: none;
+    transition:
+      background-color var(--duration-normal) var(--ease-standard),
+      box-shadow var(--duration-normal) var(--ease-standard);
+  }
+
+  .site-header.is-scrolled {
+    border-bottom-color: var(--glass-border);
+  }
+
+  .site-header.is-scrolled::before {
+    background-color: var(--glass-bg-header);
+    box-shadow: var(--glass-highlight), var(--glass-shadow-header);
   }
 
   .site-header__inner {
@@ -361,14 +394,16 @@ const isShowcaseActive =
 
   .disclosure-panel {
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% + 8px);
     left: -12px;
-    min-width: 230px;
+    min-width: 236px;
     padding: var(--space-2);
-    background-color: var(--color-bg);
-    border: 1px solid var(--color-border);
+    background-color: var(--glass-bg-overlay);
+    -webkit-backdrop-filter: blur(var(--glass-blur-overlay)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur-overlay)) saturate(var(--glass-saturate));
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-media);
-    box-shadow: 0 10px 30px rgba(32, 33, 36, 0.08);
+    box-shadow: var(--glass-highlight), var(--glass-shadow-overlay);
     z-index: 120;
   }
 
@@ -394,12 +429,12 @@ const isShowcaseActive =
   }
 
   .disclosure-link:hover {
-    background-color: var(--color-surface);
+    background-color: rgba(34, 57, 111, 0.06);
     color: var(--color-accent);
   }
 
   .disclosure-link.is-current {
-    background-color: var(--color-accent-soft);
+    background-color: rgba(34, 57, 111, 0.1);
     color: var(--color-accent);
     font-weight: 600;
   }
@@ -436,8 +471,26 @@ const isShowcaseActive =
   }
 
   .mobile-nav {
-    border-top: 1px solid var(--color-border);
-    background-color: var(--color-bg);
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 110;
+    border-top: 1px solid var(--glass-border);
+    border-bottom: 1px solid var(--glass-border);
+    background-color: var(--glass-bg-overlay);
+    -webkit-backdrop-filter: blur(var(--glass-blur-overlay)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur-overlay)) saturate(var(--glass-saturate));
+    box-shadow: var(--glass-highlight), var(--glass-shadow-overlay);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .site-header::before,
+    .site-header.is-scrolled::before,
+    .disclosure-panel,
+    .mobile-nav {
+      background-color: var(--glass-bg-fallback);
+    }
   }
 
   .mobile-nav__inner {
