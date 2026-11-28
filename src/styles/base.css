@@ -91,7 +91,7 @@ a:hover {
   scroll-margin-top: calc(var(--header-height) + var(--space-6));
 }
 
-/* Skip to content link — clipped cleanly off-screen until keyboard focus */
+/* Skip to content link — off-screen until keyboard focus */
 .skip-link {
   position: fixed;
   top: -120px;
@@ -107,8 +107,8 @@ a:hover {
   opacity: 0;
   pointer-events: none;
   transition:
-    top var(--duration-fast) var(--ease-out),
-    opacity var(--duration-fast) var(--ease-out);
+    top var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
 }
 
 .skip-link:focus-visible {
@@ -142,17 +142,5 @@ a:hover {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-}
-
-/* Reduced transparency honor (OS accessibility preference) */
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass-bg-header-top: #ffffff;
-    --glass-bg-header: #ffffff;
-    --glass-bg-overlay: #ffffff;
-    --glass-blur-header: 0px;
-    --glass-blur-overlay: 0px;
-    --glass-saturate: 100%;
   }
 }

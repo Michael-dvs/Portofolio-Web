@@ -73,13 +73,11 @@ const { links, flush = false } = Astro.props;
     border-radius: var(--radius-control);
     transition:
       color var(--duration-fast) var(--ease-standard),
-      background-color var(--duration-fast) var(--ease-standard),
-      transform var(--duration-fast) var(--ease-out);
+      background-color var(--duration-fast) var(--ease-standard);
   }
 
   .social-icon-link:hover {
     color: var(--color-accent);
     background-color: var(--color-accent-soft);
-    transform: translateY(-1px);
   }
 </style>

@@ -11,9 +11,8 @@ const leadAward = innovations[0] ?? null;
 const supportingDelegates = innovations.slice(1);
 
 function formatDelegateDetail(entry: Innovation): string {
-  // Prevent repeating eventName/division when both eventName and subtitle mention it
   if (entry.sourceKey === 'I-GEMASTIK') {
-    return 'Software Development Division · Windexer development version.';
+    return 'Software Development Division, Windexer development version.';
   }
   if (entry.sourceKey === 'I-SATRIA') {
     return 'Waste classification model.';
@@ -28,58 +27,40 @@ function formatDelegateHeading(entry: Innovation): string {
 }
 ---
 
-<section id="awards" class="section section--mist" data-reveal>
+<section id="awards" class="section section--bordered">
   <div class="container">
-    <header class="section-header section-header--split">
-      <div>
-        <p class="chapter-eyebrow">05 / Recognition &amp; Innovation</p>
-        <h2 class="section-title">Ideas put into practice.</h2>
-      </div>
-      <p class="section-intro">
-        Applied machine learning, undergraduate research, and university competition records.
-      </p>
-    </header>
+    <div class="awards-header">
+      <h2 class="section-title">Research and competitions</h2>
+      <a href="/innovation" class="action-link">
+        <span>All records</span>
+        <Icon name="arrow-right" size={15} />
+      </a>
+    </div>
 
     {
       leadAward && (
-        <article class="award-folio">
-          <div class="award-folio__recognition">
-            <div class="award-folio__crest">
-              <span class="award-folio__icon">
-                <Icon name="trophy" size={19} />
-              </span>
-              <span class="award-folio__kicker">Featured Award</span>
-            </div>
-
-            <p class="award-folio__outcome">{leadAward.outcomeLabel}</p>
-            <p class="award-folio__date">
+        <article class="award-lead">
+          <div class="award-lead__meta">
+            <p class="award-lead__outcome">{leadAward.outcomeLabel}</p>
+            <p class="award-lead__details">
               {leadAward.dateLabel} · {leadAward.organization}
             </p>
-
-            <dl class="award-folio__attribution">
-              <div>
-                <dt>Participation</dt>
-                <dd>{leadAward.teamContext}</dd>
-              </div>
-              {leadAward.role && (
-                <div>
-                  <dt>Contribution</dt>
-                  <dd>{leadAward.role}</dd>
-                </div>
-              )}
-            </dl>
+            <p class="award-lead__details">
+              {leadAward.teamContext}
+              {leadAward.role && ` · ${leadAward.role}`}
+            </p>
           </div>
 
-          <div class="award-folio__narrative">
-            <h3 class="award-folio__title">{leadAward.title}</h3>
-            {leadAward.subtitle && <p class="award-folio__subtitle">{leadAward.subtitle}</p>}
-            <p class="award-folio__summary">{leadAward.summary}</p>
+          <div class="award-lead__body">
+            <h3 class="award-lead__title">{leadAward.title}</h3>
+            {leadAward.subtitle && <p class="award-lead__subtitle">{leadAward.subtitle}</p>}
+            <p class="award-lead__summary">{leadAward.summary}</p>
 
             {leadAward.detail && (
-              <div class="award-folio__action">
+              <div class="award-lead__action">
                 <a href={`/innovation/${leadAward.slug}`} class="action-link">
-                  <span>Explore {leadAward.title}</span>
-                  <Icon name="arrow-right" size={16} />
+                  <span>View {leadAward.title}</span>
+                  <Icon name="arrow-right" size={15} />
                 </a>
               </div>
             )}
@@ -90,234 +71,124 @@ function formatDelegateHeading(entry: Innovation): string {
 
     {
       supportingDelegates.length > 0 && (
-        <div class="delegate-section">
-          <p class="delegate-section__heading">University Representation</p>
-          <ul class="delegate-grid">
-            {supportingDelegates.map((entry) => (
-              <li class="delegate-item">
-                <div class="delegate-item__meta">
-                  <Icon name="award" size={16} class="delegate-item__icon" />
-                  <span>{entry.teamContext}</span>
-                </div>
-                <h3 class="delegate-item__title">{formatDelegateHeading(entry)}</h3>
-                <p class="delegate-item__desc">{formatDelegateDetail(entry)}</p>
+        <ul class="delegate-list" aria-label="University delegate representation">
+          {supportingDelegates.map((entry) => (
+            <li class="delegate-row">
+              <div class="delegate-row__info">
+                <h3 class="delegate-row__title">{formatDelegateHeading(entry)}</h3>
+                <p class="delegate-row__meta">
+                  {entry.teamContext} · {formatDelegateDetail(entry)}
+                </p>
+              </div>
 
-                {entry.relatedProjectSlug && (
-                  <div class="delegate-item__action">
-                    <a href={`/projects/${entry.relatedProjectSlug}`} class="action-link">
-                      <span>View Windexer case study</span>
-                      <Icon name="arrow-right" size={15} />
-                    </a>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+              {entry.relatedProjectSlug && (
+                <a href={`/projects/${entry.relatedProjectSlug}`} class="action-link delegate-row__link">
+                  <span>View Windexer</span>
+                  <Icon name="arrow-right" size={15} />
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
       )
     }
-
-    <div class="awards-footer">
-      <a href="/innovation" class="btn-secondary">
-        <span>Explore research &amp; innovation</span>
-        <Icon name="arrow-right" size={16} />
-      </a>
-    </div>
   </div>
 </section>
 
 <style>
-  .award-folio {
-    position: relative;
-    overflow: hidden;
+  .awards-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+  }
+
+  .award-lead {
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
-    gap: var(--space-8) clamp(2.25rem, 5vw, 5rem);
-    padding: clamp(1.875rem, 4vw, 3.25rem);
-    background-color: var(--color-bg);
-    border: 1px solid rgba(34, 57, 111, 0.14);
-    border-radius: var(--radius-stage);
-    box-shadow: var(--shadow-feature);
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.42fr);
+    gap: var(--space-5) clamp(2rem, 5vw, 4.5rem);
+    padding-block: clamp(1.75rem, 3.5vw, 2.75rem);
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
   }
 
-  .award-folio::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background-color: var(--color-accent);
-  }
-
-  .award-folio__crest {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--color-accent);
-  }
-
-  .award-folio__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: var(--radius-control);
-    background-color: var(--color-accent-soft);
-  }
-
-  .award-folio__kicker {
-    font-family: var(--font-mono);
-    font-size: var(--text-index);
-    font-weight: 600;
-    letter-spacing: 0.03em;
-  }
-
-  .award-folio__outcome {
-    margin-top: var(--space-4);
-    font-size: clamp(1.25rem, 1.8vw, 1.5625rem);
-    font-weight: 760;
-    line-height: 1.22;
-    letter-spacing: -0.02em;
-    color: var(--color-accent);
-  }
-
-  .award-folio__date {
-    margin-top: var(--space-2);
-    font-size: var(--text-meta);
-    color: var(--color-text-muted);
-  }
-
-  .award-folio__attribution {
-    margin-top: var(--space-6);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-
-  .award-folio__attribution dt {
-    font-family: var(--font-mono);
-    font-size: 0.71875rem;
-    font-weight: 550;
-    color: var(--color-text-muted);
-  }
-
-  .award-folio__attribution dd {
-    margin: 2px 0 0;
-    font-size: var(--text-meta);
-    font-weight: 650;
-    color: var(--color-text);
-  }
-
-  .award-folio__narrative {
-    align-self: center;
-  }
-
-  .award-folio__title {
-    font-size: clamp(1.5rem, 2.5vw, 2.125rem);
-    font-weight: 760;
-    line-height: 1.15;
-    letter-spacing: -0.025em;
-    color: var(--color-text);
-  }
-
-  .award-folio__subtitle {
-    margin-top: var(--space-2);
+  .award-lead__outcome {
     font-size: 1.0625rem;
-    font-weight: 540;
+    font-weight: 640;
+    line-height: 1.38;
+    color: var(--color-accent);
+  }
+
+  .award-lead__details {
+    margin-top: var(--space-2);
+    font-size: var(--text-meta);
+    color: var(--color-text-muted);
+  }
+
+  .award-lead__title {
+    font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+    font-weight: 660;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
     color: var(--color-text);
   }
 
-  .award-folio__summary {
-    margin-top: var(--space-4);
-    font-size: var(--text-body-lg);
+  .award-lead__subtitle {
+    margin-top: var(--space-2);
+    font-size: 1.03125rem;
+    font-weight: 500;
+    color: var(--color-text);
+  }
+
+  .award-lead__summary {
+    margin-top: var(--space-3);
+    font-size: var(--text-body);
     line-height: 1.68;
     color: var(--color-text-secondary);
-    max-width: 56ch;
+    max-width: 58ch;
   }
 
-  .award-folio__action {
-    margin-top: var(--space-5);
+  .award-lead__action {
+    margin-top: var(--space-4);
   }
 
-  .delegate-section {
-    margin-top: clamp(2.25rem, 4vw, 3.25rem);
+  .delegate-list {
+    display: flex;
+    flex-direction: column;
   }
 
-  .delegate-section__heading {
-    font-family: var(--font-mono);
-    font-size: var(--text-index);
+  .delegate-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-6);
+    padding-block: var(--space-5);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .delegate-row__title {
+    font-size: 1.03125rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--color-text-muted);
-    margin-bottom: var(--space-4);
-  }
-
-  .delegate-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-6) clamp(2rem, 4.5vw, 4rem);
-    padding-block: var(--space-6);
-    border-top: 1px solid rgba(34, 57, 111, 0.14);
-    border-bottom: 1px solid rgba(34, 57, 111, 0.14);
-  }
-
-  .delegate-item + .delegate-item {
-    border-left: 1px solid rgba(34, 57, 111, 0.12);
-    padding-left: clamp(1.5rem, 3.5vw, 3rem);
-  }
-
-  .delegate-item__meta {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-caption);
-    font-weight: 600;
-    color: var(--color-accent);
-  }
-
-  .delegate-item__title {
-    margin-top: var(--space-2);
-    font-size: 1.1875rem;
-    font-weight: 720;
-    letter-spacing: -0.015em;
     color: var(--color-text);
   }
 
-  .delegate-item__desc {
-    margin-top: var(--space-2);
+  .delegate-row__meta {
+    margin-top: 2px;
     font-size: var(--text-meta);
-    line-height: 1.6;
     color: var(--color-text-secondary);
   }
 
-  .delegate-item__action {
-    margin-top: var(--space-2);
-  }
-
-  .awards-footer {
-    margin-top: var(--space-8);
+  .delegate-row__link {
+    flex-shrink: 0;
   }
 
   @media (max-width: 899px) {
-    .award-folio {
+    .award-lead {
       grid-template-columns: 1fr;
-      gap: var(--space-6);
-    }
-
-    .delegate-grid {
-      grid-template-columns: 1fr;
-      gap: var(--space-6);
-    }
-
-    .delegate-item + .delegate-item {
-      border-left: 0;
-      padding-left: 0;
-      padding-top: var(--space-6);
-      border-top: 1px solid rgba(34, 57, 111, 0.12);
+      gap: var(--space-4);
     }
   }
 </style>

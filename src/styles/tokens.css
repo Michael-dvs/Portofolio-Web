@@ -1,62 +1,48 @@
-/* Expressive Minimalism — Design Tokens (Homepage Redesign & Shared System)
- * Palette rationale: predominantly white canvas (#FFFFFF) modulated by warm alabaster (#F9F8F5),
- * architectural cool gray (#F5F6F8), mist blue (#EEF2F8), and one closing signature navy chapter (#182B56).
- * Every non-neutral color traces to the owner-established navy accent (#22396F).
- */
+/* Core design tokens — restrained typography, neutral surfaces, and signature navy accent */
 :root {
-  /* Core surfaces */
+  /* Surfaces */
   --color-bg: #ffffff;
-  --color-surface-warm: #f9f8f4;
-  --color-surface: #f5f6f8;
-  --color-surface-mist: #eef2f8;
-  --color-surface-navy: #192c57;
-  --color-surface-navy-deep: #132244;
+  --color-surface-hero: #faf9f6;
+  --color-surface: #f6f7f9;
+  --color-surface-frame: #f2f4f7;
+  --color-hero-arc: #e7ecf6;
 
-  /* Ink & hierarchy (all verified >= 4.5:1 AA on white, warm, and mist surfaces) */
-  --color-text: #1b1d21;
-  --color-text-secondary: #4a505c;
-  --color-text-muted: #5f6673;
+  /* Text hierarchy (all verified >= 4.5:1 WCAG AA on #ffffff, #faf9f6, and #f6f7f9) */
+  --color-text: #181a1f;
+  --color-text-secondary: #49505c;
+  --color-text-muted: #5d6472;
 
   /* Signature navy accent */
   --color-accent: #22396f;
-  --color-accent-hover: #172954;
-  --color-accent-soft: #e8edf7;
-  --color-accent-subtle: rgba(34, 57, 111, 0.08);
+  --color-accent-hover: #172852;
+  --color-accent-soft: #ecf0f8;
 
-  /* Portrait studio backdrop tones (harmonized mist-navy) */
-  --color-portrait-start: #eef1f8;
-  --color-portrait-mid: #dde3f2;
-  --color-portrait-end: #c8d2e8;
-
-  /* Hairlines & control boundaries */
-  --color-border-subtle: #eceef2;
-  --color-border: #dfe3ec;
-  --color-border-strong: #c8cfdc;
+  /* Borders & controls */
+  --color-border-subtle: #ebedf2;
+  --color-border: #dce0e9;
+  --color-border-strong: #c5cbd8;
   --color-control-border: #768094;
-  --color-focus: #3158a6;
-  --color-success: #216e4e;
-  --color-error: #b42318;
+  --color-focus: #2e54a3;
 
-  /* Typography — Inter Variable for crisp editorial display & UI, system mono for index coordinates */
+  /* Typography — Inter Variable for UI/editorial copy; system mono reserved for technical specs */
   --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, monospace;
 
-  /* Fluid editorial type scale */
-  --text-hero-name: clamp(2.625rem, 5.5vw, 5.125rem);
-  --text-hero-eyebrow: clamp(1.0625rem, 1.35vw, 1.25rem);
-  --text-page-title: clamp(2.375rem, 4.5vw, 4rem);
-  --text-section-title: clamp(1.875rem, 3.35vw, 3rem);
-  --text-lead-statement: clamp(1.25rem, 1.85vw, 1.5625rem);
-  --text-project-flagship: clamp(1.875rem, 3vw, 2.625rem);
-  --text-project-title: clamp(1.4375rem, 2.15vw, 1.9375rem);
-  --text-body-lg: clamp(1.0625rem, 1.2vw, 1.125rem);
+  /* Calibrated fluid type scale */
+  --text-hero-name: clamp(2.5rem, 5.2vw, 4.75rem);
+  --text-hero-eyebrow: clamp(1rem, 1.25vw, 1.1875rem);
+  --text-page-title: clamp(2.125rem, 3.8vw, 3.25rem);
+  --text-section-title: clamp(1.625rem, 2.5vw, 2.25rem);
+  --text-lead-statement: clamp(1.125rem, 1.45vw, 1.3125rem);
+  --text-project-flagship: clamp(1.625rem, 2.4vw, 2.125rem);
+  --text-project-title: clamp(1.3125rem, 1.8vw, 1.625rem);
+  --text-body-lg: clamp(1.03125rem, 1.1vw, 1.0625rem);
   --text-body: 1rem;
   --text-meta: 0.875rem;
   --text-caption: 0.8125rem;
-  --text-index: 0.75rem;
   --text-nav: 0.9375rem;
 
-  /* 4px base spacing scale */
+  /* 4px spacing scale */
   --space-1: 0.25rem;   /* 4px */
   --space-2: 0.5rem;    /* 8px */
   --space-3: 0.75rem;   /* 12px */
@@ -69,53 +55,33 @@
   --space-16: 4rem;     /* 64px */
   --space-20: 5rem;     /* 80px */
   --space-24: 6rem;     /* 96px */
-  --space-28: 7rem;     /* 112px */
-  --space-32: 8rem;     /* 128px */
-  --space-36: 9rem;     /* 144px */
 
   /* Layout geometry */
-  --max-width: 1280px;
-  --reading-width: 720px;
-  --header-height: 68px;
-  --gutter: clamp(1.25rem, 4.2vw, 4.25rem);
-  --section-gap: clamp(4.25rem, 8vw, 7.25rem);
+  --max-width: 1200px;
+  --reading-width: 680px;
+  --header-height: 64px;
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --section-gap: clamp(3.5rem, 6.5vw, 5.75rem);
 
-  /* Radii (deliberate hierarchy: controls sharp-soft, media framed, pill reserved for header CV CTA) */
-  --radius-control: 8px;
-  --radius-media: 14px;
-  --radius-stage: 18px;
-  --radius-dialog: 16px;
+  /* Radii */
+  --radius-control: 6px;
+  --radius-media: 10px;
+  --radius-dialog: 12px;
   --radius-pill: 9999px;
 
-  /* Selective elevation markers (used strictly on real application screenshots and featured award focal surface) */
-  --shadow-window: 0 18px 42px -14px rgba(19, 34, 68, 0.16), 0 2px 8px rgba(19, 34, 68, 0.06);
-  --shadow-feature: 0 12px 32px -12px rgba(24, 39, 75, 0.08), 0 1px 3px rgba(24, 39, 75, 0.04);
+  /* Functional overlay elevation only (menus, modals, scrolled hairline) */
+  --shadow-overlay: 0 10px 28px rgba(17, 24, 39, 0.09), 0 1px 3px rgba(17, 24, 39, 0.05);
+  --shadow-header: 0 1px 4px rgba(17, 24, 39, 0.04);
 
-  /* Motion (restrained, purpose-driven) */
-  --duration-fast: 160ms;
-  --duration-normal: 260ms;
-  --duration-enter: 480ms;
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-
-  /* Restrained Architectural Glass (Pure Light Frosted — owner-approved v1.2 overlay chrome only) */
-  --glass-bg-header-top: rgba(255, 255, 255, 0.88);
-  --glass-bg-header: rgba(255, 255, 255, 0.8);
-  --glass-bg-overlay: rgba(255, 255, 255, 0.88);
-  --glass-bg-fallback: rgba(255, 255, 255, 0.98);
-  --glass-backdrop: rgba(24, 30, 44, 0.42);
-  --glass-blur-header: 16px;
-  --glass-blur-overlay: 20px;
-  --glass-saturate: 165%;
-  --glass-border: rgba(27, 29, 33, 0.09);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --glass-shadow-header: 0 1px 0 rgba(27, 29, 33, 0.06), 0 8px 24px rgba(27, 29, 33, 0.04);
-  --glass-shadow-overlay: 0 16px 40px rgba(27, 29, 33, 0.12), 0 2px 8px rgba(27, 29, 33, 0.05);
 }
 
 @media (max-width: 767px) {
   :root {
-    --header-height: 60px;
+    --header-height: 58px;
   }
 }
 

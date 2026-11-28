@@ -3,12 +3,16 @@ import { Image } from 'astro:assets';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
 import Icon from '@/components/shared/Icon.astro';
+import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
+import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
+import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import { getSiteContent } from '@/lib/content/loader';
 import type { Project } from '@/lib/content/schema';
 
 const content = await getSiteContent();
-const disciplines = Array.from(new Set(content.projects.map((p) => p.discipline)));
+const leadProject = content.projects[0] ?? null;
+const otherProjects = content.projects.slice(1);
 
 function getProjectMedia(project: Project) {
   const asset = content.assets.find(
@@ -21,341 +25,323 @@ function getProjectMedia(project: Project) {
   const local = getLocalImageAsset(asset.sourceKey);
   return local ? { image: local, alt: asset.altText } : null;
 }
+
+const leadMedia = leadProject ? getProjectMedia(leadProject) : null;
+const isWindexerLead = leadProject?.slug === 'windexer';
 ---
 
 <BaseLayout
   content={content}
   title="Projects — Michael Aristyo Rahadiyan"
-  description="A curated collection of engineering projects in local AI, business automation, desktop software, and data processing."
+  description="Engineering projects in local AI, business automation, desktop software, and data processing."
   pathname="/projects"
 >
   <section class="page-header">
     <div class="container">
-      <a href="/" class="back-link">← Back to home</a>
-      <h1 class="page-title">Projects.</h1>
+      <a href="/" class="back-link">← Home</a>
+      <h1 class="page-title">Projects</h1>
       <p class="page-intro">
-        Independent engineering projects exploring practical software, intelligent systems, and automation.
+        Independent projects in local AI, workflow automation, desktop applications, and document parsing.
       </p>
-
-      {
-        disciplines.length > 1 && (
-          <div class="filter-bar" role="group" aria-label="Filter projects by discipline">
-            <button
-              type="button"
-              class="filter-btn is-selected"
-              aria-pressed="true"
-              data-filter-btn="all"
-            >
-              All ({content.projects.length})
-            </button>
-            {disciplines.map((discipline) => (
-              <button
-                type="button"
-                class="filter-btn"
-                aria-pressed="false"
-                data-filter-btn={discipline}
-              >
-                {discipline}
-              </button>
-            ))}
-          </div>
-        )
-      }
     </div>
   </section>
 
   <section class="section section--compact section--bordered">
     <div class="container">
-      <div class="archive-grid" data-archive-grid>
-        {
-          content.projects.map((project) => {
-            const media = getProjectMedia(project);
-            return (
-              <article class="archive-item" data-discipline={project.discipline}>
-                <div class="archive-item__visual">
-                  {media ? (
-                    <div class="media-stage media-stage--interactive archive-item__media">
-                      <Image
-                        src={media.image}
-                        alt={media.alt}
-                        widths={[520, 880]}
-                        sizes="(max-width: 899px) 100vw, 560px"
-                        format="webp"
-                        quality={86}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
-                  ) : (
-                    project.detail && (
-                      <ArchitectureFlow
-                        nodes={project.detail.architectureNodes}
-                        label={`${project.title} system flow`}
-                        hubNode={project.slug === 'botseri' ? 'Next.js application' : undefined}
-                        compact
-                      />
-                    )
-                  )}
-                </div>
+      {
+        leadProject && (
+          <article class="archive-lead" data-project-card={leadProject.slug}>
+            <div class="archive-lead__body">
+              <p class="archive-meta">
+                <span>{leadProject.categoryLabel}</span>
+                {leadProject.lifecycleLabel && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span class="archive-meta__status">{leadProject.lifecycleLabel}</span>
+                  </>
+                )}
+              </p>
 
-                <div class="archive-item__body">
-                  <div class="archive-item__meta">
-                    <span class="meta-label">{project.categoryLabel}</span>
-                    {project.lifecycleLabel && (
-                      <span class="archive-status">{project.lifecycleLabel}</span>
+              <h2 class="archive-lead__title">{leadProject.title}</h2>
+              <p class="archive-item__headline">{leadProject.headline}</p>
+              <p class="archive-item__desc">{leadProject.shortDescription}</p>
+              <p class="archive-stack">{leadProject.stack.join(', ')}</p>
+
+              <div class="archive-actions">
+                {leadProject.detail ? (
+                  <a href={`/projects/${leadProject.slug}`} class="action-link">
+                    <span>Read case study<span class="sr-only">: {leadProject.title}</span></span>
+                    <Icon name="arrow-right" size={15} />
+                  </a>
+                ) : (
+                  leadProject.repositoryUrl && (
+                    <a
+                      href={leadProject.repositoryUrl}
+                      class="action-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>GitHub<span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span></span>
+                      <Icon name="arrow-up-right" size={15} />
+                    </a>
+                  )
+                )}
+
+                {leadProject.detail && leadProject.repositoryUrl && (
+                  <a
+                    href={leadProject.repositoryUrl}
+                    class="archive-repo-link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>GitHub<span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span></span>
+                    <Icon name="arrow-up-right" size={14} />
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div class="archive-lead__visual">
+              {isWindexerLead ? (
+                <div class="archive-windexer-frame">
+                  <Image
+                    src={windexerQwenOutput}
+                    alt="Windexer technical analysis panel showing fine-tuned local Qwen2 1.5B assessment of a Windows Defender notice file"
+                    width={960}
+                    widths={[640, 960]}
+                    sizes="(max-width: 899px) 100vw, 660px"
+                    format="webp"
+                    quality={82}
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <div class="archive-windexer-tiers">
+                    <Image
+                      src={windexerRiskSafe}
+                      alt="Windexer Risk Level 1 status card indicating safe file deletion"
+                      width={480}
+                      widths={[360, 480]}
+                      sizes="(max-width: 899px) 100vw, 320px"
+                      format="webp"
+                      quality={88}
+                      loading="eager"
+                      decoding="async"
+                    />
+                    <Image
+                      src={windexerRiskCritical}
+                      alt="Windexer Risk Level 5 status card warning against deleting a critical Windows system component"
+                      width={480}
+                      widths={[360, 480]}
+                      sizes="(max-width: 899px) 100vw, 320px"
+                      format="webp"
+                      quality={88}
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </div>
+                </div>
+              ) : (
+                leadMedia && (
+                  <div class="media-stage archive-lead__media">
+                    <Image
+                      src={leadMedia.image}
+                      alt={leadMedia.alt}
+                      widths={[560, 920]}
+                      sizes="(max-width: 899px) 100vw, 600px"
+                      format="webp"
+                      quality={86}
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </div>
+                )
+              )}
+            </div>
+          </article>
+        )
+      }
+
+      {
+        otherProjects.length > 0 && (
+          <div class="archive-catalog">
+            {otherProjects.map((project) => {
+              const media = getProjectMedia(project);
+              return (
+                <article class="archive-entry" data-project-card={project.slug}>
+                  <div class="archive-entry__visual">
+                    {media ? (
+                      <div class="archive-entry__frame">
+                        <Image
+                          src={media.image}
+                          alt={media.alt}
+                          widths={[420, 680]}
+                          sizes="(max-width: 959px) 100vw, 360px"
+                          format="webp"
+                          quality={86}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                    ) : (
+                      project.detail && (
+                        <div class="archive-entry__diagram">
+                          <ArchitectureFlow
+                            nodes={project.detail.architectureNodes}
+                            label={`${project.title} system topology`}
+                            projectSlug={project.slug}
+                            compact
+                            stacked
+                          />
+                        </div>
+                      )
                     )}
                   </div>
 
-                  <h2 class="archive-item__title">{project.title}</h2>
-                  <p class="archive-item__headline">{project.headline}</p>
-                  <p class="archive-item__desc">{project.shortDescription}</p>
+                  <div class="archive-entry__body">
+                    <p class="archive-meta">
+                      <span>{project.categoryLabel}</span>
+                      {project.lifecycleLabel && (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span class="archive-meta__status">{project.lifecycleLabel}</span>
+                        </>
+                      )}
+                    </p>
 
-                  <ul class="archive-chip-list" aria-label={`${project.title} technology stack`}>
-                    {project.stack.map((tech) => (
-                      <li class="archive-chip">{tech}</li>
-                    ))}
-                  </ul>
+                    <h2 class="archive-entry__title">{project.title}</h2>
+                    <p class="archive-item__headline">{project.headline}</p>
+                    <p class="archive-item__desc">{project.shortDescription}</p>
+                    <p class="archive-stack">{project.stack.join(', ')}</p>
 
-                  <div class="archive-item__actions">
-                    {project.detail ? (
-                      <a href={`/projects/${project.slug}`} class="action-link">
-                        <span>Explore project<span class="sr-only">: {project.title}</span></span>
-                        <Icon name="arrow-right" size={16} />
-                      </a>
-                    ) : (
-                      project.repositoryUrl && (
+                    <div class="archive-actions">
+                      {project.detail ? (
+                        <a href={`/projects/${project.slug}`} class="action-link">
+                          <span>Read case study<span class="sr-only">: {project.title}</span></span>
+                          <Icon name="arrow-right" size={15} />
+                        </a>
+                      ) : (
+                        project.repositoryUrl && (
+                          <a
+                            href={project.repositoryUrl}
+                            class="action-link"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span>GitHub<span class="sr-only"> repository for {project.title} (opens in new tab)</span></span>
+                            <Icon name="arrow-up-right" size={15} />
+                          </a>
+                        )
+                      )}
+
+                      {project.detail && project.repositoryUrl && (
                         <a
                           href={project.repositoryUrl}
-                          class="action-link"
+                          class="archive-repo-link"
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          <span>View repository<span class="sr-only"> for {project.title} (opens in new tab)</span></span>
-                          <Icon name="arrow-up-right" size={16} />
+                          <span>GitHub<span class="sr-only"> repository for {project.title} (opens in new tab)</span></span>
+                          <Icon name="arrow-up-right" size={14} />
                         </a>
-                      )
-                    )}
-
-                    {project.detail && project.repositoryUrl && (
-                      <a
-                        href={project.repositoryUrl}
-                        class="archive-repo-link"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <span>View repository<span class="sr-only"> for {project.title} (opens in new tab)</span></span>
-                        <Icon name="arrow-up-right" size={15} />
-                      </a>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              </article>
-            );
-          })
-        }
-      </div>
-
-      <div class="archive-empty" hidden data-archive-empty role="status" aria-live="polite">
-        <p class="archive-empty__title">No projects match this discipline.</p>
-        <button type="button" class="btn-secondary" data-filter-reset>
-          Show all projects
-        </button>
-      </div>
+                </article>
+              );
+            })}
+          </div>
+        )
+      }
     </div>
   </section>
 </BaseLayout>
 
-<script>
-  function initProjectFilters(): void {
-    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-btn]'));
-    const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-discipline]'));
-    const emptyState = document.querySelector<HTMLElement>('[data-archive-empty]');
-    const resetBtn = document.querySelector<HTMLButtonElement>('[data-filter-reset]');
-
-    if (buttons.length === 0 || cards.length === 0) return;
-
-    const validValues = new Set(buttons.map((b) => b.dataset.filterBtn ?? 'all'));
-
-    const applyFilter = (value: string, syncUrl = true): void => {
-      const target = validValues.has(value) ? value : 'all';
-      let visibleCount = 0;
-
-      for (const card of cards) {
-        const match = target === 'all' || card.dataset.discipline === target;
-        card.hidden = !match;
-        if (match) visibleCount += 1;
-      }
-
-      for (const btn of buttons) {
-        const selected = btn.dataset.filterBtn === target;
-        btn.classList.toggle('is-selected', selected);
-        btn.setAttribute('aria-pressed', String(selected));
-      }
-
-      if (emptyState) {
-        emptyState.hidden = visibleCount > 0;
-      }
-
-      if (syncUrl) {
-        const url = new URL(window.location.href);
-        if (target === 'all') {
-          url.searchParams.delete('discipline');
-        } else {
-          url.searchParams.set('discipline', target);
-        }
-        window.history.replaceState({}, '', url);
-      }
-    };
-
-    for (const btn of buttons) {
-      btn.addEventListener('click', () => {
-        applyFilter(btn.dataset.filterBtn ?? 'all');
-      });
-    }
-
-    resetBtn?.addEventListener('click', () => applyFilter('all'));
-
-    window.addEventListener('popstate', () => {
-      const initial = new URLSearchParams(window.location.search).get('discipline') ?? 'all';
-      applyFilter(initial, false);
-    });
-
-    const initialDiscipline = new URLSearchParams(window.location.search).get('discipline');
-    if (initialDiscipline) {
-      applyFilter(initialDiscipline, false);
-    }
-  }
-
-  initProjectFilters();
-</script>
-
 <style>
-  .filter-bar {
-    margin-top: var(--space-8);
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .filter-btn {
-    min-height: 44px;
-    padding: 0.5rem 1rem;
-    background-color: var(--color-bg);
-    color: var(--color-text-secondary);
-    font-size: var(--text-meta);
-    font-weight: 500;
-    border: 1px solid var(--color-control-border);
-    border-radius: var(--radius-control);
-    cursor: pointer;
-    transition:
-      background-color var(--duration-fast) var(--ease-standard),
-      border-color var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
-  }
-
-  .filter-btn:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .filter-btn.is-selected {
-    background-color: var(--color-accent);
-    border-color: var(--color-accent);
-    color: #ffffff;
-  }
-
-  .archive-grid {
-    display: flex;
-    flex-direction: column;
-    gap: clamp(3rem, 6vw, 4.5rem);
-  }
-
-  .archive-item {
+  .archive-lead {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: clamp(1.75rem, 4vw, 3.5rem);
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    gap: var(--space-6) clamp(2rem, 4.5vw, 3.75rem);
     align-items: center;
     padding-bottom: clamp(2.5rem, 5vw, 4rem);
     border-bottom: 1px solid var(--color-border);
   }
 
-  .archive-item[hidden] {
-    display: none;
-  }
-
-  .archive-item:last-child {
-    border-bottom: 0;
-    padding-bottom: 0;
-  }
-
-  .archive-item__media {
-    aspect-ratio: 4 / 3;
-  }
-
-  .archive-item__meta {
+  .archive-windexer-frame {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: clamp(0.75rem, 1.6vw, 1.125rem);
+    background-color: #181a1f;
+    border-radius: var(--radius-media);
+    border: 1px solid #2b2f38;
+  }
+
+  .archive-windexer-frame img {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-control);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .archive-windexer-tiers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
   }
 
-  .archive-status {
+  .archive-meta {
     font-size: var(--text-caption);
     font-weight: 500;
-    color: var(--color-accent);
-    background-color: var(--color-accent-soft);
-    padding: 0.125rem 0.5rem;
-    border-radius: 4px;
+    color: var(--color-text-muted);
   }
 
-  .archive-item__title {
-    margin-top: var(--space-3);
-    font-size: var(--text-project-title);
-    font-weight: 700;
-    line-height: 1.18;
+  .archive-meta__status {
+    color: var(--color-accent);
+    font-weight: 560;
+  }
+
+  .archive-lead__title {
+    margin-top: var(--space-2);
+    font-size: var(--text-project-flagship);
+    font-weight: 660;
+    line-height: 1.12;
     letter-spacing: -0.02em;
     color: var(--color-text);
   }
 
   .archive-item__headline {
     margin-top: var(--space-2);
-    font-size: 1.0625rem;
+    font-size: 1rem;
     font-weight: 500;
+    line-height: 1.44;
     color: var(--color-text);
   }
 
   .archive-item__desc {
-    margin-top: var(--space-3);
+    margin-top: var(--space-2);
+    font-size: var(--text-meta);
+    line-height: 1.62;
+    color: var(--color-text-secondary);
+  }
+
+  .archive-lead .archive-item__desc {
     font-size: var(--text-body);
-    line-height: 1.65;
-    color: var(--color-text-secondary);
-    max-width: 54ch;
+    margin-top: var(--space-3);
   }
 
-  .archive-chip-list {
-    margin-top: var(--space-4);
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .archive-chip {
+  .archive-stack {
+    margin-top: var(--space-3);
     font-size: var(--text-caption);
-    font-weight: 500;
-    color: var(--color-text-secondary);
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    padding: 0.2rem 0.625rem;
-    line-height: 1.4;
+    line-height: 1.55;
+    color: var(--color-text-muted);
   }
 
-  .archive-item__actions {
+  .archive-actions {
     margin-top: var(--space-4);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-6);
+    gap: var(--space-2) var(--space-5);
   }
 
   .archive-repo-link {
@@ -374,25 +360,69 @@ function getProjectMedia(project: Project) {
     text-decoration: underline;
   }
 
-  .archive-empty {
-    padding: var(--space-12) 0;
+  /* Compact 3-column editorial catalog below flagship */
+  .archive-catalog {
+    padding-top: clamp(2.5rem, 5vw, 3.75rem);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(2rem, 3.5vw, 2.75rem);
+    align-items: start;
+  }
+
+  .archive-entry {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-4);
+    gap: var(--space-5);
+    min-width: 0;
   }
 
-  .archive-empty[hidden] {
-    display: none;
+  .archive-entry__frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 12;
+    padding: var(--space-3);
+    background-color: var(--color-surface-frame);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+    overflow: hidden;
   }
 
-  .archive-empty__title {
-    font-size: var(--text-body-lg);
-    color: var(--color-text-secondary);
+  .archive-entry__frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 4px;
   }
 
-  @media (max-width: 899px) {
-    .archive-item {
+  .archive-entry__title {
+    margin-top: var(--space-2);
+    font-size: 1.3125rem;
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--color-text);
+  }
+
+  @media (max-width: 1023px) {
+    .archive-lead {
+      grid-template-columns: 1fr;
+      gap: var(--space-6);
+    }
+
+    .archive-catalog {
+      grid-template-columns: 1fr;
+      gap: var(--space-10);
+    }
+
+    .archive-entry + .archive-entry {
+      padding-top: var(--space-10);
+      border-top: 1px solid var(--color-border-subtle);
+    }
+  }
+
+  @media (max-width: 599px) {
+    .archive-windexer-tiers {
       grid-template-columns: 1fr;
     }
   }

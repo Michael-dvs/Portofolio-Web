@@ -11,18 +11,16 @@ const { profile, publicCvUrl } = Astro.props;
 const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !== 'email');
 ---
 
-<section id="contact" class="section section--generous section--navy" data-reveal>
-  <div class="container contact-grid">
-    <div class="contact-grid__lead">
-      <p class="chapter-eyebrow chapter-eyebrow--light">07 / Get in Touch</p>
-      <h2 class="contact-title">{profile.contact.heading}</h2>
+<section id="contact" class="section section--bordered">
+  <div class="container contact-layout">
+    <div class="contact-layout__lead">
+      <h2 class="section-title contact-title">{profile.contact.heading}</h2>
       <p class="contact-invitation">{profile.contact.invitation}</p>
     </div>
 
-    <div class="contact-grid__panel">
+    <div class="contact-layout__details">
       <div class="contact-actions">
-        <a href={`mailto:${profile.contact.email}`} class="btn-light-primary">
-          <Icon name="mail" size={16} />
+        <a href={`mailto:${profile.contact.email}`} class="btn-primary">
           <span>Email me</span>
         </a>
 
@@ -31,73 +29,69 @@ const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !==
             <a
               href={publicCvUrl}
               download="Michael-Aristyo-Rahadiyan-CV.pdf"
-              class="btn-navy-outline"
+              class="btn-secondary"
             >
-              <Icon name="download" size={16} />
               <span>Download CV</span>
             </a>
           )
         }
       </div>
 
-      <ul class="contact-channels" aria-label="Direct professional profiles">
+      <p class="contact-direct">
+        <a href={`mailto:${profile.contact.email}`} class="contact-email">
+          {profile.contact.email}
+        </a>
+        <span aria-hidden="true"> · </span>
+        <span>{profile.contact.location}</span>
+      </p>
+
+      <ul class="contact-links" aria-label="External profiles">
         {
           externalSocials.map((link) => (
             <li>
               <a
                 href={link.url}
-                class="contact-channel-link"
+                class="contact-link"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 <span>{link.label}</span>
-                <Icon name="arrow-up-right" size={15} />
+                <Icon name="arrow-up-right" size={14} />
                 <span class="sr-only"> (opens in new tab)</span>
               </a>
             </li>
           ))
         }
       </ul>
-
-      <p class="contact-meta">
-        <Icon name="map-pin" size={14} />
-        <span>{profile.contact.email} · {profile.contact.location}</span>
-      </p>
     </div>
   </div>
 </section>
 
 <style>
-  .contact-grid {
+  .contact-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    gap: var(--space-10) clamp(2.5rem, 6vw, 5.5rem);
-    align-items: center;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: var(--space-8) clamp(2rem, 5vw, 5rem);
+    align-items: start;
   }
 
   .contact-title {
-    font-size: clamp(2rem, 3.8vw, 3.25rem);
-    font-weight: 770;
-    line-height: 1.08;
-    letter-spacing: -0.03em;
-    color: #ffffff;
-    max-width: 16ch;
+    max-width: 18ch;
   }
 
   .contact-invitation {
-    margin-top: var(--space-5);
+    margin-top: var(--space-4);
     font-size: var(--text-body-lg);
-    line-height: 1.68;
-    color: #d7e3fa;
+    line-height: 1.66;
+    color: var(--color-text-secondary);
     max-width: 50ch;
   }
 
-  .contact-grid__panel {
+  .contact-layout__details {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
-    padding-left: clamp(0rem, 3vw, 2.5rem);
-    border-left: 1px solid rgba(255, 255, 255, 0.16);
+    gap: var(--space-4);
+    padding-top: 0.25rem;
   }
 
   .contact-actions {
@@ -107,141 +101,59 @@ const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !==
     gap: var(--space-3);
   }
 
-  /* High-contrast white primary button on signature navy (>= 14:1 contrast) */
-  .btn-light-primary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    min-height: 46px;
-    padding: 0.75rem 1.5rem;
-    background-color: #ffffff;
-    color: var(--color-surface-navy-deep);
-    font-size: var(--text-nav);
-    font-weight: 680;
-    line-height: 1.2;
+  .contact-direct {
+    font-size: var(--text-meta);
+    color: var(--color-text-muted);
+  }
+
+  .contact-email {
+    color: var(--color-text);
+    font-weight: 520;
     text-decoration: none;
-    border-radius: var(--radius-control);
-    transition:
-      background-color var(--duration-fast) var(--ease-standard),
-      transform var(--duration-fast) var(--ease-standard);
   }
 
-  .btn-light-primary:hover {
-    background-color: #eef3fc;
-    color: var(--color-surface-navy-deep);
+  .contact-email:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
   }
 
-  .btn-light-primary:focus-visible {
-    outline-color: #9dc0ff;
-  }
-
-  /* Discernible 3:1+ border against #192c57 */
-  .btn-navy-outline {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    min-height: 46px;
-    padding: 0.75rem 1.375rem;
-    background-color: rgba(255, 255, 255, 0.06);
-    color: #ffffff;
-    font-size: var(--text-nav);
-    font-weight: 580;
-    line-height: 1.2;
-    text-decoration: none;
-    border: 1px solid #7288b8;
-    border-radius: var(--radius-control);
-    transition:
-      background-color var(--duration-fast) var(--ease-standard),
-      border-color var(--duration-fast) var(--ease-standard);
-  }
-
-  .btn-navy-outline:hover {
-    background-color: rgba(255, 255, 255, 0.14);
-    border-color: #b4c8f2;
-    color: #ffffff;
-  }
-
-  .btn-navy-outline:focus-visible {
-    outline-color: #9dc0ff;
-  }
-
-  .contact-channels {
+  .contact-links {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-6);
-    padding-top: var(--space-4);
-    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    gap: var(--space-1) var(--space-5);
   }
 
-  .contact-channel-link {
+  .contact-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
     min-height: 44px;
-    font-size: var(--text-nav);
-    font-weight: 580;
-    color: #e2ebfc;
+    font-size: var(--text-meta);
+    font-weight: 540;
+    color: var(--color-accent);
+    text-decoration: none;
+  }
+
+  .contact-link:hover {
+    color: var(--color-accent-hover);
     text-decoration: underline;
-    text-underline-offset: 0.26em;
-    text-decoration-color: rgba(226, 235, 252, 0.38);
-    transition:
-      color var(--duration-fast) var(--ease-standard),
-      text-decoration-color var(--duration-fast) var(--ease-standard);
   }
 
-  .contact-channel-link:hover {
-    color: #ffffff;
-    text-decoration-color: #ffffff;
-  }
-
-  .contact-channel-link:focus-visible {
-    outline-color: #9dc0ff;
-  }
-
-  @media (hover: hover) {
-    .contact-channel-link:hover :global(.ui-icon) {
-      transform: translate(2px, -2px);
-    }
-  }
-
-  .contact-meta {
-    display: inline-flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    line-height: 1.5;
-    color: #b9c9ea;
-  }
-
-  .contact-meta :global(.ui-icon) {
-    margin-top: 0.2rem;
-  }
-
-  @media (max-width: 959px) {
-    .contact-grid {
+  @media (max-width: 899px) {
+    .contact-layout {
       grid-template-columns: 1fr;
-      gap: var(--space-8);
+      gap: var(--space-6);
     }
 
     .contact-title {
       max-width: none;
     }
-
-    .contact-grid__panel {
-      padding-left: 0;
-      border-left: 0;
-      padding-top: var(--space-6);
-      border-top: 1px solid rgba(255, 255, 255, 0.16);
-    }
   }
 
   @media (max-width: 479px) {
-    .btn-light-primary,
-    .btn-navy-outline {
+    .contact-actions .btn-primary,
+    .contact-actions .btn-secondary {
       width: 100%;
     }
   }

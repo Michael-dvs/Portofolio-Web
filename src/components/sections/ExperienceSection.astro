@@ -12,7 +12,6 @@ const supplementaryExperiences = experiences.filter((exp) => exp.isSupplementary
 
 interface OrgGroup {
   organization: string;
-  domainContext: string;
   roles: Experience[];
 }
 
@@ -22,44 +21,27 @@ for (const exp of primaryExperiences) {
   if (previous && previous.organization === exp.organization) {
     previous.roles.push(exp);
   } else {
-    const domainContext = exp.organization.includes('LePKom')
-      ? 'University Computing Laboratory'
-      : 'Enterprise Digital Banking';
     groupedPrimary.push({
       organization: exp.organization,
-      domainContext,
       roles: [exp],
     });
   }
 }
 ---
 
-<section id="experience" class="section section--surface" data-reveal>
+<section id="experience" class="section section--surface section--bordered">
   <div class="container">
-    <header class="section-header section-header--split">
-      <div>
-        <p class="chapter-eyebrow">02 / Experience</p>
-        <h2 class="section-title">Experience.</h2>
-      </div>
-      <p class="section-intro">
-        Working with software in practice, from enterprise systems to hands-on technical education.
-      </p>
-    </header>
+    <h2 class="section-title exp-heading">Experience</h2>
 
-    <div class="exp-ledger">
+    <div class="exp-list">
       {
         groupedPrimary.map((group) => (
           <article class="exp-org">
-            <div class="exp-org__identity">
-              <p class="exp-org__domain">{group.domainContext}</p>
-              <h3 class="exp-org__name">{group.organization}</h3>
-            </div>
+            <h3 class="exp-org__name">{group.organization}</h3>
 
-            <div class="exp-org__timeline">
+            <div class="exp-org__roles">
               {group.roles.map((role) => (
                 <div class="exp-role">
-                  <span class="exp-role__marker" aria-hidden="true" />
-
                   <div class="exp-role__header">
                     <h4 class="exp-role__title">{role.role}</h4>
                     {role.periodLabel && <p class="exp-role__period">{role.periodLabel}</p>}
@@ -74,7 +56,7 @@ for (const exp of primaryExperiences) {
                         <>
                           {' '}
                           <a href={`/projects/${role.relatedProjectSlug}`} class="exp-inline-link">
-                            Explore proof of concept
+                            Read proof of concept
                           </a>
                         </>
                       )}
@@ -82,10 +64,7 @@ for (const exp of primaryExperiences) {
                   )}
 
                   {role.focusAreas.length > 0 && (
-                    <p class="exp-focus-line" aria-label="Core competencies">
-                      <span class="exp-focus-line__label">Focus:</span>{' '}
-                      <span>{role.focusAreas.slice(0, 5).join(' · ')}</span>
-                    </p>
+                    <p class="exp-focus">{role.focusAreas.slice(0, 5).join(', ')}</p>
                   )}
                 </div>
               ))}
@@ -97,21 +76,13 @@ for (const exp of primaryExperiences) {
 
     {
       supplementaryExperiences.length > 0 && (
-        <aside class="exp-supplementary" aria-label="Additional professional experience">
+        <aside class="exp-supplementary" aria-label="Additional experience">
           {supplementaryExperiences.map((item) => (
             <div class="exp-supplementary__row">
-              <div class="exp-supplementary__meta">
-                <h3 class="exp-supplementary__heading">{item.organization}</h3>
-              </div>
+              <h3 class="exp-supplementary__heading">{item.organization}</h3>
               <div class="exp-supplementary__body">
                 <h4 class="exp-supplementary__role">{item.role}</h4>
                 <p class="exp-supplementary__summary">{item.summary}</p>
-                {item.focusAreas.length > 0 && (
-                  <p class="exp-focus-line">
-                    <span class="exp-focus-line__label">Scope:</span>{' '}
-                    <span>{item.focusAreas.join(' · ')}</span>
-                  </p>
-                )}
               </div>
             </div>
           ))}
@@ -122,165 +93,117 @@ for (const exp of primaryExperiences) {
 </section>
 
 <style>
-  .exp-ledger {
+  .exp-heading {
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+  }
+
+  .exp-list {
     display: flex;
     flex-direction: column;
   }
 
   .exp-org {
     display: grid;
-    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.52fr);
-    gap: var(--space-6) clamp(2.25rem, 5vw, 5rem);
-    padding-block: clamp(2.25rem, 4vw, 3.25rem);
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.48fr);
+    gap: var(--space-5) clamp(2rem, 5vw, 4.5rem);
+    padding-block: clamp(1.75rem, 3.5vw, 2.75rem);
     border-top: 1px solid var(--color-border);
   }
 
-  .exp-org__identity {
-    position: sticky;
-    top: calc(var(--header-height) + var(--space-6));
-    align-self: start;
-  }
-
-  .exp-org__domain {
-    font-family: var(--font-mono);
-    font-size: var(--text-index);
-    font-weight: 550;
-    letter-spacing: 0.03em;
-    color: var(--color-accent);
-    margin-bottom: var(--space-2);
-  }
-
   .exp-org__name {
-    font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
-    font-weight: 720;
-    line-height: 1.32;
-    letter-spacing: -0.018em;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.4;
     color: var(--color-text);
-    max-width: 26ch;
+    max-width: 28ch;
   }
 
-  .exp-org__timeline {
-    position: relative;
+  .exp-org__roles {
     display: flex;
     flex-direction: column;
-    gap: clamp(2rem, 3.5vw, 2.75rem);
-    padding-left: var(--space-8);
-    border-left: 1px solid var(--color-border-strong);
+    gap: var(--space-8);
   }
 
-  .exp-role {
-    position: relative;
-  }
-
-  .exp-role__marker {
-    position: absolute;
-    left: calc(-1 * var(--space-8) - 5.5px);
-    top: 0.42rem;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background-color: var(--color-accent);
-    border: 2px solid var(--color-surface);
-    box-shadow: 0 0 0 1px var(--color-accent);
-  }
-
-  .exp-role + .exp-role .exp-role__marker {
-    background-color: var(--color-surface);
-    border-width: 2px;
-    border-color: var(--color-accent);
-    box-shadow: none;
+  .exp-role + .exp-role {
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border-subtle);
   }
 
   .exp-role__header {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-1) var(--space-6);
   }
 
   .exp-role__title {
-    font-size: 1.125rem;
-    font-weight: 680;
-    line-height: 1.32;
-    letter-spacing: -0.012em;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.35;
     color: var(--color-text);
   }
 
   .exp-role__period {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-weight: 500;
+    font-size: var(--text-meta);
+    font-weight: 450;
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
   .exp-role__summary {
-    margin-top: var(--space-3);
+    margin-top: var(--space-2);
     font-size: var(--text-body);
-    line-height: 1.68;
+    line-height: 1.66;
     color: var(--color-text-secondary);
     max-width: 62ch;
   }
 
   .exp-role__note {
     margin-top: var(--space-3);
-    padding-left: var(--space-4);
-    border-left: 2px solid rgba(34, 57, 111, 0.22);
     font-size: var(--text-meta);
     line-height: 1.6;
-    color: var(--color-text-secondary);
+    color: var(--color-text-muted);
     max-width: 60ch;
   }
 
   .exp-inline-link {
-    font-weight: 600;
+    font-weight: 560;
   }
 
-  .exp-focus-line {
-    margin-top: var(--space-4);
+  .exp-focus {
+    margin-top: var(--space-3);
     font-size: var(--text-caption);
     line-height: 1.55;
     color: var(--color-text-muted);
   }
 
-  .exp-focus-line__label {
-    font-weight: 650;
-    color: var(--color-text);
-  }
-
   .exp-supplementary {
-    margin-top: var(--space-2);
     padding-top: var(--space-6);
-    border-top: 1px dashed var(--color-border-strong);
+    border-top: 1px solid var(--color-border);
   }
 
   .exp-supplementary__row {
     display: grid;
-    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.52fr);
-    gap: var(--space-3) clamp(2.25rem, 5vw, 5rem);
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.48fr);
+    gap: var(--space-3) clamp(2rem, 5vw, 4.5rem);
     align-items: baseline;
   }
 
   .exp-supplementary__heading {
-    font-size: var(--text-caption);
-    font-weight: 600;
+    font-size: var(--text-meta);
+    font-weight: 550;
     color: var(--color-text-muted);
-  }
-
-  .exp-supplementary__body {
-    padding-left: var(--space-8);
   }
 
   .exp-supplementary__role {
     font-size: 0.96875rem;
-    font-weight: 640;
+    font-weight: 580;
     color: var(--color-text-secondary);
   }
 
   .exp-supplementary__summary {
-    margin-top: var(--space-2);
+    margin-top: var(--space-1);
     font-size: var(--text-meta);
     line-height: 1.62;
     color: var(--color-text-muted);
@@ -294,29 +217,13 @@ for (const exp of primaryExperiences) {
       gap: var(--space-4);
     }
 
-    .exp-org__identity {
-      position: static;
-    }
-
     .exp-org__name {
       max-width: none;
     }
 
-    .exp-org__timeline {
-      padding-left: var(--space-5);
-    }
-
-    .exp-role__marker {
-      left: calc(-1 * var(--space-5) - 5.5px);
-    }
-
-    .exp-supplementary__body {
-      padding-left: 0;
-    }
-
     .exp-role__header {
-      flex-direction: column;
-      gap: var(--space-1);
+      grid-template-columns: 1fr;
+      gap: 2px;
     }
   }
 </style>

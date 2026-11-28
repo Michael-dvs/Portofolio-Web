@@ -2,357 +2,456 @@
 interface Props {
   nodes: string[];
   label: string;
+  projectSlug?: string;
   compact?: boolean;
-  hubNode?: string;
+  /** Render the structured vertical topology directly (used in narrow column cards so text stays sharp). */
+  stacked?: boolean;
 }
 
-const { nodes, label, compact = false, hubNode } = Astro.props;
-
-const hubIndex = hubNode ? nodes.findIndex((n) => n === hubNode) : -1;
-const isHubTopology = hubIndex > 0 && hubIndex < nodes.length - 1;
-const ingressNodes = isHubTopology ? nodes.slice(0, hubIndex) : [];
-const centerNode = isHubTopology ? nodes[hubIndex] : null;
-const branchNodes = isHubTopology ? nodes.slice(hubIndex + 1) : [];
+const { nodes, label, projectSlug, compact = false, stacked = false } = Astro.props;
+const markerId = `arch-arrow-${projectSlug ?? 'flow'}-${compact ? 'sm' : 'lg'}`;
+const markerStartId = `arch-arrow-start-${projectSlug ?? 'flow'}-${compact ? 'sm' : 'lg'}`;
+const knownSchematic =
+  !stacked &&
+  (projectSlug === 'botseri' ||
+    projectSlug === 'windexer' ||
+    projectSlug === 'music-wails' ||
+    projectSlug === 'finextract');
 ---
 
-<figure
-  class:list={[
-    'arch-flow',
-    { 'arch-flow--compact': compact, 'arch-flow--topology': isHubTopology },
-  ]}
-  aria-label={label}
->
-  <figcaption class="arch-flow__header">
-    <span class="arch-flow__eyebrow">System Architecture</span>
-    <span class="arch-flow__caption">{label}</span>
-  </figcaption>
-
+<figure class:list={['arch-diagram', { 'arch-diagram--compact': compact }]} aria-label={label}>
   {
-    isHubTopology && centerNode ? (
-      <div class="arch-topology">
-        <div class="arch-tier">
-          <p class="arch-tier__label">01 · Ingress &amp; Workflow</p>
-          <ol class="arch-tier__track">
-            {ingressNodes.map((node, idx) => (
-              <li class="arch-node">
-                <span class="arch-node__index" aria-hidden="true">
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <span class="arch-node__name">{node}</span>
-                {idx < ingressNodes.length - 1 && (
-                  <span class="arch-node__arrow" aria-hidden="true">
-                    →
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </div>
+    knownSchematic && (
+      <div class="arch-diagram__canvas" aria-hidden="true">
+        {projectSlug === 'botseri' && (
+          <svg viewBox="0 0 740 360" fill="none" xmlns="http://www.w3.org/2000/svg" class="arch-svg">
+            <defs>
+              <marker id={markerId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M1 1.5L8.5 5L1 8.5" stroke="#5d6472" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              </marker>
+              <marker id={markerStartId} viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M9 1.5L1.5 5L9 8.5" stroke="#5d6472" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              </marker>
+            </defs>
 
-        <div class="arch-connector-down" aria-hidden="true">
-          <span class="arch-connector-down__line" />
-        </div>
+            {/* Docker Compose boundary enclosing WAHA, n8n, PostgreSQL, and Next.js application */}
+            <rect x="200" y="14" width="524" height="222" rx="8" fill="#ffffff" stroke="#c5cbd8" stroke-dasharray="5 4" />
+            <text x="216" y="34" class="svg-boundary">Docker Compose services</text>
 
-        <div class="arch-tier arch-tier--hub">
-          <p class="arch-tier__label">02 · Application Core</p>
-          <div class="arch-hub-box">
-            <span class="arch-node__index" aria-hidden="true">
-              {String(hubIndex + 1).padStart(2, '0')}
-            </span>
-            <span class="arch-hub-box__name">{centerNode}</span>
-          </div>
-        </div>
+            {/* Row 1: External WhatsApp <-> WAHA -> n8n */}
+            <rect x="16" y="50" width="144" height="58" rx="6" fill="#ffffff" stroke="#dce0e9" />
+            <text x="88" y="75" text-anchor="middle" class="svg-node-title">WhatsApp</text>
+            <text x="88" y="93" text-anchor="middle" class="svg-node-sub">Text &amp; voice notes</text>
 
-        <div class="arch-connector-branches" aria-hidden="true">
-          <span class="arch-connector-branches__stem" />
-          <span class="arch-connector-branches__bar" />
-        </div>
+            <line x1="160" y1="79" x2="216" y2="79" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} marker-start={`url(#${markerStartId})`} />
 
-        <div class="arch-tier">
-          <p class="arch-tier__label">03 · Persistence &amp; Integrations</p>
-          <ol class="arch-branch-grid" start={hubIndex + 2}>
-            {branchNodes.map((node, idx) => (
-              <li class="arch-branch-card">
-                <span class="arch-node__index" aria-hidden="true">
-                  {String(hubIndex + 2 + idx).padStart(2, '0')}
-                </span>
-                <span class="arch-node__name">{node}</span>
-              </li>
-            ))}
-          </ol>
+            <rect x="220" y="50" width="180" height="58" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="310" y="75" text-anchor="middle" class="svg-node-title">WAHA</text>
+            <text x="310" y="93" text-anchor="middle" class="svg-node-sub">WhatsApp bridge</text>
+
+            <line x1="400" y1="79" x2="496" y2="79" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+            <text x="448" y="70" text-anchor="middle" class="svg-edge">webhooks</text>
+
+            <rect x="500" y="50" width="206" height="58" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="603" y="75" text-anchor="middle" class="svg-node-title">n8n</text>
+            <text x="603" y="93" text-anchor="middle" class="svg-node-sub">Workflow orchestration</text>
+
+            {/* n8n down into Next.js application */}
+            <line x1="596" y1="108" x2="596" y2="148" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+            <text x="608" y="132" class="svg-edge">workflows</text>
+
+            {/* Row 2 (inside Docker Compose): PostgreSQL <-> Next.js application */}
+            <rect x="220" y="152" width="176" height="64" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="308" y="179" text-anchor="middle" class="svg-node-title">PostgreSQL</text>
+            <text x="308" y="197" text-anchor="middle" class="svg-node-sub">Tasks &amp; operational state</text>
+
+            <line x1="396" y1="184" x2="454" y2="184" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} marker-start={`url(#${markerStartId})`} />
+            <text x="425" y="175" text-anchor="middle" class="svg-edge">Prisma</text>
+
+            <rect x="458" y="152" width="248" height="64" rx="6" fill="#ecf0f8" stroke="#22396f" stroke-width="1.5" />
+            <text x="582" y="179" text-anchor="middle" class="svg-node-core">Next.js application</text>
+            <text x="582" y="198" text-anchor="middle" class="svg-node-sub-core">Deterministic logic &amp; dashboard</text>
+
+            {/* Row 3 (external integrations below Docker Compose boundary) */}
+            <path d="M532 216V260H328V282" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} marker-start={`url(#${markerStartId})`} />
+            <text x="412" y="253" text-anchor="middle" class="svg-edge">failover gateway</text>
+
+            <path d="M626 216V282" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} marker-start={`url(#${markerStartId})`} />
+            <text x="640" y="262" class="svg-edge">API sync</text>
+
+            <rect x="218" y="286" width="220" height="58" rx="6" fill="#ffffff" stroke="#dce0e9" />
+            <text x="328" y="311" text-anchor="middle" class="svg-node-title">LLM providers</text>
+            <text x="328" y="329" text-anchor="middle" class="svg-node-sub">NL parsing &amp; response drafting</text>
+
+            <rect x="496" y="286" width="228" height="58" rx="6" fill="#ffffff" stroke="#dce0e9" />
+            <text x="610" y="311" text-anchor="middle" class="svg-node-title">Google Calendar / Tasks</text>
+            <text x="610" y="329" text-anchor="middle" class="svg-node-sub">Schedules &amp; reminders</text>
+          </svg>
+        )}
+
+        {projectSlug === 'windexer' && (
+          <svg viewBox="0 0 740 264" fill="none" xmlns="http://www.w3.org/2000/svg" class="arch-svg">
+            <defs>
+              <marker id={markerId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M1 1.5L8.5 5L1 8.5" stroke="#5d6472" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              </marker>
+            </defs>
+
+            <rect x="16" y="16" width="708" height="232" rx="8" fill="#ffffff" stroke="#c5cbd8" stroke-dasharray="5 4" />
+            <text x="32" y="36" class="svg-boundary">Local Windows 11 device (offline inference after setup)</text>
+
+            <rect x="34" y="54" width="184" height="58" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="126" y="79" text-anchor="middle" class="svg-node-title">Windows file metadata</text>
+            <text x="126" y="97" text-anchor="middle" class="svg-node-sub">Path &amp; file attributes</text>
+
+            <line x1="218" y1="83" x2="262" y2="83" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+
+            <rect x="266" y="54" width="200" height="58" rx="6" fill="#ecf0f8" stroke="#22396f" stroke-width="1.5" />
+            <text x="366" y="79" text-anchor="middle" class="svg-node-core">JavaFX application</text>
+            <text x="366" y="97" text-anchor="middle" class="svg-node-sub-core">File browser &amp; background thread</text>
+
+            <line x1="466" y1="83" x2="528" y2="83" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+            <text x="497" y="74" text-anchor="middle" class="svg-edge">HTTP</text>
+
+            <rect x="532" y="54" width="174" height="58" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="619" y="79" text-anchor="middle" class="svg-node-title">Local Ollama runtime</text>
+            <text x="619" y="97" text-anchor="middle" class="svg-node-sub">On-device inference</text>
+
+            <line x1="619" y1="112" x2="619" y2="164" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+
+            <rect x="502" y="168" width="204" height="58" rx="6" fill="#ecf0f8" stroke="#22396f" stroke-width="1.5" />
+            <text x="604" y="193" text-anchor="middle" class="svg-node-core">Qwen2 1.5B (Q8_0 GGUF)</text>
+            <text x="604" y="211" text-anchor="middle" class="svg-node-sub-core">QLoRA fine-tuned model</text>
+
+            <line x1="502" y1="197" x2="454" y2="197" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+
+            <rect x="242" y="168" width="208" height="58" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="346" y="193" text-anchor="middle" class="svg-node-title">Structured risk assessment</text>
+            <text x="346" y="211" text-anchor="middle" class="svg-node-sub">Risk level, category, rationale</text>
+
+            <line x1="242" y1="197" x2="194" y2="197" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+
+            <rect x="34" y="168" width="156" height="58" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="112" y="193" text-anchor="middle" class="svg-node-title">JavaFX UI</text>
+            <text x="112" y="211" text-anchor="middle" class="svg-node-sub">Advisory result view</text>
+          </svg>
+        )}
+
+        {projectSlug === 'music-wails' && (
+          <svg viewBox="0 0 740 154" fill="none" xmlns="http://www.w3.org/2000/svg" class="arch-svg">
+            <defs>
+              <marker id={markerId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M1 1.5L8.5 5L1 8.5" stroke="#5d6472" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              </marker>
+              <marker id={markerStartId} viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M9 1.5L1.5 5L9 8.5" stroke="#5d6472" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              </marker>
+            </defs>
+
+            <rect x="16" y="16" width="708" height="122" rx="8" fill="#ffffff" stroke="#c5cbd8" stroke-dasharray="5 4" />
+            <text x="32" y="36" class="svg-boundary">Wails desktop runtime</text>
+
+            <rect x="34" y="54" width="212" height="62" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="140" y="80" text-anchor="middle" class="svg-node-title">React / TypeScript interface</text>
+            <text x="140" y="98" text-anchor="middle" class="svg-node-sub">Playback UI &amp; dynamic colors</text>
+
+            <line x1="246" y1="85" x2="292" y2="85" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} marker-start={`url(#${markerStartId})`} />
+
+            <rect x="296" y="54" width="148" height="62" rx="6" fill="#ecf0f8" stroke="#22396f" stroke-width="1.5" />
+            <text x="370" y="80" text-anchor="middle" class="svg-node-core">Wails bindings</text>
+            <text x="370" y="98" text-anchor="middle" class="svg-node-sub-core">Frontend / Go bridge</text>
+
+            <line x1="444" y1="85" x2="490" y2="85" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} marker-start={`url(#${markerStartId})`} />
+
+            <rect x="494" y="54" width="212" height="62" rx="6" fill="#f6f7f9" stroke="#dce0e9" />
+            <text x="600" y="80" text-anchor="middle" class="svg-node-title">Go backend</text>
+            <text x="600" y="98" text-anchor="middle" class="svg-node-sub">Preloading &amp; local preferences</text>
+          </svg>
+        )}
+
+        {projectSlug === 'finextract' && (
+          <svg viewBox="0 0 740 144" fill="none" xmlns="http://www.w3.org/2000/svg" class="arch-svg">
+            <defs>
+              <marker id={markerId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M1 1.5L8.5 5L1 8.5" stroke="#5d6472" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              </marker>
+            </defs>
+
+            <rect x="16" y="34" width="152" height="68" rx="6" fill="#ffffff" stroke="#dce0e9" />
+            <text x="92" y="62" text-anchor="middle" class="svg-node-title">PDF inputs</text>
+            <text x="92" y="81" text-anchor="middle" class="svg-node-sub">5 bank formats</text>
+
+            <line x1="168" y1="68" x2="196" y2="68" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+
+            <rect x="200" y="34" width="166" height="68" rx="6" fill="#ecf0f8" stroke="#22396f" stroke-width="1.5" />
+            <text x="283" y="62" text-anchor="middle" class="svg-node-core">Bank-specific parser</text>
+            <text x="283" y="81" text-anchor="middle" class="svg-node-sub-core">Format-isolated rules</text>
+
+            <line x1="366" y1="68" x2="394" y2="68" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+
+            <rect x="398" y="34" width="176" height="68" rx="6" fill="#ffffff" stroke="#dce0e9" />
+            <text x="486" y="62" text-anchor="middle" class="svg-node-title">Structured records</text>
+            <text x="486" y="81" text-anchor="middle" class="svg-node-sub">Parsed transactions</text>
+
+            <line x1="574" y1="68" x2="602" y2="68" stroke="#5d6472" stroke-width="1.4" marker-end={`url(#${markerId})`} />
+
+            <rect x="606" y="34" width="118" height="68" rx="6" fill="#ffffff" stroke="#dce0e9" />
+            <text x="665" y="62" text-anchor="middle" class="svg-node-title">Excel output</text>
+            <text x="665" y="81" text-anchor="middle" class="svg-node-sub">For review</text>
+          </svg>
+        )}
+      </div>
+    )
+  }
+
+  <div class:list={['arch-diagram__list-wrap', { 'arch-diagram__list-wrap--mobile-only': knownSchematic }]}>
+    {projectSlug === 'botseri' ? (
+      <div class="arch-mobile-topology">
+        <div class="arch-mobile-group">
+          <p class="arch-mobile-group__label">Messaging &amp; workflow</p>
+          <p class="arch-mobile-chain">WhatsApp ↔ WAHA → n8n</p>
         </div>
+        <div class="arch-mobile-arrow" aria-hidden="true">↓</div>
+        <div class="arch-mobile-core">
+          <p class="arch-mobile-core__title">Next.js application</p>
+          <p class="arch-mobile-core__sub">Deterministic logic, dashboard, PostgreSQL (Prisma)</p>
+        </div>
+        <div class="arch-mobile-arrow" aria-hidden="true">↕</div>
+        <ul class="arch-mobile-branches">
+          <li><strong>LLM providers</strong> via failover gateway</li>
+          <li><strong>Google Calendar / Tasks</strong> API sync</li>
+        </ul>
       </div>
     ) : (
-      <ol class="arch-flow__list">
+      <ol class="arch-mobile-linear">
         {nodes.map((node, index) => (
-          <li class="arch-flow__item">
-            <span class="arch-flow__card">
-              <span class="arch-flow__step" aria-hidden="true">
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <span class="arch-flow__label">{node}</span>
-            </span>
+          <li class="arch-mobile-step">
+            <span class="arch-mobile-step__box">{node}</span>
             {index < nodes.length - 1 && (
-              <span class="arch-flow__connector" aria-hidden="true">
-                →
+              <span class="arch-mobile-step__arrow" aria-hidden="true">
+                {projectSlug === 'music-wails' ? '↔' : '→'}
               </span>
             )}
           </li>
         ))}
       </ol>
-    )
-  }
+    )}
+  </div>
+
+  <figcaption class="arch-diagram__caption">{label}</figcaption>
 </figure>
 
 <style>
-  .arch-flow {
-    background: linear-gradient(180deg, #f6f8fc 0%, #eef2f9 100%);
+  .arch-diagram {
+    background-color: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-stage);
-    padding: clamp(1.375rem, 3vw, 2.25rem);
+    border-radius: var(--radius-media);
+    padding: clamp(1rem, 2.2vw, 1.5rem);
   }
 
-  .arch-flow--compact {
-    padding: clamp(1.25rem, 2.5vw, 1.875rem);
+  .arch-diagram--compact {
+    padding: clamp(0.875rem, 1.8vw, 1.125rem);
   }
 
-  .arch-flow__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-    padding-bottom: var(--space-4);
-    margin-bottom: var(--space-5);
-    border-bottom: 1px solid rgba(34, 57, 111, 0.1);
+  .arch-diagram__canvas {
+    width: 100%;
   }
 
-  .arch-flow__eyebrow {
-    font-family: var(--font-mono);
-    font-size: var(--text-index);
-    font-weight: 600;
-    color: var(--color-accent);
-    letter-spacing: 0.03em;
+  .arch-svg {
+    width: 100%;
+    height: auto;
+    display: block;
   }
 
-  .arch-flow__caption {
-    font-size: var(--text-caption);
+  .svg-boundary {
+    font-family: var(--font-sans);
+    font-size: 11px;
     font-weight: 500;
-    color: var(--color-text-muted);
+    fill: #5d6472;
   }
 
-  /* Hub & branch topology (used for verified multi-service systems like Botseri) */
-  .arch-topology {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .arch-tier__label {
-    font-family: var(--font-mono);
-    font-size: 0.71875rem;
-    font-weight: 500;
-    color: var(--color-text-muted);
-    margin-bottom: var(--space-2);
-  }
-
-  .arch-tier__track {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .arch-node {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .arch-node__index {
-    font-family: var(--font-mono);
-    font-size: 0.71875rem;
+  .svg-node-title {
+    font-family: var(--font-sans);
+    font-size: 13px;
     font-weight: 600;
-    color: var(--color-accent);
-    font-variant-numeric: tabular-nums;
+    fill: #181a1f;
   }
 
-  .arch-node__name {
-    font-size: var(--text-meta);
-    font-weight: 560;
-    color: var(--color-text);
-    line-height: 1.3;
+  .svg-node-sub {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 450;
+    fill: #5d6472;
   }
 
-  .arch-tier__track .arch-node {
-    background-color: #ffffff;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    padding: 0.5rem 0.8125rem;
-    box-shadow: 0 1px 2px rgba(19, 34, 68, 0.04);
-  }
-
-  .arch-node__arrow {
-    color: var(--color-text-muted);
-    margin-left: var(--space-1);
-    font-size: 0.875rem;
-  }
-
-  .arch-connector-down {
-    display: flex;
-    padding-left: var(--space-8);
-    height: 18px;
-  }
-
-  .arch-connector-down__line {
-    width: 1.5px;
-    height: 100%;
-    background-color: rgba(34, 57, 111, 0.28);
-  }
-
-  .arch-connector-branches {
-    position: relative;
-    height: 22px;
-    margin-bottom: var(--space-1);
-  }
-
-  .arch-connector-branches__stem {
-    position: absolute;
-    left: var(--space-8);
-    top: 0;
-    width: 1.5px;
-    height: 11px;
-    background-color: rgba(34, 57, 111, 0.28);
-  }
-
-  .arch-connector-branches__bar {
-    position: absolute;
-    left: var(--space-8);
-    right: 16%;
-    top: 11px;
-    height: 9px;
-    border-top: 1.5px solid rgba(34, 57, 111, 0.24);
-    border-left: 1.5px solid rgba(34, 57, 111, 0.24);
-    border-right: 1.5px solid rgba(34, 57, 111, 0.24);
-    border-radius: 3px 3px 0 0;
-  }
-
-  .arch-hub-box {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: 0.6875rem 1.125rem;
-    background-color: var(--color-surface-navy);
-    color: #ffffff;
-    border-radius: var(--radius-control);
-    box-shadow: 0 8px 20px -8px rgba(25, 44, 87, 0.35);
-  }
-
-  .arch-hub-box .arch-node__index {
-    color: #b8cbf2;
-  }
-
-  .arch-hub-box__name {
-    font-size: 0.9375rem;
+  .svg-node-core {
+    font-family: var(--font-sans);
+    font-size: 13.5px;
     font-weight: 650;
-    letter-spacing: -0.01em;
+    fill: #172852;
   }
 
-  .arch-branch-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
+  .svg-node-sub-core {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    fill: #22396f;
   }
 
-  .arch-branch-card {
+  .svg-edge {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    fill: #5d6472;
+  }
+
+  .arch-diagram__caption {
+    margin-top: var(--space-3);
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+  }
+
+  .arch-diagram__list-wrap--mobile-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .arch-mobile-topology {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    padding: 0.625rem 0.75rem;
-    background-color: #ffffff;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    box-shadow: 0 1px 2px rgba(19, 34, 68, 0.04);
+    gap: 0.45rem;
   }
 
-  /* Standard linear flow (case studies & archive) */
-  .arch-flow__list {
+  .arch-mobile-group,
+  .arch-mobile-core {
+    padding: 0.625rem 0.75rem;
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+  }
+
+  .arch-mobile-core {
+    background-color: var(--color-accent-soft);
+    border-color: var(--color-accent);
+  }
+
+  .arch-mobile-group__label {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    margin-bottom: 2px;
+  }
+
+  .arch-mobile-chain,
+  .arch-mobile-core__title {
+    font-size: 0.84375rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .arch-mobile-core__title {
+    color: var(--color-accent-hover);
+  }
+
+  .arch-mobile-core__sub {
+    margin-top: 2px;
+    font-size: 0.75rem;
+    color: var(--color-accent);
+    line-height: 1.4;
+  }
+
+  .arch-mobile-arrow {
+    padding-left: var(--space-3);
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+    line-height: 1;
+  }
+
+  .arch-mobile-branches {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .arch-mobile-branches li {
+    padding: 0.5rem 0.75rem;
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    font-size: 0.8125rem;
+    color: var(--color-text-secondary);
+  }
+
+  .arch-mobile-branches strong {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .arch-mobile-linear {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }
 
-  .arch-flow__item {
+  .arch-mobile-step {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    min-width: 0;
   }
 
-  .arch-flow__card {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: 0.5rem 0.875rem;
-    background-color: #ffffff;
+  .arch-mobile-step__box {
+    padding: 0.5rem 0.75rem;
+    background-color: var(--color-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-control);
-    box-shadow: 0 1px 2px rgba(19, 34, 68, 0.04);
-  }
-
-  .arch-flow__step {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--color-accent);
-  }
-
-  .arch-flow__label {
     font-size: var(--text-meta);
-    font-weight: 550;
+    font-weight: 520;
     color: var(--color-text);
-    line-height: 1.35;
   }
 
-  .arch-flow__connector {
+  .arch-mobile-step__arrow {
     color: var(--color-text-muted);
     font-size: var(--text-meta);
-    user-select: none;
   }
 
   @media (max-width: 639px) {
-    .arch-branch-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .arch-connector-branches__bar {
+    .arch-diagram__canvas {
       display: none;
     }
 
-    .arch-connector-branches__stem {
-      height: 100%;
+    .arch-diagram__list-wrap--mobile-only {
+      position: static;
+      width: auto;
+      height: auto;
+      padding: 0;
+      margin: 0;
+      overflow: visible;
+      clip: auto;
+      white-space: normal;
     }
 
-    .arch-tier__track {
+    .arch-mobile-linear {
       flex-direction: column;
       align-items: stretch;
     }
 
-    .arch-node__arrow {
-      display: none;
-    }
-
-    .arch-flow__list {
+    .arch-mobile-step {
       flex-direction: column;
       align-items: stretch;
+      gap: var(--space-1);
     }
 
-    .arch-flow__card {
-      flex: 1 1 auto;
-    }
-
-    .arch-flow__connector {
-      display: none;
+    .arch-mobile-step__arrow {
+      padding-left: var(--space-3);
+      transform: rotate(90deg);
+      width: fit-content;
     }
   }
 </style>

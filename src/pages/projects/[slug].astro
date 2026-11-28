@@ -2,6 +2,10 @@
 import { Image } from 'astro:assets';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
+import Icon from '@/components/shared/Icon.astro';
+import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
+import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
+import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import { getSiteContent } from '@/lib/content/loader';
 import { buildRouteManifest } from '@/lib/content/routes';
@@ -37,6 +41,34 @@ const heroAsset = content.assets.find(
     asset.purpose === 'hero_media'
 );
 const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
+
+const isWindexer = project.slug === 'windexer';
+const isBotseri = project.slug === 'botseri';
+const isFinExtract = project.slug === 'finextract';
+const isMusicWails = project.slug === 'music-wails';
+
+// Omit separate Ownership column when roleLabel already conveys independent ownership
+const showSeparateOwnership = !detail.roleLabel
+  .toLowerCase()
+  .includes(project.ownership.toLowerCase());
+
+// Documented component breakdown for Botseri (derived strictly from verified architecture summary)
+const botseriComponents = [
+  { label: 'Messaging bridge', value: 'WhatsApp via WAHA' },
+  { label: 'Workflow coordination', value: 'n8n' },
+  { label: 'Core application', value: 'Next.js, TypeScript, Prisma' },
+  { label: 'Persistence', value: 'PostgreSQL' },
+  { label: 'Language layer', value: 'Centralized LLM gateway with model failover' },
+  { label: 'Calendar and tasks', value: 'Google Calendar, Google Tasks' },
+  { label: 'Service separation', value: 'Docker Compose' },
+];
+
+// Synthetic example rows for FinExtract PDF-to-Excel workflow illustration (strictly fictional data)
+const finextractSyntheticRows = [
+  { date: '02/10/2026', description: 'Cloud hosting (sample)', amount: '-250,000', balance: '4,750,000' },
+  { date: '05/10/2026', description: 'Client transfer (sample)', amount: '+3,500,000', balance: '8,250,000' },
+  { date: '09/10/2026', description: 'Office supplies (sample)', amount: '-185,000', balance: '8,065,000' },
+];
 ---
 
 <BaseLayout
@@ -49,120 +81,293 @@ const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
     <header class="page-header">
       <div class="container">
         <nav aria-label="Breadcrumb" class="breadcrumb">
-          <a href="/projects" class="back-link">← Back to projects</a>
+          <a href="/projects" class="back-link">← Projects</a>
         </nav>
 
-        <div class="case-header__meta-top">
-          <span class="meta-label">{project.categoryLabel}</span>
-          {project.lifecycleLabel && <span class="case-status">{project.lifecycleLabel}</span>}
-        </div>
+        <p class="case-meta-top">
+          <span>{project.categoryLabel}</span>
+          {project.lifecycleLabel && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span class="case-meta-top__status">{project.lifecycleLabel}</span>
+            </>
+          )}
+        </p>
 
         <h1 class="page-title">{project.title}</h1>
         <p class="case-subtitle">{project.headline}</p>
 
-        <dl class="case-meta-grid">
+        {
+          (detail.evidenceLinks.length > 0 || detail.relatedInnovationSlug) && (
+            <div class="case-header-links">
+              {detail.evidenceLinks.map((link, idx) => (
+                <a
+                  href={link.url}
+                  class={idx === 0 ? 'btn-primary' : 'btn-secondary'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>{link.label}</span>
+                  <Icon name="arrow-up-right" size={15} />
+                  <span class="sr-only"> (opens in new tab)</span>
+                </a>
+              ))}
+
+              {detail.relatedInnovationSlug && (
+                <a href="/innovation" class="action-link">
+                  <span>GEMASTIK 2026 record</span>
+                  <Icon name="arrow-right" size={15} />
+                </a>
+              )}
+            </div>
+          )
+        }
+
+        <dl class:list={['case-meta-grid', { 'case-meta-grid--three': showSeparateOwnership }]}>
           <div class="case-meta-item">
             <dt>Role</dt>
             <dd>{detail.roleLabel}</dd>
           </div>
-          <div class="case-meta-item">
-            <dt>Ownership</dt>
-            <dd>{project.ownership}</dd>
-          </div>
+          {
+            showSeparateOwnership && (
+              <div class="case-meta-item">
+                <dt>Ownership</dt>
+                <dd>{project.ownership}</dd>
+              </div>
+            )
+          }
           <div class="case-meta-item">
             <dt>Stack</dt>
-            <dd>{project.stack.join(' · ')}</dd>
+            <dd>{project.stack.join(', ')}</dd>
           </div>
         </dl>
       </div>
     </header>
 
+    {/* Project-specific visual centerpiece */}
     {
-      localHero && heroAsset && (
-        <div class="container case-hero-media">
-          <figure class="media-stage case-hero-media__stage">
+      isWindexer && (
+        <section class="container case-visual" aria-label="Windexer interface and risk assessment captures">
+          <figure class="windexer-case-figure">
+            <div class="windexer-case-stage">
+              <div class="windexer-case-stage__main">
+                <Image
+                  src={windexerQwenOutput}
+                  alt="Windexer technical analysis panel showing fine-tuned local Qwen2 1.5B assessment of a Windows Defender notice file"
+                  width={1080}
+                  widths={[680, 1080]}
+                  sizes="(max-width: 959px) 100vw, 1080px"
+                  format="webp"
+                  quality={82}
+                  loading="eager"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+              </div>
+
+              <div class="windexer-case-stage__tiers">
+                <div class="windexer-case-stage__tier">
+                  <Image
+                    src={windexerRiskSafe}
+                    alt="Windexer Risk Level 1 status card indicating safe file deletion"
+                    widths={[520, 780]}
+                    sizes="(max-width: 767px) 100vw, 540px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div class="windexer-case-stage__tier">
+                  <Image
+                    src={windexerRiskCritical}
+                    alt="Windexer Risk Level 5 status card warning against deleting a critical Windows system component"
+                    widths={[520, 780]}
+                    sizes="(max-width: 767px) 100vw, 540px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              </div>
+            </div>
+            <figcaption class="case-figcaption">
+              Top: local Qwen2 1.5B (Q8_0 GGUF) output evaluating a Windows Defender notice file. Bottom: Risk Level 1 (safe) and Risk Level 5 (critical system file) status displays.
+            </figcaption>
+          </figure>
+        </section>
+      )
+    }
+
+    {
+      isBotseri && (
+        <section class="container case-visual" aria-label="Botseri documented system architecture">
+          <ArchitectureFlow
+            nodes={detail.architectureNodes}
+            label="Documented Botseri system topology separating WhatsApp messaging, n8n workflows, deterministic Next.js core logic, PostgreSQL, LLM failover gateway, and Google integrations."
+            projectSlug="botseri"
+          />
+        </section>
+      )
+    }
+
+    {
+      isMusicWails && localHero && heroAsset && (
+        <section class="container case-visual" aria-label="Music-Wails desktop interface">
+          <figure>
+            <div class="case-media-frame case-media-frame--wide">
+              <Image
+                src={localHero}
+                alt={heroAsset.altText}
+                widths={[720, 1120, 1262]}
+                sizes="(max-width: 959px) 100vw, 1120px"
+                format="webp"
+                quality={90}
+                loading="eager"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
+            <figcaption class="case-figcaption">
+              Music-Wails desktop window showing the playlist view, track list, and persistent playback controls.
+            </figcaption>
+          </figure>
+        </section>
+      )
+    }
+
+    {
+      isFinExtract && localHero && heroAsset && (
+        <section class="container case-visual" aria-label="FinExtract interface and synthetic workflow example">
+          <div class="finextract-showcase">
+            <figure class="finextract-showcase__gui">
+              <div class="case-media-frame">
+                <Image
+                  src={localHero}
+                  alt={heroAsset.altText}
+                  widths={[640, 1080]}
+                  sizes="(max-width: 959px) 100vw, 660px"
+                  format="webp"
+                  quality={90}
+                  loading="eager"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+              </div>
+              <figcaption class="case-figcaption">
+                Desktop GUI with format selection for BNI, Mandiri, OCBC, BRI, and Livin' by Mandiri statements.
+              </figcaption>
+            </figure>
+
+            <figure class="finextract-sample">
+              <div class="finextract-sample__header">
+                <p class="finextract-sample__title">Structured Excel output structure</p>
+                <p class="finextract-sample__notice">
+                  Synthetic sample rows (IDR) for workflow illustration only. No real bank or account records.
+                </p>
+              </div>
+
+              <div class="finextract-table-wrap">
+                <table class="finextract-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Description</th>
+                      <th scope="col" class="num">Amount</th>
+                      <th scope="col" class="num">Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {finextractSyntheticRows.map((row) => (
+                      <tr>
+                        <td class="mono">{row.date}</td>
+                        <td>{row.description}</td>
+                        <td class="num mono">{row.amount}</td>
+                        <td class="num mono">{row.balance}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <p class="finextract-sample__formats">
+                Supported formats in repository: BNI, BRI, Mandiri, Livin' by Mandiri, OCBC.
+              </p>
+            </figure>
+          </div>
+        </section>
+      )
+    }
+
+    {
+      !isWindexer && !isBotseri && !isMusicWails && !isFinExtract && localHero && heroAsset && (
+        <section class="container case-visual">
+          <figure class="case-media-frame">
             <Image
               src={localHero}
               alt={heroAsset.altText}
-              widths={[720, 1120, 1440]}
+              widths={[720, 1120]}
               sizes="(max-width: 959px) 100vw, 1120px"
               format="webp"
-              quality={90}
+              quality={88}
               loading="eager"
               decoding="async"
               fetchpriority="high"
             />
           </figure>
-        </div>
+        </section>
       )
     }
 
+    {/* Body content — two-column technical layout for Botseri; focused reading column + diagram for others */}
     <div class="container case-body">
-      <div class="reading-column case-sections">
-        <section class="case-section">
-          <h2>Overview</h2>
-          <p>{detail.overview}</p>
-        </section>
+      <div class:list={['case-content-grid', { 'case-content-grid--aside': isBotseri }]}>
+        <div class="case-narrative">
+          <section class="case-section">
+            <h2>Context</h2>
+            <p>{detail.overview}</p>
+            <p>{detail.problem}</p>
+          </section>
 
-        <section class="case-section">
-          <h2>The problem</h2>
-          <p>{detail.problem}</p>
-        </section>
+          <section class="case-section">
+            <h2>Approach and architecture</h2>
+            <p>{detail.approach}</p>
+            <p>{detail.architectureSummary}</p>
 
-        <section class="case-section">
-          <h2>The approach</h2>
-          <p>{detail.approach}</p>
-        </section>
+            {
+              !isBotseri && (
+                <div class="case-diagram-inline">
+                  <ArchitectureFlow
+                    nodes={detail.architectureNodes}
+                    label={`${project.title} component and data flow`}
+                    projectSlug={project.slug}
+                  />
+                </div>
+              )
+            }
+          </section>
 
-        <section class="case-section">
-          <h2>Architecture &amp; decisions</h2>
-          <p>{detail.architectureSummary}</p>
-        </section>
-      </div>
-
-      <div class="case-diagram-breakout">
-        <ArchitectureFlow
-          nodes={detail.architectureNodes}
-          label={`${project.title} documented component flow`}
-          hubNode={project.slug === 'botseri' ? 'Next.js application' : undefined}
-        />
-      </div>
-
-      <div class="reading-column case-sections">
-        <section class="case-section">
-          <h2>My contribution</h2>
-          <p>{detail.contribution}</p>
-        </section>
-
-        <section class="case-section">
-          <h2>Limitations</h2>
-          <p>{detail.limitations}</p>
-        </section>
+          <section class="case-section">
+            <h2>Ownership and limitations</h2>
+            <p>{detail.contribution}</p>
+            <p>{detail.limitations}</p>
+          </section>
+        </div>
 
         {
-          (detail.evidenceLinks.length > 0 || detail.relatedInnovationSlug) && (
-            <section class="case-section">
-              <h2>Project links</h2>
-              <div class="case-links">
-                {detail.evidenceLinks.map((link) => (
-                  <a
-                    href={link.url}
-                    class="btn-secondary"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {link.label}
-                    <span class="sr-only"> (opens in new tab)</span>
-                  </a>
+          isBotseri && (
+            <aside class="case-aside" aria-label="Documented system components">
+              <h2 class="case-aside__title">System components</h2>
+              <dl class="case-aside__list">
+                {botseriComponents.map((item) => (
+                  <div class="case-aside__row">
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
+                  </div>
                 ))}
-
-                {detail.relatedInnovationSlug && (
-                  <a href="/innovation" class="action-link">
-                    View related GEMASTIK record
-                  </a>
-                )}
-              </div>
-            </section>
+              </dl>
+            </aside>
           )
         }
       </div>
@@ -202,39 +407,46 @@ const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
 </BaseLayout>
 
 <style>
-  .case-header__meta-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-3);
-  }
-
-  .case-status {
+  .case-meta-top {
     font-size: var(--text-caption);
     font-weight: 500;
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-2);
+  }
+
+  .case-meta-top__status {
     color: var(--color-accent);
-    background-color: var(--color-accent-soft);
-    padding: 0.125rem 0.5rem;
-    border-radius: 4px;
+    font-weight: 560;
   }
 
   .case-subtitle {
-    margin-top: var(--space-4);
-    font-size: clamp(1.1875rem, 1.8vw, 1.5rem);
-    font-weight: 500;
-    line-height: 1.4;
+    margin-top: var(--space-3);
+    font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+    font-weight: 460;
+    line-height: 1.44;
     color: var(--color-text-secondary);
     max-width: 58ch;
   }
 
+  .case-header-links {
+    margin-top: var(--space-6);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+  }
+
   .case-meta-grid {
     margin-top: var(--space-8);
-    padding-top: var(--space-6);
+    padding-top: var(--space-5);
     border-top: 1px solid var(--color-border);
     display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: var(--space-5) var(--space-8);
+  }
+
+  .case-meta-grid--three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-6);
   }
 
   .case-meta-item dt {
@@ -246,71 +458,240 @@ const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
   .case-meta-item dd {
     margin: var(--space-1) 0 0;
     font-size: var(--text-meta);
-    line-height: 1.5;
+    line-height: 1.55;
     color: var(--color-text);
   }
 
-  .case-hero-media {
-    margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  .case-visual {
+    margin-bottom: clamp(2.5rem, 5vw, 3.75rem);
   }
 
-  .case-hero-media__stage {
-    padding: clamp(1rem, 2.5vw, 2rem);
-    background-color: var(--color-surface);
+  .case-figcaption {
+    margin-top: var(--space-3);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    max-width: 72ch;
   }
 
-  .case-hero-media__stage img {
-    width: auto;
-    max-width: 100%;
-    height: auto;
-    max-height: 600px;
-    object-fit: contain;
-    margin-inline: auto;
-    border-radius: var(--radius-control);
-    border: 1px solid rgba(32, 33, 36, 0.08);
-  }
-
-  .case-body {
-    padding-bottom: clamp(3.5rem, 7vw, 6rem);
-  }
-
-  .case-sections {
+  /* Windexer dark multi-panel capture */
+  .windexer-case-stage {
     display: flex;
     flex-direction: column;
-    gap: clamp(2.25rem, 4vw, 3.25rem);
+    gap: var(--space-3);
+    padding: clamp(0.75rem, 1.8vw, 1.375rem);
+    background-color: #181a1f;
+    border-radius: var(--radius-media);
+    border: 1px solid #2b2f38;
+  }
+
+  .windexer-case-stage__main,
+  .windexer-case-stage__tier {
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: #1a1c20;
+  }
+
+  .windexer-case-stage__main img,
+  .windexer-case-stage__tier img {
+    width: 100%;
+    height: auto;
+  }
+
+  .windexer-case-stage__tiers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  /* Standard clean media framing */
+  .case-media-frame {
+    padding: clamp(0.875rem, 2vw, 1.5rem);
+    background-color: var(--color-surface-frame);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+    overflow: hidden;
+  }
+
+  .case-media-frame img {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-control);
+    margin-inline: auto;
+  }
+
+  .case-media-frame--wide img {
+    max-height: 640px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
+
+  /* FinExtract GUI + synthetic spreadsheet workflow */
+  .finextract-showcase {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .finextract-showcase > * {
+    min-width: 0;
+  }
+
+  .finextract-sample {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+    padding: clamp(1rem, 2vw, 1.375rem);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .finextract-sample__title {
+    font-size: var(--text-meta);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .finextract-sample__notice {
+    margin-top: 4px;
+    font-size: var(--text-caption);
+    line-height: 1.48;
+    color: var(--color-text-muted);
+  }
+
+  .finextract-table-wrap {
+    margin-top: var(--space-4);
+    overflow-x: auto;
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+  }
+
+  .finextract-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-caption);
+  }
+
+  .finextract-table th,
+  .finextract-table td {
+    padding: 0.55rem 0.65rem;
+    text-align: left;
+    border-bottom: 1px solid var(--color-border-subtle);
+    vertical-align: top;
+  }
+
+  .finextract-table th {
+    font-weight: 600;
+    color: var(--color-text);
+    background-color: var(--color-surface);
+    white-space: nowrap;
+  }
+
+  .finextract-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .finextract-table .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .finextract-table .mono {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .finextract-sample__formats {
+    margin-top: var(--space-3);
+    font-size: var(--text-caption);
+    color: var(--color-text-secondary);
+  }
+
+  /* Narrative & optional sidebar */
+  .case-body {
+    padding-bottom: clamp(3rem, 6vw, 5rem);
+  }
+
+  .case-content-grid--aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.72fr);
+    gap: var(--space-8) clamp(2.5rem, 5vw, 4.5rem);
+    align-items: start;
+  }
+
+  .case-narrative {
+    max-width: var(--reading-width);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(2.25rem, 4vw, 3rem);
   }
 
   .case-section h2 {
-    font-size: clamp(1.375rem, 2.2vw, 1.75rem);
-    font-weight: 700;
+    font-size: clamp(1.25rem, 1.9vw, 1.5rem);
+    font-weight: 640;
     line-height: 1.25;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
     color: var(--color-text);
   }
 
   .case-section p {
     margin-top: var(--space-3);
     font-size: var(--text-body-lg);
-    line-height: 1.72;
+    line-height: 1.7;
     color: var(--color-text-secondary);
   }
 
-  .case-diagram-breakout {
-    margin-block: clamp(2rem, 4vw, 3.25rem);
-    max-width: 980px;
+  .case-section p + p {
+    margin-top: var(--space-4);
   }
 
-  .case-links {
+  .case-diagram-inline {
+    margin-top: var(--space-6);
+    max-width: 820px;
+  }
+
+  /* Botseri factual component sidebar */
+  .case-aside {
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .case-aside__title {
+    margin-top: var(--space-4);
+    font-size: var(--text-meta);
+    font-weight: 620;
+    color: var(--color-text);
+  }
+
+  .case-aside__list {
     margin-top: var(--space-4);
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3) var(--space-5);
+    flex-direction: column;
+    gap: var(--space-4);
   }
 
+  .case-aside__row dt {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  .case-aside__row dd {
+    margin: 2px 0 0;
+    font-size: var(--text-meta);
+    color: var(--color-text);
+    line-height: 1.48;
+  }
+
+  /* Footer pager */
   .case-pager {
     border-top: 1px solid var(--color-border);
-    padding-block: var(--space-10);
+    padding-block: var(--space-8);
   }
 
   .case-pager__inner {
@@ -324,13 +705,14 @@ const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
   .case-pager__link {
     display: inline-flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 2px;
+    min-height: 44px;
     text-decoration: none;
   }
 
   .case-pager__title {
-    font-size: 1.125rem;
-    font-weight: 700;
+    font-size: 1.0625rem;
+    font-weight: 640;
     color: var(--color-text);
   }
 
@@ -343,14 +725,38 @@ const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
     text-align: right;
   }
 
+  @media (max-width: 959px) {
+    .finextract-showcase,
+    .case-content-grid--aside {
+      grid-template-columns: 1fr;
+    }
+  }
+
   @media (max-width: 767px) {
-    .case-meta-grid {
+    .case-meta-grid,
+    .case-meta-grid--three {
       grid-template-columns: 1fr;
       gap: var(--space-4);
     }
 
     .case-pager__next {
       text-align: left;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .windexer-case-stage__tiers {
+      grid-template-columns: 1fr;
+    }
+
+    .finextract-table th,
+    .finextract-table td {
+      padding: 0.45rem 0.375rem;
+      font-size: 0.75rem;
+    }
+
+    .finextract-table .mono {
+      font-size: 0.6875rem;
     }
   }
 </style>

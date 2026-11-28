@@ -10,16 +10,16 @@ const supportingInnovations = content.innovations.slice(1);
 
 <BaseLayout
   content={content}
-  title="Research & Innovation — Michael Aristyo Rahadiyan"
-  description="Undergraduate research, machine learning experiments, and software competition achievements."
+  title="Research and Innovation — Michael Aristyo Rahadiyan"
+  description="Undergraduate research, applied machine learning, and university software competition records."
   pathname="/innovation"
 >
   <section class="page-header">
     <div class="container">
-      <a href="/" class="back-link">← Back to home</a>
-      <h1 class="page-title">Research &amp; innovation.</h1>
+      <a href="/" class="back-link">← Home</a>
+      <h1 class="page-title">Research and innovation</h1>
       <p class="page-intro">
-        Exploring technical ideas through undergraduate research, applied machine learning, and software competitions.
+        Competition awards, university delegate selections, and applied machine learning work.
       </p>
     </div>
   </section>
@@ -30,16 +30,11 @@ const supportingInnovations = content.innovations.slice(1);
         leadInnovation && (
           <article class="inn-lead">
             <div class="inn-lead__meta">
-              <div class="inn-lead__outcome-wrap">
-                <span class="inn-lead__icon">
-                  <Icon name="trophy" size={18} />
-                </span>
-                <p class="inn-lead__outcome">{leadInnovation.outcomeLabel}</p>
-              </div>
-              <p class="meta-label">
+              <p class="inn-lead__outcome">{leadInnovation.outcomeLabel}</p>
+              <p class="inn-lead__detail">
                 {leadInnovation.dateLabel} · {leadInnovation.organization}
               </p>
-              <p class="meta-label">
+              <p class="inn-lead__detail">
                 {leadInnovation.teamContext}
                 {leadInnovation.role && ` · ${leadInnovation.role}`}
               </p>
@@ -55,7 +50,8 @@ const supportingInnovations = content.innovations.slice(1);
               {leadInnovation.detail && (
                 <div class="inn-lead__action">
                   <a href={`/innovation/${leadInnovation.slug}`} class="action-link">
-                    Explore innovation
+                    <span>Read details</span>
+                    <Icon name="arrow-right" size={15} />
                   </a>
                 </div>
               )}
@@ -66,43 +62,53 @@ const supportingInnovations = content.innovations.slice(1);
 
       {
         supportingInnovations.length > 0 && (
-          <div class="inn-list">
-            {supportingInnovations.map((item) => (
-              <article class="inn-row">
-                <div class="inn-row__meta">
-                  <p class="inn-row__label">{item.teamContext}</p>
-                  <p class="meta-label">{item.eventName}</p>
-                  <p class="meta-label">{item.organization}</p>
-                </div>
+          <div class="inn-delegates">
+            <h2 class="inn-delegates__heading">University delegate selections</h2>
 
-                <div class="inn-row__body">
-                  <h2 class="inn-row__title">{item.title}</h2>
-                  <p class="inn-row__summary">{item.summary}</p>
+            <div class="inn-list">
+              {supportingInnovations.map((item) => (
+                <article class="inn-row">
+                  <div class="inn-row__meta">
+                    <p class="inn-row__event">{item.eventName}</p>
+                    <p class="meta-label">
+                      {item.teamContext} · {item.organization}
+                    </p>
+                  </div>
 
-                  {item.relatedProjectSlug && (
-                    <div class="inn-row__action">
-                      <a href={`/projects/${item.relatedProjectSlug}`} class="action-link">
-                        View canonical Windexer case study
-                      </a>
-                    </div>
-                  )}
+                  <div class="inn-row__body">
+                    <h3 class="inn-row__title">{item.title}</h3>
+                    <p class="inn-row__summary">{item.summary}</p>
 
-                  {item.detail && (
-                    <div class="inn-row__action">
-                      <a href={`/innovation/${item.slug}`} class="action-link">
-                        Explore {item.title}
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </article>
-            ))}
+                    {item.relatedProjectSlug && (
+                      <div class="inn-row__action">
+                        <a href={`/projects/${item.relatedProjectSlug}`} class="action-link">
+                          <span>View Windexer</span>
+                          <Icon name="arrow-right" size={15} />
+                        </a>
+                      </div>
+                    )}
+
+                    {item.detail && (
+                      <div class="inn-row__action">
+                        <a href={`/innovation/${item.slug}`} class="action-link">
+                          <span>Read details</span>
+                          <Icon name="arrow-right" size={15} />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         )
       }
 
       <div class="inn-footer">
-        <a href="/credentials" class="btn-secondary">View credentials &amp; recognition</a>
+        <a href="/credentials" class="action-link">
+          <span>View credentials</span>
+          <Icon name="arrow-right" size={15} />
+        </a>
       </div>
     </div>
   </section>
@@ -111,68 +117,62 @@ const supportingInnovations = content.innovations.slice(1);
 <style>
   .inn-lead {
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
-    gap: var(--space-6) clamp(2rem, 5vw, 5rem);
-    padding-bottom: clamp(2.5rem, 5vw, 4rem);
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.42fr);
+    gap: var(--space-5) clamp(2rem, 5vw, 4.5rem);
+    padding-bottom: clamp(2.5rem, 5vw, 3.75rem);
     border-bottom: 1px solid var(--color-border);
-  }
-
-  .inn-lead__outcome-wrap {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-  }
-
-  .inn-lead__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: var(--radius-control);
-    background-color: var(--color-accent-soft);
-    color: var(--color-accent);
-    flex-shrink: 0;
   }
 
   .inn-lead__outcome {
     font-size: 1.0625rem;
-    font-weight: 700;
+    font-weight: 650;
     color: var(--color-accent);
-    line-height: 1.35;
+    line-height: 1.38;
   }
 
-  .inn-lead__meta .meta-label {
+  .inn-lead__detail {
     margin-top: var(--space-2);
-    padding-left: calc(34px + var(--space-3));
+    font-size: var(--text-meta);
+    color: var(--color-text-muted);
   }
 
   .inn-lead__title {
-    font-size: clamp(1.5rem, 2.5vw, 2.125rem);
-    font-weight: 750;
-    line-height: 1.18;
-    letter-spacing: -0.025em;
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-weight: 660;
+    line-height: 1.16;
+    letter-spacing: -0.02em;
     color: var(--color-text);
   }
 
   .inn-lead__subtitle {
     margin-top: var(--space-2);
-    font-size: 1.0625rem;
+    font-size: 1.03125rem;
     font-weight: 500;
     color: var(--color-text);
   }
 
   .inn-lead__summary {
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
     font-size: var(--text-body-lg);
     line-height: 1.68;
     color: var(--color-text-secondary);
-    max-width: 60ch;
+    max-width: 58ch;
   }
 
   .inn-lead__action,
   .inn-row__action {
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
+  }
+
+  .inn-delegates {
+    padding-top: clamp(2rem, 4vw, 3rem);
+  }
+
+  .inn-delegates__heading {
+    font-size: var(--text-meta);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-4);
   }
 
   .inn-list {
@@ -182,15 +182,15 @@ const supportingInnovations = content.innovations.slice(1);
 
   .inn-row {
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
-    gap: var(--space-6) clamp(2rem, 5vw, 5rem);
-    padding-block: var(--space-8);
-    border-bottom: 1px solid var(--color-border);
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.42fr);
+    gap: var(--space-4) clamp(2rem, 5vw, 4.5rem);
+    padding-block: var(--space-6);
+    border-top: 1px solid var(--color-border-subtle);
   }
 
-  .inn-row__label {
+  .inn-row__event {
     font-size: var(--text-meta);
-    font-weight: 650;
+    font-weight: 600;
     color: var(--color-text);
   }
 
@@ -199,22 +199,24 @@ const supportingInnovations = content.innovations.slice(1);
   }
 
   .inn-row__title {
-    font-size: clamp(1.25rem, 1.8vw, 1.5rem);
-    font-weight: 700;
-    line-height: 1.25;
+    font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
+    font-weight: 620;
+    line-height: 1.28;
     color: var(--color-text);
   }
 
   .inn-row__summary {
-    margin-top: var(--space-3);
+    margin-top: var(--space-2);
     font-size: var(--text-body);
     line-height: 1.65;
     color: var(--color-text-secondary);
-    max-width: 60ch;
+    max-width: 58ch;
   }
 
   .inn-footer {
-    margin-top: var(--space-10);
+    margin-top: var(--space-8);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border-subtle);
   }
 
   @media (max-width: 899px) {

@@ -8,13 +8,13 @@ mkdirSync(ARTIFACT_DIR, { recursive: true });
 
 const PUBLISHED_ROUTES = [
   { path: '/', slug: 'home', h1: /Michael\s+Aristyo\s+Rahadiyan/i },
-  { path: '/projects', slug: 'projects', h1: /Projects\./i },
-  { path: '/projects/windexer', slug: 'project-windexer', h1: /Windexer/i },
-  { path: '/projects/botseri', slug: 'project-botseri', h1: /Botseri/i },
-  { path: '/projects/music-wails', slug: 'project-music-wails', h1: /Music-Wails/i },
-  { path: '/projects/finextract', slug: 'project-finextract', h1: /FinExtract/i },
-  { path: '/innovation', slug: 'innovation', h1: /Research & innovation\./i },
-  { path: '/credentials', slug: 'credentials', h1: /Credentials\./i },
+  { path: '/projects', slug: 'projects', h1: /^Projects$/i },
+  { path: '/projects/windexer', slug: 'project-windexer', h1: /^Windexer$/i },
+  { path: '/projects/botseri', slug: 'project-botseri', h1: /^Botseri$/i },
+  { path: '/projects/music-wails', slug: 'project-music-wails', h1: /^Music-Wails$/i },
+  { path: '/projects/finextract', slug: 'project-finextract', h1: /^FinExtract$/i },
+  { path: '/innovation', slug: 'innovation', h1: /^Research and innovation$/i },
+  { path: '/credentials', slug: 'credentials', h1: /^Credentials$/i },
 ];
 
 const VIEWPORT_MATRIX = [320, 375, 390, 768, 1024, 1280, 1440, 1920];
@@ -112,33 +112,47 @@ test.describe('Navigation, keyboard, and interactive behaviors', () => {
     await expect(menuBtn).toBeFocused();
   });
 
-  test('project archive discipline filter updates visible cards and resets cleanly', async ({
+  test('project archive renders all four published projects directly and navigates to detail pages', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/projects', { waitUntil: 'networkidle' });
 
-    const allCards = page.locator('[data-discipline]:visible');
-    await expect(allCards).toHaveCount(4);
+    const cards = page.locator('[data-project-card]');
+    await expect(cards).toHaveCount(4);
 
-    await page.getByRole('button', { name: 'Applied AI' }).click();
-    await expect(page.locator('[data-discipline]:visible')).toHaveCount(1);
-    await expect(page.locator('[data-discipline="Applied AI"]')).toBeVisible();
+    for (const slug of ['windexer', 'botseri', 'music-wails', 'finextract']) {
+      await expect(page.locator(`[data-project-card="${slug}"]`)).toBeVisible();
+    }
 
-    await page.getByRole('button', { name: /^All/ }).click();
-    await expect(page.locator('[data-discipline]:visible')).toHaveCount(4);
+    await page.locator('[data-project-card="windexer"] a[href="/projects/windexer"]').click();
+    await expect(page).toHaveURL(/\/projects\/windexer$/);
+    await expect(page.locator('h1')).toHaveText('Windexer');
   });
 });
 
 test.describe('Responsive reflow, 200% zoom, and WCAG 2.2 AA axe checks', () => {
-  test('zero horizontal overflow across full viewport matrix on homepage', async ({ page }) => {
+  test('zero horizontal overflow across full viewport matrix on homepage and key subpages on mobile', async ({
+    page,
+  }) => {
     for (const width of VIEWPORT_MATRIX) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/', { waitUntil: 'networkidle' });
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth
       );
-      expect(overflow, `Horizontal overflow detected at ${width}px`).toBe(false);
+      expect(overflow, `Horizontal overflow detected on / at ${width}px`).toBe(false);
+    }
+
+    for (const path of ['/projects', '/projects/windexer', '/projects/botseri', '/projects/finextract']) {
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(path, { waitUntil: 'networkidle' });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+        );
+        expect(overflow, `Horizontal overflow detected on ${path} at ${width}px`).toBe(false);
+      }
     }
   });
 
@@ -219,7 +233,7 @@ test.describe('Visual self-review screenshot captures', () => {
     }
   });
 
-  test('applies frosted glass sticky header state on scroll over dark media with AA contrast', async ({
+  test('keeps sticky header opaque with predictable contrast over scrolled dark media', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -229,7 +243,7 @@ test.describe('Visual self-review screenshot captures', () => {
     const header = page.locator('.site-header');
     await expect(header).not.toHaveClass(/is-scrolled/);
 
-    // Scroll so the sticky frosted header directly overlaps Music-Wails & FinExtract screenshots
+    // Scroll so sticky header directly overlaps dark Windexer / Music-Wails screenshots
     await page.locator('.work-secondary-grid').scrollIntoViewIfNeeded();
     await page.evaluate(() => {
       const grid = document.querySelector('.work-secondary-grid');
@@ -240,14 +254,19 @@ test.describe('Visual self-review screenshot captures', () => {
     });
     await expect(header).toHaveClass(/is-scrolled/);
 
-    const backdropFilter = await header.evaluate(
-      (el) => getComputedStyle(el, '::before').backdropFilter
-    );
-    expect(backdropFilter).toContain('blur(');
+    const headerStyles = await header.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        backgroundColor: cs.backgroundColor,
+        backdropFilter: cs.backdropFilter,
+      };
+    });
+    expect(headerStyles.backdropFilter).toBe('none');
+    expect(headerStyles.backgroundColor).toMatch(/rgba?\(255,\s*255,\s*255/);
 
-    await page.screenshot({ path: resolve(ARTIFACT_DIR, 'desktop-1440-glass-header-scrolled.png') });
+    await page.screenshot({ path: resolve(ARTIFACT_DIR, 'desktop-1440-header-scrolled.png') });
 
-    // Verify open Showcase dropdown + scrolled frosted header pass WCAG 2.2 AA
+    // Verify open Showcase dropdown + scrolled header pass WCAG 2.2 AA
     await page.locator('[data-disclosure-trigger]').click();
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

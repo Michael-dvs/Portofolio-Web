@@ -9,22 +9,16 @@ const { profile } = Astro.props;
 const [leadParagraph, ...supportingParagraphs] = profile.aboutParagraphs;
 ---
 
-<section id="about" class="section section--generous" data-reveal>
-  <div class="container about-editorial">
-    <div class="about-editorial__rail">
-      <p class="chapter-eyebrow">01 / Perspective</p>
-      <h2 class="section-title about-editorial__title">{profile.aboutHeading}</h2>
-      <p class="about-editorial__context">
-        Based in {profile.contact.location}. Final-year {profile.education.degree.replace("Bachelor's degree in ", '')} student at {profile.education.institution}.
-      </p>
-    </div>
+<section id="about" class="section">
+  <div class="container about-layout">
+    <h2 class="section-title about-layout__heading">{profile.aboutHeading}</h2>
 
-    <div class="about-editorial__statement">
-      {leadParagraph && <p class="about-editorial__lead">{leadParagraph}</p>}
+    <div class="about-layout__copy">
+      {leadParagraph && <p class="about-layout__lead">{leadParagraph}</p>}
 
       {
         supportingParagraphs.length > 0 && (
-          <div class="prose about-editorial__body">
+          <div class="prose about-layout__body">
             {supportingParagraphs.map((paragraph) => (
               <p>{paragraph}</p>
             ))}
@@ -36,61 +30,41 @@ const [leadParagraph, ...supportingParagraphs] = profile.aboutParagraphs;
 </section>
 
 <style>
-  .about-editorial {
+  .about-layout {
     display: grid;
-    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.32fr);
-    gap: var(--space-8) clamp(2.5rem, 6vw, 6rem);
+    grid-template-columns: minmax(0, 0.65fr) minmax(0, 1.35fr);
+    gap: var(--space-6) clamp(2rem, 5vw, 5rem);
     align-items: start;
   }
 
-  .about-editorial__title {
-    max-width: 12ch;
+  .about-layout__heading {
+    max-width: 16ch;
   }
 
-  .about-editorial__context {
-    margin-top: var(--space-6);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border);
-    font-size: var(--text-meta);
-    line-height: 1.6;
-    color: var(--color-text-muted);
-    max-width: 34ch;
-  }
-
-  .about-editorial__statement {
-    padding-top: 0.25rem;
-  }
-
-  .about-editorial__lead {
+  .about-layout__lead {
     font-size: var(--text-lead-statement);
-    font-weight: 500;
-    line-height: 1.48;
-    letter-spacing: -0.018em;
+    font-weight: 460;
+    line-height: 1.54;
     color: var(--color-text);
-    max-width: 46ch;
+    max-width: 56ch;
   }
 
-  .about-editorial__body {
-    margin-top: var(--space-6);
-    font-size: var(--text-body-lg);
-    line-height: 1.74;
+  .about-layout__body {
+    margin-top: var(--space-5);
+    font-size: var(--text-body);
+    line-height: 1.72;
     color: var(--color-text-secondary);
-    max-width: 58ch;
+    max-width: 60ch;
   }
 
-  @media (max-width: 959px) {
-    .about-editorial {
+  @media (max-width: 899px) {
+    .about-layout {
       grid-template-columns: 1fr;
-      gap: var(--space-6);
+      gap: var(--space-5);
     }
 
-    .about-editorial__title {
+    .about-layout__heading {
       max-width: none;
-    }
-
-    .about-editorial__context {
-      margin-top: var(--space-4);
-      max-width: 52ch;
     }
   }
 </style>

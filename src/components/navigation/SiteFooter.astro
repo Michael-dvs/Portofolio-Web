@@ -6,18 +6,17 @@ interface Props {
   fullName: string;
   socialLinks: Profile['verifiedSocialLinks'];
   publicCvUrl: string | null;
-  variant?: 'light' | 'navy';
 }
 
-const { wordmark, fullName, socialLinks, publicCvUrl, variant = 'light' } = Astro.props;
+const { wordmark, fullName, socialLinks, publicCvUrl } = Astro.props;
 const currentYear = new Date().getFullYear();
 ---
 
-<footer class:list={['site-footer', { 'site-footer--navy': variant === 'navy' }]}>
+<footer class="site-footer">
   <div class="container site-footer__inner">
     <div class="site-footer__identity">
       <a href="/" class="footer-wordmark">{wordmark}</a>
-      <p class="footer-copy">© {currentYear} {fullName}.</p>
+      <p class="footer-copy">© {currentYear} {fullName}</p>
     </div>
 
     <nav class="site-footer__links" aria-label="Footer">
@@ -49,7 +48,7 @@ const currentYear = new Date().getFullYear();
           </a>
         )
       }
-      <a href="#top" class="footer-link footer-link--top">Back to top ↑</a>
+      <a href="#top" class="footer-link footer-link--top">Top ↑</a>
     </nav>
   </div>
 </footer>
@@ -58,13 +57,7 @@ const currentYear = new Date().getFullYear();
   .site-footer {
     border-top: 1px solid var(--color-border-subtle);
     background-color: var(--color-bg);
-    padding-block: var(--space-10);
-  }
-
-  .site-footer--navy {
-    background-color: var(--color-surface-navy-deep);
-    border-top-color: rgba(255, 255, 255, 0.12);
-    color: #ffffff;
+    padding-block: var(--space-8);
   }
 
   .site-footer__inner {
@@ -72,7 +65,7 @@ const currentYear = new Date().getFullYear();
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-6);
+    gap: var(--space-4) var(--space-6);
   }
 
   .site-footer__identity {
@@ -86,9 +79,9 @@ const currentYear = new Date().getFullYear();
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    font-size: 1.0625rem;
-    font-weight: 760;
-    letter-spacing: -0.025em;
+    font-size: 1rem;
+    font-weight: 660;
+    letter-spacing: -0.02em;
     color: var(--color-text);
     text-decoration: none;
     width: fit-content;
@@ -98,21 +91,9 @@ const currentYear = new Date().getFullYear();
     color: var(--color-accent);
   }
 
-  .site-footer--navy .footer-wordmark {
-    color: #ffffff;
-  }
-
-  .site-footer--navy .footer-wordmark:hover {
-    color: #dbe6ff;
-  }
-
   .footer-copy {
     font-size: var(--text-caption);
     color: var(--color-text-muted);
-  }
-
-  .site-footer--navy .footer-copy {
-    color: #b7c6e6;
   }
 
   .site-footer__links {
@@ -142,23 +123,5 @@ const currentYear = new Date().getFullYear();
 
   .footer-link--top {
     color: var(--color-text-muted);
-  }
-
-  .site-footer--navy .footer-link {
-    color: #d6e2fa;
-  }
-
-  .site-footer--navy .footer-link:hover {
-    color: #ffffff;
-    text-decoration: underline;
-  }
-
-  .site-footer--navy .footer-link--top {
-    color: #b7c6e6;
-  }
-
-  .site-footer--navy .footer-link:focus-visible,
-  .site-footer--navy .footer-wordmark:focus-visible {
-    outline-color: #9dc0ff;
   }
 </style>

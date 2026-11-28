@@ -1,6 +1,5 @@
 ---
 import { Image } from 'astro:assets';
-import Icon from '@/components/shared/Icon.astro';
 import SocialIcons from '@/components/shared/SocialIcons.astro';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import type { Profile, PublicAsset } from '@/lib/content/schema';
@@ -19,37 +18,18 @@ const nameParts = profile.fullName.split(' ');
   <div class="hero__backdrop" aria-hidden="true">
     <svg
       class="hero__arc"
-      viewBox="0 0 680 760"
+      viewBox="0 0 640 720"
       fill="none"
       preserveAspectRatio="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <defs>
-        <linearGradient id="hero-arc-tone" x1="8%" y1="6%" x2="96%" y2="94%">
-          <stop offset="0%" stop-color="#eef2fa" />
-          <stop offset="56%" stop-color="#dfe6f5" />
-          <stop offset="100%" stop-color="#ccd6ec" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M326 0C142 138 48 372 86 760H680V0H326Z"
-        fill="url(#hero-arc-tone)"
-      />
-      <path
-        d="M372 0C194 148 106 382 142 760"
-        stroke="#22396f"
-        stroke-opacity="0.08"
-        stroke-width="1.5"
-      />
+      <path d="M310 0C140 132 54 358 88 720H640V0H310Z" fill="#e7ecf6" />
     </svg>
   </div>
 
   <div class="container hero__grid">
     <div class="hero__content">
-      <p class="hero__eyebrow">
-        <span class="hero__eyebrow-rule" aria-hidden="true" />
-        <span>{profile.heroEyebrow}</span>
-      </p>
+      <p class="hero__eyebrow">{profile.heroEyebrow}</p>
 
       <h1 class="hero__name">
         {
@@ -67,13 +47,7 @@ const nameParts = profile.fullName.split(' ');
       <p class="hero__bio">{profile.heroBio}</p>
 
       <div class="hero__actions">
-        <a href="/#selected-work" class="btn-primary hero__cta">
-          <span>Explore selected work</span>
-          <Icon name="arrow-right" size={16} />
-        </a>
-
-        <span class="hero__action-divider" aria-hidden="true" />
-
+        <a href="/#selected-work" class="btn-primary hero__cta">View selected work</a>
         <SocialIcons links={profile.verifiedSocialLinks} />
       </div>
     </div>
@@ -85,10 +59,10 @@ const nameParts = profile.fullName.split(' ');
             <Image
               src={localPortrait}
               alt={portraitAsset.altText}
-              widths={[404, 600, 808]}
-              sizes="(max-width: 959px) 320px, 476px"
+              widths={[300, 404]}
+              sizes="(max-width: 959px) 300px, 404px"
               format="webp"
-              quality={94}
+              quality={92}
               loading="eager"
               decoding="async"
               fetchpriority="high"
@@ -104,7 +78,8 @@ const nameParts = profile.fullName.split(' ');
 <style>
   .hero {
     position: relative;
-    background: linear-gradient(180deg, #faf9f5 0%, #f7f6f1 100%);
+    background-color: var(--color-surface-hero);
+    border-bottom: 1px solid var(--color-border-subtle);
     overflow: clip;
   }
 
@@ -119,7 +94,7 @@ const nameParts = profile.fullName.split(' ');
     position: absolute;
     top: 0;
     right: 0;
-    width: min(49vw, 680px);
+    width: min(46vw, 620px);
     height: 100%;
   }
 
@@ -127,43 +102,31 @@ const nameParts = profile.fullName.split(' ');
     position: relative;
     z-index: 1;
     display: grid;
-    grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.96fr);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
     align-items: end;
     gap: clamp(2rem, 4.5vw, 4rem);
-    min-height: clamp(540px, calc(88svh - var(--header-height)), 688px);
+    min-height: clamp(500px, calc(82svh - var(--header-height)), 640px);
   }
 
   .hero__content {
     align-self: center;
-    padding-block: clamp(2.75rem, 5.2vw, 4.5rem);
-    max-width: 650px;
-    animation: hero-rise 520ms var(--ease-out) both;
+    padding-block: clamp(2.5rem, 5vw, 4.25rem);
+    max-width: 620px;
   }
 
   .hero__eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
     font-size: var(--text-hero-eyebrow);
-    font-weight: 600;
+    font-weight: 560;
     line-height: 1.2;
-    letter-spacing: -0.01em;
     color: var(--color-text-secondary);
-    margin-bottom: var(--space-3);
-  }
-
-  .hero__eyebrow-rule {
-    width: 24px;
-    height: 2px;
-    background-color: var(--color-accent);
-    border-radius: 1px;
+    margin-bottom: var(--space-2);
   }
 
   .hero__name {
     font-size: var(--text-hero-name);
-    font-weight: 820;
-    line-height: 0.98;
-    letter-spacing: -0.036em;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
     text-transform: uppercase;
     color: var(--color-text);
   }
@@ -174,19 +137,18 @@ const nameParts = profile.fullName.split(' ');
 
   .hero__headline {
     margin-top: var(--space-5);
-    font-size: clamp(1.03125rem, 1.4vw, 1.21875rem);
-    font-weight: 650;
+    font-size: clamp(1rem, 1.3vw, 1.15625rem);
+    font-weight: 600;
     line-height: 1.4;
-    letter-spacing: -0.01em;
     color: var(--color-accent);
   }
 
   .hero__bio {
-    margin-top: var(--space-5);
-    font-size: clamp(1.0625rem, 1.25vw, 1.15625rem);
-    line-height: 1.68;
+    margin-top: var(--space-4);
+    font-size: var(--text-body-lg);
+    line-height: 1.66;
     color: var(--color-text-secondary);
-    max-width: 49ch;
+    max-width: 50ch;
   }
 
   .hero__actions {
@@ -194,17 +156,7 @@ const nameParts = profile.fullName.split(' ');
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-4) var(--space-5);
-  }
-
-  .hero__cta {
-    box-shadow: 0 8px 20px -8px rgba(34, 57, 111, 0.42);
-  }
-
-  .hero__action-divider {
-    width: 1px;
-    height: 26px;
-    background-color: var(--color-border-strong);
+    gap: var(--space-4) var(--space-6);
   }
 
   .hero__media {
@@ -213,15 +165,14 @@ const nameParts = profile.fullName.split(' ');
     align-items: flex-end;
     align-self: end;
     padding-top: var(--space-6);
-    animation: hero-portrait-in 600ms var(--ease-out) 60ms both;
   }
 
+  /* Cap at native 404px asset width to keep cutout crisp without upscaling */
   .hero__portrait-frame {
-    position: relative;
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    width: min(100%, 472px);
+    width: min(100%, 404px);
   }
 
   .hero__portrait {
@@ -229,40 +180,17 @@ const nameParts = profile.fullName.split(' ');
     height: auto;
     object-fit: contain;
     object-position: bottom center;
-    filter: drop-shadow(0 18px 34px rgba(22, 36, 71, 0.12));
-  }
-
-  @keyframes hero-rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes hero-portrait-in {
-    from {
-      opacity: 0;
-      transform: translateY(12px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
   }
 
   @media (max-width: 959px) {
     .hero__grid {
       grid-template-columns: 1fr;
       min-height: auto;
-      gap: var(--space-5);
+      gap: var(--space-4);
     }
 
     .hero__content {
-      padding-block: var(--space-8) var(--space-1);
+      padding-block: var(--space-8) var(--space-2);
       max-width: 100%;
     }
 
@@ -271,10 +199,10 @@ const nameParts = profile.fullName.split(' ');
       bottom: 0;
       left: 50%;
       transform: translateX(-50%);
-      width: 144vw;
-      height: 360px;
+      width: 140vw;
+      height: 320px;
       border-radius: 50% 50% 0 0;
-      background: linear-gradient(165deg, #eef2fa 0%, #d3dcf0 100%);
+      background-color: var(--color-hero-arc);
     }
 
     .hero__arc {
@@ -283,32 +211,27 @@ const nameParts = profile.fullName.split(' ');
 
     .hero__media {
       padding-top: var(--space-2);
-      justify-content: center;
     }
 
     .hero__portrait-frame {
-      width: min(74vw, 310px);
+      width: min(74vw, 300px);
     }
   }
 
   @media (max-width: 639px) {
-    .hero__action-divider {
-      display: none;
-    }
-
     .hero__actions {
-      gap: var(--space-2) var(--space-4);
+      gap: var(--space-3) var(--space-4);
     }
 
     .hero__actions :global(.social-list) {
-      margin-left: -11px;
+      margin-left: -10px;
     }
   }
 
   @media (max-width: 479px) {
     .hero__name {
-      font-size: clamp(2.1875rem, 10.6vw, 2.875rem);
-      line-height: 1.01;
+      font-size: clamp(2.125rem, 10.4vw, 2.75rem);
+      line-height: 1.02;
     }
 
     .hero__cta {
