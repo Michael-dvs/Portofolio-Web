@@ -9,39 +9,74 @@ interface Props {
 const { innovations } = Astro.props;
 const leadAward = innovations[0] ?? null;
 const supportingDelegates = innovations.slice(1);
+
+function formatDelegateDetail(entry: Innovation): string {
+  // Prevent repeating eventName/division when both eventName and subtitle mention it
+  if (entry.sourceKey === 'I-GEMASTIK') {
+    return 'Software Development Division · Windexer development version.';
+  }
+  if (entry.sourceKey === 'I-SATRIA') {
+    return 'Waste classification model.';
+  }
+  return entry.subtitle ?? entry.summary;
+}
+
+function formatDelegateHeading(entry: Innovation): string {
+  if (entry.sourceKey === 'I-GEMASTIK') return 'GEMASTIK 2026';
+  if (entry.sourceKey === 'I-SATRIA') return 'SATRIA DATA 2026';
+  return entry.eventName;
+}
 ---
 
-<section id="awards" class="section section--surface section--bordered">
+<section id="awards" class="section section--mist" data-reveal>
   <div class="container">
-    <header class="section-header">
-      <h2 class="section-title">Ideas put into practice.</h2>
+    <header class="section-header section-header--split">
+      <div>
+        <p class="chapter-eyebrow">05 / Recognition &amp; Innovation</p>
+        <h2 class="section-title">Ideas put into practice.</h2>
+      </div>
+      <p class="section-intro">
+        Applied machine learning, undergraduate research, and university competition records.
+      </p>
     </header>
 
     {
       leadAward && (
-        <article class="award-highlight">
-          <div class="award-highlight__meta">
-            <div class="award-highlight__badge-row">
-              <span class="award-highlight__icon">
-                <Icon name="trophy" size={18} />
+        <article class="award-folio">
+          <div class="award-folio__recognition">
+            <div class="award-folio__crest">
+              <span class="award-folio__icon">
+                <Icon name="trophy" size={19} />
               </span>
-              <p class="award-highlight__badge">{leadAward.outcomeLabel}</p>
+              <span class="award-folio__kicker">Featured Award</span>
             </div>
-            <p class="meta-label">
+
+            <p class="award-folio__outcome">{leadAward.outcomeLabel}</p>
+            <p class="award-folio__date">
               {leadAward.dateLabel} · {leadAward.organization}
             </p>
+
+            <dl class="award-folio__attribution">
+              <div>
+                <dt>Participation</dt>
+                <dd>{leadAward.teamContext}</dd>
+              </div>
+              {leadAward.role && (
+                <div>
+                  <dt>Contribution</dt>
+                  <dd>{leadAward.role}</dd>
+                </div>
+              )}
+            </dl>
           </div>
 
-          <div class="award-highlight__body">
-            <h3 class="award-highlight__title">{leadAward.title}</h3>
-            <p class="award-highlight__context">
-              {leadAward.teamContext}
-              {leadAward.role && ` · ${leadAward.role}`}
-            </p>
-            <p class="award-highlight__summary">{leadAward.summary}</p>
+          <div class="award-folio__narrative">
+            <h3 class="award-folio__title">{leadAward.title}</h3>
+            {leadAward.subtitle && <p class="award-folio__subtitle">{leadAward.subtitle}</p>}
+            <p class="award-folio__summary">{leadAward.summary}</p>
 
             {leadAward.detail && (
-              <div class="award-highlight__action">
+              <div class="award-folio__action">
                 <a href={`/innovation/${leadAward.slug}`} class="action-link">
                   <span>Explore {leadAward.title}</span>
                   <Icon name="arrow-right" size={16} />
@@ -55,32 +90,30 @@ const supportingDelegates = innovations.slice(1);
 
     {
       supportingDelegates.length > 0 && (
-        <ul class="delegate-list">
-          {supportingDelegates.map((entry) => (
-            <li class="delegate-row">
-              <div class="delegate-row__main">
-                <div class="delegate-row__title-wrap">
-                  <span class="delegate-row__icon">
-                    <Icon name="award" size={16} />
-                  </span>
-                  <h3 class="delegate-row__title">{entry.outcomeLabel}</h3>
+        <div class="delegate-section">
+          <p class="delegate-section__heading">University Representation</p>
+          <ul class="delegate-grid">
+            {supportingDelegates.map((entry) => (
+              <li class="delegate-item">
+                <div class="delegate-item__meta">
+                  <Icon name="award" size={16} class="delegate-item__icon" />
+                  <span>{entry.teamContext}</span>
                 </div>
-                <p class="delegate-row__desc">
-                  {entry.eventName} · {entry.subtitle ?? entry.summary}
-                </p>
-              </div>
-              {entry.relatedProjectSlug && (
-                <a
-                  href={`/projects/${entry.relatedProjectSlug}`}
-                  class="action-link delegate-row__link"
-                >
-                  <span>View Windexer case study</span>
-                  <Icon name="arrow-right" size={16} />
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+                <h3 class="delegate-item__title">{formatDelegateHeading(entry)}</h3>
+                <p class="delegate-item__desc">{formatDelegateDetail(entry)}</p>
+
+                {entry.relatedProjectSlug && (
+                  <div class="delegate-item__action">
+                    <a href={`/projects/${entry.relatedProjectSlug}`} class="action-link">
+                      <span>View Windexer case study</span>
+                      <Icon name="arrow-right" size={15} />
+                    </a>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )
     }
 
@@ -94,23 +127,37 @@ const supportingDelegates = innovations.slice(1);
 </section>
 
 <style>
-  .award-highlight {
+  .award-folio {
+    position: relative;
+    overflow: hidden;
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
-    gap: var(--space-6) clamp(2rem, 5vw, 5rem);
-    padding: var(--space-8);
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+    gap: var(--space-8) clamp(2.25rem, 5vw, 5rem);
+    padding: clamp(1.875rem, 4vw, 3.25rem);
     background-color: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-media);
+    border: 1px solid rgba(34, 57, 111, 0.14);
+    border-radius: var(--radius-stage);
+    box-shadow: var(--shadow-feature);
   }
 
-  .award-highlight__badge-row {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
+  .award-folio::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background-color: var(--color-accent);
   }
 
-  .award-highlight__icon {
+  .award-folio__crest {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-accent);
+  }
+
+  .award-folio__icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -118,86 +165,137 @@ const supportingDelegates = innovations.slice(1);
     height: 34px;
     border-radius: var(--radius-control);
     background-color: var(--color-accent-soft);
-    color: var(--color-accent);
-    flex-shrink: 0;
   }
 
-  .award-highlight__badge {
-    font-size: 1.0625rem;
-    font-weight: 700;
-    line-height: 1.35;
-    color: var(--color-accent);
+  .award-folio__kicker {
+    font-family: var(--font-mono);
+    font-size: var(--text-index);
+    font-weight: 600;
+    letter-spacing: 0.03em;
   }
 
-  .award-highlight__meta .meta-label {
-    margin-top: var(--space-3);
-    padding-left: calc(34px + var(--space-3));
-  }
-
-  .award-highlight__title {
-    font-size: clamp(1.375rem, 2.2vw, 1.875rem);
-    font-weight: 700;
-    line-height: 1.2;
+  .award-folio__outcome {
+    margin-top: var(--space-4);
+    font-size: clamp(1.25rem, 1.8vw, 1.5625rem);
+    font-weight: 760;
+    line-height: 1.22;
     letter-spacing: -0.02em;
-    color: var(--color-text);
+    color: var(--color-accent);
   }
 
-  .award-highlight__context {
+  .award-folio__date {
     margin-top: var(--space-2);
     font-size: var(--text-meta);
-    font-weight: 500;
     color: var(--color-text-muted);
   }
 
-  .award-highlight__summary {
-    margin-top: var(--space-4);
-    font-size: var(--text-body-lg);
-    line-height: 1.65;
-    color: var(--color-text-secondary);
-    max-width: 60ch;
-  }
-
-  .award-highlight__action {
-    margin-top: var(--space-4);
-  }
-
-  .delegate-list {
+  .award-folio__attribution {
     margin-top: var(--space-6);
-    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
   }
 
-  .delegate-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3) var(--space-6);
-    padding-block: var(--space-6);
-    border-bottom: 1px solid var(--color-border);
+  .award-folio__attribution dt {
+    font-family: var(--font-mono);
+    font-size: 0.71875rem;
+    font-weight: 550;
+    color: var(--color-text-muted);
   }
 
-  .delegate-row__title-wrap {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .delegate-row__icon {
-    color: var(--color-accent);
-    display: inline-flex;
-  }
-
-  .delegate-row__title {
-    font-size: 1rem;
+  .award-folio__attribution dd {
+    margin: 2px 0 0;
+    font-size: var(--text-meta);
     font-weight: 650;
     color: var(--color-text);
   }
 
-  .delegate-row__desc {
-    margin-top: var(--space-1);
-    padding-left: calc(16px + var(--space-2));
-    font-size: var(--text-meta);
+  .award-folio__narrative {
+    align-self: center;
+  }
+
+  .award-folio__title {
+    font-size: clamp(1.5rem, 2.5vw, 2.125rem);
+    font-weight: 760;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: var(--color-text);
+  }
+
+  .award-folio__subtitle {
+    margin-top: var(--space-2);
+    font-size: 1.0625rem;
+    font-weight: 540;
+    color: var(--color-text);
+  }
+
+  .award-folio__summary {
+    margin-top: var(--space-4);
+    font-size: var(--text-body-lg);
+    line-height: 1.68;
     color: var(--color-text-secondary);
+    max-width: 56ch;
+  }
+
+  .award-folio__action {
+    margin-top: var(--space-5);
+  }
+
+  .delegate-section {
+    margin-top: clamp(2.25rem, 4vw, 3.25rem);
+  }
+
+  .delegate-section__heading {
+    font-family: var(--font-mono);
+    font-size: var(--text-index);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-4);
+  }
+
+  .delegate-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) clamp(2rem, 4.5vw, 4rem);
+    padding-block: var(--space-6);
+    border-top: 1px solid rgba(34, 57, 111, 0.14);
+    border-bottom: 1px solid rgba(34, 57, 111, 0.14);
+  }
+
+  .delegate-item + .delegate-item {
+    border-left: 1px solid rgba(34, 57, 111, 0.12);
+    padding-left: clamp(1.5rem, 3.5vw, 3rem);
+  }
+
+  .delegate-item__meta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--color-accent);
+  }
+
+  .delegate-item__title {
+    margin-top: var(--space-2);
+    font-size: 1.1875rem;
+    font-weight: 720;
+    letter-spacing: -0.015em;
+    color: var(--color-text);
+  }
+
+  .delegate-item__desc {
+    margin-top: var(--space-2);
+    font-size: var(--text-meta);
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+  }
+
+  .delegate-item__action {
+    margin-top: var(--space-2);
   }
 
   .awards-footer {
@@ -205,10 +303,21 @@ const supportingDelegates = innovations.slice(1);
   }
 
   @media (max-width: 899px) {
-    .award-highlight {
+    .award-folio {
       grid-template-columns: 1fr;
-      gap: var(--space-4);
-      padding: var(--space-6);
+      gap: var(--space-6);
+    }
+
+    .delegate-grid {
+      grid-template-columns: 1fr;
+      gap: var(--space-6);
+    }
+
+    .delegate-item + .delegate-item {
+      border-left: 0;
+      padding-left: 0;
+      padding-top: var(--space-6);
+      border-top: 1px solid rgba(34, 57, 111, 0.12);
     }
   }
 </style>

@@ -91,6 +91,7 @@ function getProjectMedia(project: Project) {
                       <ArchitectureFlow
                         nodes={project.detail.architectureNodes}
                         label={`${project.title} system flow`}
+                        hubNode={project.slug === 'botseri' ? 'Next.js application' : undefined}
                         compact
                       />
                     )

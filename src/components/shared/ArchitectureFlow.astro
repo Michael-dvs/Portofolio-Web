@@ -3,63 +3,301 @@ interface Props {
   nodes: string[];
   label: string;
   compact?: boolean;
+  hubNode?: string;
 }
 
-const { nodes, label, compact = false } = Astro.props;
+const { nodes, label, compact = false, hubNode } = Astro.props;
+
+const hubIndex = hubNode ? nodes.findIndex((n) => n === hubNode) : -1;
+const isHubTopology = hubIndex > 0 && hubIndex < nodes.length - 1;
+const ingressNodes = isHubTopology ? nodes.slice(0, hubIndex) : [];
+const centerNode = isHubTopology ? nodes[hubIndex] : null;
+const branchNodes = isHubTopology ? nodes.slice(hubIndex + 1) : [];
 ---
 
-<figure class:list={['arch-flow', { 'arch-flow--compact': compact }]} aria-label={label}>
-  <figcaption class="arch-flow__caption">{label}</figcaption>
-  <ol class="arch-flow__list">
-    {
-      nodes.map((node, index) => (
-        <li class="arch-flow__item">
-          <span class="arch-flow__step" aria-hidden="true">
-            {String(index + 1).padStart(2, '0')}
-          </span>
-          <span class="arch-flow__label">{node}</span>
-          {index < nodes.length - 1 && (
-            <span class="arch-flow__connector" aria-hidden="true">
-              →
+<figure
+  class:list={[
+    'arch-flow',
+    { 'arch-flow--compact': compact, 'arch-flow--topology': isHubTopology },
+  ]}
+  aria-label={label}
+>
+  <figcaption class="arch-flow__header">
+    <span class="arch-flow__eyebrow">System Architecture</span>
+    <span class="arch-flow__caption">{label}</span>
+  </figcaption>
+
+  {
+    isHubTopology && centerNode ? (
+      <div class="arch-topology">
+        <div class="arch-tier">
+          <p class="arch-tier__label">01 · Ingress &amp; Workflow</p>
+          <ol class="arch-tier__track">
+            {ingressNodes.map((node, idx) => (
+              <li class="arch-node">
+                <span class="arch-node__index" aria-hidden="true">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span class="arch-node__name">{node}</span>
+                {idx < ingressNodes.length - 1 && (
+                  <span class="arch-node__arrow" aria-hidden="true">
+                    →
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div class="arch-connector-down" aria-hidden="true">
+          <span class="arch-connector-down__line" />
+        </div>
+
+        <div class="arch-tier arch-tier--hub">
+          <p class="arch-tier__label">02 · Application Core</p>
+          <div class="arch-hub-box">
+            <span class="arch-node__index" aria-hidden="true">
+              {String(hubIndex + 1).padStart(2, '0')}
             </span>
-          )}
-        </li>
-      ))
-    }
-  </ol>
+            <span class="arch-hub-box__name">{centerNode}</span>
+          </div>
+        </div>
+
+        <div class="arch-connector-branches" aria-hidden="true">
+          <span class="arch-connector-branches__stem" />
+          <span class="arch-connector-branches__bar" />
+        </div>
+
+        <div class="arch-tier">
+          <p class="arch-tier__label">03 · Persistence &amp; Integrations</p>
+          <ol class="arch-branch-grid" start={hubIndex + 2}>
+            {branchNodes.map((node, idx) => (
+              <li class="arch-branch-card">
+                <span class="arch-node__index" aria-hidden="true">
+                  {String(hubIndex + 2 + idx).padStart(2, '0')}
+                </span>
+                <span class="arch-node__name">{node}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    ) : (
+      <ol class="arch-flow__list">
+        {nodes.map((node, index) => (
+          <li class="arch-flow__item">
+            <span class="arch-flow__card">
+              <span class="arch-flow__step" aria-hidden="true">
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span class="arch-flow__label">{node}</span>
+            </span>
+            {index < nodes.length - 1 && (
+              <span class="arch-flow__connector" aria-hidden="true">
+                →
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    )
+  }
 </figure>
 
 <style>
   .arch-flow {
-    background-color: var(--color-surface);
+    background: linear-gradient(180deg, #f6f8fc 0%, #eef2f9 100%);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-media);
-    padding: clamp(1.25rem, 3vw, 2rem);
+    border-radius: var(--radius-stage);
+    padding: clamp(1.375rem, 3vw, 2.25rem);
   }
 
   .arch-flow--compact {
-    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    padding: clamp(1.25rem, 2.5vw, 1.875rem);
+  }
+
+  .arch-flow__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-bottom: var(--space-4);
+    margin-bottom: var(--space-5);
+    border-bottom: 1px solid rgba(34, 57, 111, 0.1);
+  }
+
+  .arch-flow__eyebrow {
+    font-family: var(--font-mono);
+    font-size: var(--text-index);
+    font-weight: 600;
+    color: var(--color-accent);
+    letter-spacing: 0.03em;
   }
 
   .arch-flow__caption {
     font-size: var(--text-caption);
-    font-weight: 600;
+    font-weight: 500;
     color: var(--color-text-muted);
-    margin-bottom: var(--space-5);
   }
 
+  /* Hub & branch topology (used for verified multi-service systems like Botseri) */
+  .arch-topology {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .arch-tier__label {
+    font-family: var(--font-mono);
+    font-size: 0.71875rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-2);
+  }
+
+  .arch-tier__track {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .arch-node {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .arch-node__index {
+    font-family: var(--font-mono);
+    font-size: 0.71875rem;
+    font-weight: 600;
+    color: var(--color-accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .arch-node__name {
+    font-size: var(--text-meta);
+    font-weight: 560;
+    color: var(--color-text);
+    line-height: 1.3;
+  }
+
+  .arch-tier__track .arch-node {
+    background-color: #ffffff;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    padding: 0.5rem 0.8125rem;
+    box-shadow: 0 1px 2px rgba(19, 34, 68, 0.04);
+  }
+
+  .arch-node__arrow {
+    color: var(--color-text-muted);
+    margin-left: var(--space-1);
+    font-size: 0.875rem;
+  }
+
+  .arch-connector-down {
+    display: flex;
+    padding-left: var(--space-8);
+    height: 18px;
+  }
+
+  .arch-connector-down__line {
+    width: 1.5px;
+    height: 100%;
+    background-color: rgba(34, 57, 111, 0.28);
+  }
+
+  .arch-connector-branches {
+    position: relative;
+    height: 22px;
+    margin-bottom: var(--space-1);
+  }
+
+  .arch-connector-branches__stem {
+    position: absolute;
+    left: var(--space-8);
+    top: 0;
+    width: 1.5px;
+    height: 11px;
+    background-color: rgba(34, 57, 111, 0.28);
+  }
+
+  .arch-connector-branches__bar {
+    position: absolute;
+    left: var(--space-8);
+    right: 16%;
+    top: 11px;
+    height: 9px;
+    border-top: 1.5px solid rgba(34, 57, 111, 0.24);
+    border-left: 1.5px solid rgba(34, 57, 111, 0.24);
+    border-right: 1.5px solid rgba(34, 57, 111, 0.24);
+    border-radius: 3px 3px 0 0;
+  }
+
+  .arch-hub-box {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0.6875rem 1.125rem;
+    background-color: var(--color-surface-navy);
+    color: #ffffff;
+    border-radius: var(--radius-control);
+    box-shadow: 0 8px 20px -8px rgba(25, 44, 87, 0.35);
+  }
+
+  .arch-hub-box .arch-node__index {
+    color: #b8cbf2;
+  }
+
+  .arch-hub-box__name {
+    font-size: 0.9375rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .arch-branch-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .arch-branch-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: 0.625rem 0.75rem;
+    background-color: #ffffff;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    box-shadow: 0 1px 2px rgba(19, 34, 68, 0.04);
+  }
+
+  /* Standard linear flow (case studies & archive) */
   .arch-flow__list {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
 
   .arch-flow__item {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
     min-width: 0;
+  }
+
+  .arch-flow__card {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0.5rem 0.875rem;
+    background-color: #ffffff;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    box-shadow: 0 1px 2px rgba(19, 34, 68, 0.04);
   }
 
   .arch-flow__step {
@@ -70,14 +308,8 @@ const { nodes, label, compact = false } = Astro.props;
   }
 
   .arch-flow__label {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.5rem 0.875rem;
-    background-color: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
     font-size: var(--text-meta);
-    font-weight: 500;
+    font-weight: 550;
     color: var(--color-text);
     line-height: 1.35;
   }
@@ -89,16 +321,33 @@ const { nodes, label, compact = false } = Astro.props;
   }
 
   @media (max-width: 639px) {
+    .arch-branch-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .arch-connector-branches__bar {
+      display: none;
+    }
+
+    .arch-connector-branches__stem {
+      height: 100%;
+    }
+
+    .arch-tier__track {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .arch-node__arrow {
+      display: none;
+    }
+
     .arch-flow__list {
       flex-direction: column;
       align-items: stretch;
     }
 
-    .arch-flow__item {
-      justify-content: flex-start;
-    }
-
-    .arch-flow__label {
+    .arch-flow__card {
       flex: 1 1 auto;
     }
 

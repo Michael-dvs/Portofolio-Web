@@ -71,7 +71,7 @@ textarea {
 a {
   color: var(--color-accent);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.22em;
   transition: color var(--duration-fast) var(--ease-standard);
 }
 
@@ -91,10 +91,10 @@ a:hover {
   scroll-margin-top: calc(var(--header-height) + var(--space-6));
 }
 
-/* Skip to content link */
+/* Skip to content link — clipped cleanly off-screen until keyboard focus */
 .skip-link {
   position: fixed;
-  top: var(--space-3);
+  top: -120px;
   left: var(--space-4);
   z-index: 200;
   padding: var(--space-3) var(--space-4);
@@ -104,12 +104,17 @@ a:hover {
   font-size: var(--text-meta);
   border-radius: var(--radius-control);
   text-decoration: none;
-  transform: translateY(-200%);
-  transition: transform var(--duration-fast) var(--ease-out);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    top var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
 }
 
 .skip-link:focus-visible {
-  transform: translateY(0);
+  top: var(--space-3);
+  opacity: 1;
+  pointer-events: auto;
   color: #ffffff;
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;

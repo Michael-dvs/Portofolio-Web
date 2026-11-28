@@ -11,39 +11,27 @@ const { profile, publicCvUrl } = Astro.props;
 const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !== 'email');
 ---
 
-<section id="contact" class="section section--surface section--bordered">
-  <div class="container">
-    <div class="contact-inner">
-      <h2 class="section-title">{profile.contact.heading}</h2>
+<section id="contact" class="section section--generous section--navy" data-reveal>
+  <div class="container contact-grid">
+    <div class="contact-grid__lead">
+      <p class="chapter-eyebrow chapter-eyebrow--light">07 / Get in Touch</p>
+      <h2 class="contact-title">{profile.contact.heading}</h2>
       <p class="contact-invitation">{profile.contact.invitation}</p>
+    </div>
 
+    <div class="contact-grid__panel">
       <div class="contact-actions">
-        <a href={`mailto:${profile.contact.email}`} class="btn-primary">
+        <a href={`mailto:${profile.contact.email}`} class="btn-light-primary">
           <Icon name="mail" size={16} />
           <span>Email me</span>
         </a>
-
-        {
-          externalSocials.map((link) => (
-            <a
-              href={link.url}
-              class="btn-secondary"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>{link.label}</span>
-              <Icon name="arrow-up-right" size={15} />
-              <span class="sr-only"> (opens in new tab)</span>
-            </a>
-          ))
-        }
 
         {
           publicCvUrl && (
             <a
               href={publicCvUrl}
               download="Michael-Aristyo-Rahadiyan-CV.pdf"
-              class="btn-secondary"
+              class="btn-navy-outline"
             >
               <Icon name="download" size={16} />
               <span>Download CV</span>
@@ -51,6 +39,25 @@ const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !==
           )
         }
       </div>
+
+      <ul class="contact-channels" aria-label="Direct professional profiles">
+        {
+          externalSocials.map((link) => (
+            <li>
+              <a
+                href={link.url}
+                class="contact-channel-link"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>{link.label}</span>
+                <Icon name="arrow-up-right" size={15} />
+                <span class="sr-only"> (opens in new tab)</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
 
       <p class="contact-meta">
         <Icon name="map-pin" size={14} />
@@ -61,32 +68,181 @@ const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !==
 </section>
 
 <style>
-  .contact-inner {
-    max-width: 720px;
+  .contact-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--space-10) clamp(2.5rem, 6vw, 5.5rem);
+    align-items: center;
+  }
+
+  .contact-title {
+    font-size: clamp(2rem, 3.8vw, 3.25rem);
+    font-weight: 770;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+    max-width: 16ch;
   }
 
   .contact-invitation {
-    margin-top: var(--space-4);
+    margin-top: var(--space-5);
     font-size: var(--text-body-lg);
-    line-height: 1.65;
-    color: var(--color-text-secondary);
-    max-width: 56ch;
+    line-height: 1.68;
+    color: #d7e3fa;
+    max-width: 50ch;
+  }
+
+  .contact-grid__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-left: clamp(0rem, 3vw, 2.5rem);
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
   }
 
   .contact-actions {
-    margin-top: var(--space-8);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
   }
 
-  .contact-meta {
-    margin-top: var(--space-6);
+  /* High-contrast white primary button on signature navy (>= 14:1 contrast) */
+  .btn-light-primary {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--space-2);
-    font-size: var(--text-meta);
-    color: var(--color-text-muted);
+    min-height: 46px;
+    padding: 0.75rem 1.5rem;
+    background-color: #ffffff;
+    color: var(--color-surface-navy-deep);
+    font-size: var(--text-nav);
+    font-weight: 680;
+    line-height: 1.2;
+    text-decoration: none;
+    border-radius: var(--radius-control);
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
+  }
+
+  .btn-light-primary:hover {
+    background-color: #eef3fc;
+    color: var(--color-surface-navy-deep);
+  }
+
+  .btn-light-primary:focus-visible {
+    outline-color: #9dc0ff;
+  }
+
+  /* Discernible 3:1+ border against #192c57 */
+  .btn-navy-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 46px;
+    padding: 0.75rem 1.375rem;
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    font-size: var(--text-nav);
+    font-weight: 580;
+    line-height: 1.2;
+    text-decoration: none;
+    border: 1px solid #7288b8;
+    border-radius: var(--radius-control);
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .btn-navy-outline:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    border-color: #b4c8f2;
+    color: #ffffff;
+  }
+
+  .btn-navy-outline:focus-visible {
+    outline-color: #9dc0ff;
+  }
+
+  .contact-channels {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+    padding-top: var(--space-4);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .contact-channel-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 44px;
+    font-size: var(--text-nav);
+    font-weight: 580;
+    color: #e2ebfc;
+    text-decoration: underline;
+    text-underline-offset: 0.26em;
+    text-decoration-color: rgba(226, 235, 252, 0.38);
+    transition:
+      color var(--duration-fast) var(--ease-standard),
+      text-decoration-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .contact-channel-link:hover {
+    color: #ffffff;
+    text-decoration-color: #ffffff;
+  }
+
+  .contact-channel-link:focus-visible {
+    outline-color: #9dc0ff;
+  }
+
+  @media (hover: hover) {
+    .contact-channel-link:hover :global(.ui-icon) {
+      transform: translate(2px, -2px);
+    }
+  }
+
+  .contact-meta {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: #b9c9ea;
+  }
+
+  .contact-meta :global(.ui-icon) {
+    margin-top: 0.2rem;
+  }
+
+  @media (max-width: 959px) {
+    .contact-grid {
+      grid-template-columns: 1fr;
+      gap: var(--space-8);
+    }
+
+    .contact-title {
+      max-width: none;
+    }
+
+    .contact-grid__panel {
+      padding-left: 0;
+      border-left: 0;
+      padding-top: var(--space-6);
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+  }
+
+  @media (max-width: 479px) {
+    .btn-light-primary,
+    .btn-navy-outline {
+      width: 100%;
+    }
   }
 </style>

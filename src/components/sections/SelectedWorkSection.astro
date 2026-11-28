@@ -2,6 +2,9 @@
 import { Image } from 'astro:assets';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
 import Icon from '@/components/shared/Icon.astro';
+import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
+import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
+import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import type { Project, PublicAsset } from '@/lib/content/schema';
 
@@ -30,85 +33,146 @@ const secondaryProjects = projects.slice(2, 4);
 
 const leadMedia = leadProject ? getProjectHeroAsset(leadProject) : null;
 const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
+const isWindexerLead = leadProject?.slug === 'windexer';
 ---
 
-<section id="selected-work" class="section section--bordered">
+<section id="selected-work" class="section section--generous" data-reveal>
   <div class="container">
-    <header class="section-header">
-      <h2 class="section-title">Selected work.</h2>
+    <header class="section-header section-header--split">
+      <div>
+        <p class="chapter-eyebrow">03 / Selected Work</p>
+        <h2 class="section-title">Selected work.</h2>
+      </div>
       <p class="section-intro">
         A selection of projects across intelligent software, automation, and desktop engineering.
       </p>
     </header>
 
-    <div class="work-stack">
+    <div class="work-chapters">
       {
         leadProject && (
-          <article class="work-lead">
-            <div class="work-lead__text">
-              <div class="work-meta-row">
-                <span class="meta-label">{leadProject.categoryLabel}</span>
-                {leadProject.lifecycleLabel && (
-                  <span class="work-status">{leadProject.lifecycleLabel}</span>
-                )}
+          <article class="work-flagship">
+            <div class="work-flagship__intro">
+              <div class="work-flagship__title-col">
+                <div class="work-meta-row">
+                  <span class="work-kicker">Featured Case Study · {leadProject.categoryLabel}</span>
+                  {leadProject.lifecycleLabel && (
+                    <span class="work-status">{leadProject.lifecycleLabel}</span>
+                  )}
+                </div>
+
+                <h3 class="work-flagship__title">{leadProject.title}</h3>
+                <p class="work-flagship__headline">{leadProject.headline}</p>
               </div>
-              <h3 class="work-lead__title">{leadProject.title}</h3>
-              <p class="work-lead__headline">{leadProject.headline}</p>
-              <p class="work-lead__desc">{leadProject.shortDescription}</p>
 
-              <ul class="work-chip-list" aria-label={`${leadProject.title} technology stack`}>
-                {leadProject.stack.slice(0, 4).map((tech) => (
-                  <li class="work-chip">{tech}</li>
-                ))}
-              </ul>
+              <div class="work-flagship__summary-col">
+                <p class="work-flagship__desc">{leadProject.shortDescription}</p>
 
-              <div class="work-actions">
-                {leadProject.detail ? (
-                  <a href={`/projects/${leadProject.slug}`} class="action-link">
-                    <span>Explore project<span class="sr-only">: {leadProject.title}</span></span>
-                    <Icon name="arrow-right" size={16} />
-                  </a>
-                ) : (
-                  leadProject.repositoryUrl && (
+                <p class="work-stack-line" aria-label={`${leadProject.title} technology stack`}>
+                  {leadProject.stack.slice(0, 5).join(' · ')}
+                </p>
+
+                <div class="work-actions">
+                  {leadProject.detail ? (
+                    <a href={`/projects/${leadProject.slug}`} class="btn-primary">
+                      <span>Explore project<span class="sr-only">: {leadProject.title}</span></span>
+                      <Icon name="arrow-right" size={16} />
+                    </a>
+                  ) : (
+                    leadProject.repositoryUrl && (
+                      <a
+                        href={leadProject.repositoryUrl}
+                        class="btn-primary"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>View repository<span class="sr-only"> for {leadProject.title} (opens in new tab)</span></span>
+                        <Icon name="arrow-up-right" size={16} />
+                      </a>
+                    )
+                  )}
+
+                  {leadProject.detail && leadProject.repositoryUrl && (
                     <a
                       href={leadProject.repositoryUrl}
-                      class="action-link"
+                      class="work-repo-link"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      <span>View repository<span class="sr-only"> for {leadProject.title} (opens in new tab)</span></span>
-                      <Icon name="arrow-up-right" size={16} />
+                      <span>GitHub<span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span></span>
+                      <Icon name="arrow-up-right" size={15} />
                     </a>
-                  )
-                )}
-
-                {leadProject.detail && leadProject.repositoryUrl && (
-                  <a
-                    href={leadProject.repositoryUrl}
-                    class="work-secondary-link"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span>GitHub<span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span></span>
-                    <Icon name="arrow-up-right" size={15} />
-                  </a>
-                )}
+                  )}
+                </div>
               </div>
             </div>
 
-            {leadMedia && (
-              <div class="media-stage media-stage--interactive work-lead__media">
-                <Image
-                  src={leadMedia.image}
-                  alt={leadMedia.alt}
-                  widths={[640, 960, 1280]}
-                  sizes="(max-width: 959px) 100vw, 640px"
-                  format="webp"
-                  quality={88}
-                  loading="lazy"
-                  decoding="async"
-                />
+            {isWindexerLead ? (
+              <div class="windexer-showcase" aria-label="Authentic Windexer local Qwen2 1.5B analysis and risk classification screenshots">
+                <div class="windexer-showcase__bar">
+                  <span class="windexer-showcase__bar-title">
+                    Local Ollama Inference · Qwen2 1.5B (Q8_0 GGUF)
+                  </span>
+                  <span class="windexer-showcase__bar-meta">
+                    Windows 11 Deletion Risk Assessment
+                  </span>
+                </div>
+
+                <div class="windexer-showcase__primary">
+                  <Image
+                    src={windexerQwenOutput}
+                    alt="Windexer technical analysis panel showing fine-tuned local Qwen2 1.5B assessment of a Windows Defender notice file"
+                    widths={[680, 1080]}
+                    sizes="(max-width: 959px) 100vw, 1080px"
+                    format="webp"
+                    quality={82}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+
+                <div class="windexer-showcase__tiers">
+                  <div class="windexer-showcase__tier-frame">
+                    <Image
+                      src={windexerRiskSafe}
+                      alt="Windexer Risk Level 1 status card indicating safe file deletion"
+                      widths={[520, 780]}
+                      sizes="(max-width: 767px) 100vw, 550px"
+                      format="webp"
+                      quality={92}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                  <div class="windexer-showcase__tier-frame">
+                    <Image
+                      src={windexerRiskCritical}
+                      alt="Windexer Risk Level 5 status card warning against deleting a critical Windows system component"
+                      widths={[520, 780]}
+                      sizes="(max-width: 767px) 100vw, 550px"
+                      format="webp"
+                      quality={92}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                </div>
               </div>
+            ) : (
+              leadMedia && (
+                <div class="media-stage media-stage--interactive work-flagship__fallback-media">
+                  <Image
+                    src={leadMedia.image}
+                    alt={leadMedia.alt}
+                    widths={[640, 960, 1280]}
+                    sizes="(max-width: 959px) 100vw, 1120px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              )
             )}
           </article>
         )
@@ -116,23 +180,48 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
 
       {
         secondProject && (
-          <article class="work-split">
+          <article class="work-split" data-reveal>
+            <div class="work-split__visual">
+              {secondMedia ? (
+                <div class="media-stage media-stage--interactive work-split__media">
+                  <Image
+                    src={secondMedia.image}
+                    alt={secondMedia.alt}
+                    widths={[600, 960]}
+                    sizes="(max-width: 959px) 100vw, 620px"
+                    format="webp"
+                    quality={88}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              ) : (
+                secondProject.detail && (
+                  <ArchitectureFlow
+                    nodes={secondProject.detail.architectureNodes}
+                    label={`${secondProject.title} documented system flow`}
+                    hubNode={secondProject.slug === 'botseri' ? 'Next.js application' : undefined}
+                    compact
+                  />
+                )
+              )}
+            </div>
+
             <div class="work-split__text">
               <div class="work-meta-row">
-                <span class="meta-label">{secondProject.categoryLabel}</span>
+                <span class="work-kicker">{secondProject.categoryLabel}</span>
                 {secondProject.lifecycleLabel && (
                   <span class="work-status">{secondProject.lifecycleLabel}</span>
                 )}
               </div>
+
               <h3 class="work-split__title">{secondProject.title}</h3>
               <p class="work-split__headline">{secondProject.headline}</p>
               <p class="work-split__desc">{secondProject.shortDescription}</p>
 
-              <ul class="work-chip-list" aria-label={`${secondProject.title} technology stack`}>
-                {secondProject.stack.slice(0, 4).map((tech) => (
-                  <li class="work-chip">{tech}</li>
-                ))}
-              </ul>
+              <p class="work-stack-line" aria-label={`${secondProject.title} technology stack`}>
+                {secondProject.stack.slice(0, 5).join(' · ')}
+              </p>
 
               <div class="work-actions">
                 {secondProject.detail ? (
@@ -157,7 +246,7 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                 {secondProject.detail && secondProject.repositoryUrl && (
                   <a
                     href={secondProject.repositoryUrl}
-                    class="work-secondary-link"
+                    class="work-repo-link"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -167,73 +256,53 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                 )}
               </div>
             </div>
-
-            <div class="work-split__visual">
-              {secondMedia ? (
-                <div class="media-stage media-stage--interactive work-split__media">
-                  <Image
-                    src={secondMedia.image}
-                    alt={secondMedia.alt}
-                    widths={[600, 960]}
-                    sizes="(max-width: 959px) 100vw, 560px"
-                    format="webp"
-                    quality={88}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-              ) : (
-                secondProject.detail && (
-                  <ArchitectureFlow
-                    nodes={secondProject.detail.architectureNodes}
-                    label={`${secondProject.title} documented system flow`}
-                    compact
-                  />
-                )
-              )}
-            </div>
           </article>
         )
       }
 
       {
         secondaryProjects.length > 0 && (
-          <div class="work-secondary-grid">
+          <div class="work-secondary-grid" data-reveal>
             {secondaryProjects.map((project) => {
               const media = getProjectHeroAsset(project);
+              const isLightUi = project.slug === 'finextract';
               return (
-                <article class="work-secondary-item">
+                <article class="work-secondary-card">
                   {media && (
-                    <div class="media-stage media-stage--interactive work-secondary-item__media">
+                    <div
+                      class:list={[
+                        'work-window-stage media-stage--interactive',
+                        { 'work-window-stage--mist': isLightUi },
+                      ]}
+                    >
                       <Image
                         src={media.image}
                         alt={media.alt}
-                        widths={[480, 760]}
+                        widths={[520, 840]}
                         sizes="(max-width: 899px) 100vw, 560px"
                         format="webp"
-                        quality={86}
+                        quality={88}
                         loading="lazy"
                         decoding="async"
                       />
                     </div>
                   )}
 
-                  <div class="work-secondary-item__body">
+                  <div class="work-secondary-card__body">
                     <div class="work-meta-row">
-                      <span class="meta-label">{project.categoryLabel}</span>
+                      <span class="work-kicker">{project.categoryLabel}</span>
                       {project.lifecycleLabel && (
                         <span class="work-status">{project.lifecycleLabel}</span>
                       )}
                     </div>
-                    <h3 class="work-secondary-item__title">{project.title}</h3>
-                    <p class="work-secondary-item__headline">{project.headline}</p>
-                    <p class="work-secondary-item__desc">{project.shortDescription}</p>
 
-                    <ul class="work-chip-list" aria-label={`${project.title} technology stack`}>
-                      {project.stack.slice(0, 3).map((tech) => (
-                        <li class="work-chip">{tech}</li>
-                      ))}
-                    </ul>
+                    <h3 class="work-secondary-card__title">{project.title}</h3>
+                    <p class="work-secondary-card__headline">{project.headline}</p>
+                    <p class="work-secondary-card__desc">{project.shortDescription}</p>
+
+                    <p class="work-stack-line" aria-label={`${project.title} technology stack`}>
+                      {project.stack.slice(0, 4).join(' · ')}
+                    </p>
 
                     <div class="work-actions">
                       {project.detail ? (
@@ -258,7 +327,7 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
                       {project.detail && project.repositoryUrl && (
                         <a
                           href={project.repositoryUrl}
-                          class="work-secondary-link"
+                          class="work-repo-link"
                           target="_blank"
                           rel="noopener noreferrer"
                         >
@@ -277,6 +346,9 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
     </div>
 
     <div class="work-footer">
+      <p class="work-footer__note">
+        Explore architecture decisions, constraints, and implementation details in the full project archive.
+      </p>
       <a href="/projects" class="btn-secondary">
         <span>View all projects</span>
         <Icon name="arrow-right" size={16} />
@@ -286,10 +358,10 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
 </section>
 
 <style>
-  .work-stack {
+  .work-chapters {
     display: flex;
     flex-direction: column;
-    gap: clamp(3.5rem, 7vw, 6rem);
+    gap: clamp(3.75rem, 7.5vw, 6.5rem);
   }
 
   .work-meta-row {
@@ -299,168 +371,300 @@ const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
     gap: var(--space-3);
   }
 
+  .work-kicker {
+    font-family: var(--font-mono);
+    font-size: var(--text-index);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--color-accent);
+  }
+
   .work-status {
     font-size: var(--text-caption);
-    font-weight: 500;
+    font-weight: 550;
     color: var(--color-accent);
     background-color: var(--color-accent-soft);
-    padding: 0.125rem 0.5rem;
+    padding: 0.15rem 0.55rem;
     border-radius: 4px;
   }
 
-  .work-lead {
+  /* Tier 1: Flagship Windexer Showcase */
+  .work-flagship {
+    padding: clamp(1.5rem, 3.8vw, 3rem);
+    background: linear-gradient(180deg, #f6f8fc 0%, #edf1f9 100%);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-stage);
+    box-shadow: var(--shadow-feature);
+  }
+
+  .work-flagship__intro {
     display: grid;
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
-    gap: clamp(2rem, 5vw, 4.5rem);
-    align-items: center;
-    padding-bottom: clamp(2.5rem, 5vw, 4rem);
-    border-bottom: 1px solid var(--color-border);
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: var(--space-6) clamp(2rem, 5vw, 4.5rem);
+    align-items: start;
+    margin-bottom: clamp(1.75rem, 3.5vw, 2.5rem);
   }
 
-  .work-lead__title {
+  .work-flagship__summary-col {
+    padding-top: 0.125rem;
+  }
+
+  .work-flagship__title {
     margin-top: var(--space-3);
-    font-size: clamp(1.75rem, 2.8vw, 2.5rem);
-    font-weight: 750;
-    line-height: 1.12;
-    letter-spacing: -0.025em;
+    font-size: var(--text-project-flagship);
+    font-weight: 780;
+    line-height: 1.06;
+    letter-spacing: -0.03em;
     color: var(--color-text);
   }
 
-  .work-lead__headline {
+  .work-flagship__headline {
     margin-top: var(--space-3);
-    font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
-    font-weight: 500;
-    line-height: 1.4;
+    font-size: clamp(1.1875rem, 1.65vw, 1.4375rem);
+    font-weight: 520;
+    line-height: 1.38;
+    letter-spacing: -0.012em;
     color: var(--color-text);
   }
 
-  .work-lead__desc {
-    margin-top: var(--space-3);
-    font-size: var(--text-body);
+  .work-flagship__desc {
+    font-size: var(--text-body-lg);
     line-height: 1.65;
     color: var(--color-text-secondary);
-    max-width: 50ch;
+    max-width: 48ch;
   }
 
-  .work-lead__media {
-    aspect-ratio: 16 / 11;
-    background-color: #1f1f1f;
+  .windexer-showcase {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: clamp(0.875rem, 2vw, 1.5rem);
+    background-color: #14171e;
+    border-radius: var(--radius-media);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: var(--shadow-window);
   }
 
-  .work-lead__media img {
-    object-fit: contain;
-    object-position: center;
+  .windexer-showcase__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-inline: var(--space-1);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
 
+  .windexer-showcase__bar-title {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #d6e2fa;
+  }
+
+  .windexer-showcase__bar-meta {
+    font-family: var(--font-mono);
+    font-size: 0.71875rem;
+    color: #9ba7bf;
+  }
+
+  .windexer-showcase__primary {
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background-color: #1a1c20;
+  }
+
+  .windexer-showcase__primary img {
+    width: 100%;
+    height: auto;
+    transition: transform var(--duration-normal) var(--ease-out);
+  }
+
+  .windexer-showcase__tiers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .windexer-showcase__tier-frame {
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background-color: #1e2024;
+  }
+
+  .windexer-showcase__tier-frame img {
+    width: 100%;
+    height: auto;
+    transition: transform var(--duration-normal) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .work-flagship:hover .windexer-showcase__primary img {
+      transform: scale(1.01);
+    }
+  }
+
+  /* Tier 2: Reversed Asymmetric Split Showcase (Botseri) */
   .work-split {
     display: grid;
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 0.86fr);
     gap: clamp(2rem, 5vw, 4.5rem);
     align-items: center;
-    padding-bottom: clamp(2.5rem, 5vw, 4rem);
-    border-bottom: 1px solid var(--color-border);
+    padding-bottom: clamp(3rem, 6vw, 5rem);
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .work-split__title,
-  .work-secondary-item__title {
+  .work-secondary-card__title {
     margin-top: var(--space-3);
     font-size: var(--text-project-title);
-    font-weight: 700;
-    line-height: 1.18;
-    letter-spacing: -0.02em;
+    font-weight: 740;
+    line-height: 1.15;
+    letter-spacing: -0.024em;
     color: var(--color-text);
   }
 
   .work-split__headline,
-  .work-secondary-item__headline {
+  .work-secondary-card__headline {
     margin-top: var(--space-2);
-    font-size: 1.0625rem;
-    font-weight: 500;
-    line-height: 1.45;
+    font-size: 1.09375rem;
+    font-weight: 540;
+    line-height: 1.42;
     color: var(--color-text);
   }
 
   .work-split__desc,
-  .work-secondary-item__desc {
+  .work-secondary-card__desc {
     margin-top: var(--space-3);
     font-size: var(--text-body);
-    line-height: 1.65;
+    line-height: 1.66;
     color: var(--color-text-secondary);
-    max-width: 52ch;
+    max-width: 50ch;
   }
 
-  .work-chip-list {
+  .work-stack-line {
     margin-top: var(--space-4);
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .work-chip {
-    font-size: var(--text-caption);
+    font-family: var(--font-mono);
+    font-size: 0.78125rem;
     font-weight: 500;
-    color: var(--color-text-secondary);
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    padding: 0.2rem 0.625rem;
-    line-height: 1.4;
+    line-height: 1.55;
+    color: var(--color-text-muted);
   }
 
   .work-actions {
-    margin-top: var(--space-4);
+    margin-top: var(--space-5);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-6);
   }
 
-  .work-secondary-link {
+  .work-repo-link {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
     min-height: 44px;
     font-size: var(--text-meta);
-    font-weight: 500;
+    font-weight: 550;
     color: var(--color-text-secondary);
     text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-standard);
   }
 
-  .work-secondary-link:hover {
+  .work-repo-link:hover {
     color: var(--color-accent);
     text-decoration: underline;
   }
 
+  /* Tier 3: Secondary Two-Column Showcase (Music-Wails & FinExtract) */
   .work-secondary-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(2rem, 4vw, 3.5rem);
+    gap: clamp(2.25rem, 4.5vw, 3.75rem);
   }
 
-  .work-secondary-item {
+  .work-secondary-card {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-6);
   }
 
-  .work-secondary-item__media {
-    aspect-ratio: 4 / 3;
+  .work-window-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 11.5;
+    padding: clamp(1rem, 2.2vw, 1.625rem);
+    background-color: #f1f3f8;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-stage);
+    overflow: hidden;
+  }
+
+  .work-window-stage--mist {
+    background: linear-gradient(180deg, #eaEEF7 0%, #dfe6f3 100%);
+  }
+
+  .work-window-stage img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+    filter: drop-shadow(0 12px 24px rgba(19, 34, 68, 0.14));
+    transition: transform var(--duration-normal) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .work-window-stage:hover img {
+      transform: scale(1.02);
+    }
   }
 
   .work-footer {
-    margin-top: clamp(2.5rem, 5vw, 4rem);
+    margin-top: clamp(3rem, 6vw, 4.5rem);
+    padding-top: var(--space-8);
+    border-top: 1px solid var(--color-border-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+  }
+
+  .work-footer__note {
+    font-size: var(--text-meta);
+    color: var(--color-text-muted);
+    max-width: 54ch;
   }
 
   @media (max-width: 959px) {
-    .work-lead,
+    .work-flagship__intro {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+
     .work-split {
       grid-template-columns: 1fr;
       gap: var(--space-6);
     }
 
+    .work-split__text {
+      order: -1;
+    }
+
     .work-secondary-grid {
       grid-template-columns: 1fr;
-      gap: var(--space-10);
+      gap: var(--space-12);
+    }
+  }
+
+  @media (max-width: 699px) {
+    .windexer-showcase__tiers {
+      grid-template-columns: 1fr;
+      gap: var(--space-3);
     }
   }
 </style>

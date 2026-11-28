@@ -21,38 +21,43 @@ const iconByKey: Record<string, IconName> = {
 };
 ---
 
-<section id="expertise" class="section section--bordered">
+<section id="expertise" class="section section--warm section--bordered" data-reveal>
   <div class="container">
-    <header class="section-header">
-      <h2 class="section-title">Technical expertise.</h2>
+    <header class="section-header section-header--split">
+      <div>
+        <p class="chapter-eyebrow">04 / Technical Expertise</p>
+        <h2 class="section-title">Technical expertise.</h2>
+      </div>
       <p class="section-intro">
         Technologies and practices I use to build software, explore applied AI, and understand reliable systems.
       </p>
     </header>
 
-    <div class="expertise-grid">
+    <div class="expertise-matrix">
       {
-        groups.map((group) => {
+        groups.map((group, index) => {
           const iconName: IconName = iconByKey[group.sourceKey] ?? 'code';
           return (
-            <article class="expertise-card">
-              <div class="expertise-card__header">
-                <span class="expertise-card__icon">
-                  <Icon name={iconName} size={18} />
+            <article class="expertise-cell">
+              <div class="expertise-cell__top">
+                <span class="expertise-cell__index" aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
                 </span>
-                <h3 class="expertise-card__title">{group.label}</h3>
+                <span class="expertise-cell__icon">
+                  <Icon name={iconName} size={17} />
+                </span>
               </div>
 
-              <ul class="expertise-card__tech-list" aria-label={`${group.label} technologies`}>
-                {group.technologies.map((tech) => (
-                  <li class="expertise-card__tech-chip">{tech}</li>
-                ))}
-              </ul>
+              <h3 class="expertise-cell__title">{group.label}</h3>
 
-              <p class="expertise-card__evidence">
+              <p class="expertise-cell__tech" aria-label={`${group.label} technologies`}>
+                {group.technologies.join(' · ')}
+              </p>
+
+              <p class="expertise-cell__evidence">
                 {group.evidenceProjectSlugs.length > 0 ? (
                   <>
-                    <span class="expertise-card__context-label">Applied in:</span>{' '}
+                    <span class="expertise-cell__context-label">Applied in</span>{' '}
                     {group.evidenceProjectSlugs.map((slug, idx) => (
                       <>
                         <a href={`/projects/${slug}`} class="expertise-link">
@@ -75,65 +80,71 @@ const iconByKey: Record<string, IconName> = {
 </section>
 
 <style>
-  .expertise-grid {
+  .expertise-matrix {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-5);
+    border-top: 1px solid var(--color-border);
   }
 
-  .expertise-card {
+  .expertise-cell {
     display: flex;
     flex-direction: column;
-    padding: var(--space-6);
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-media);
+    padding: clamp(1.75rem, 3vw, 2.5rem) clamp(1.25rem, 2.5vw, 2.25rem);
+    border-bottom: 1px solid var(--color-border);
   }
 
-  .expertise-card__header {
+  /* Open typographic column hairlines without card boxes */
+  @media (min-width: 1024px) {
+    .expertise-cell:nth-child(3n + 1) {
+      padding-left: 0;
+    }
+
+    .expertise-cell:nth-child(3n) {
+      padding-right: 0;
+    }
+
+    .expertise-cell:not(:nth-child(3n + 1)) {
+      border-left: 1px solid var(--color-border-subtle);
+    }
+  }
+
+  .expertise-cell__top {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    justify-content: space-between;
+    margin-bottom: var(--space-4);
   }
 
-  .expertise-card__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-control);
-    background-color: var(--color-accent-soft);
+  .expertise-cell__index {
+    font-family: var(--font-mono);
+    font-size: var(--text-index);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .expertise-cell__icon {
     color: var(--color-accent);
-    flex-shrink: 0;
+    display: inline-flex;
   }
 
-  .expertise-card__title {
-    font-size: 1.0625rem;
-    font-weight: 700;
+  .expertise-cell__title {
+    font-size: 1.15625rem;
+    font-weight: 710;
     line-height: 1.3;
+    letter-spacing: -0.015em;
     color: var(--color-text);
   }
 
-  .expertise-card__tech-list {
-    margin-top: var(--space-5);
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+  .expertise-cell__tech {
+    margin-top: var(--space-3);
+    font-size: 0.96875rem;
+    font-weight: 480;
+    line-height: 1.65;
+    color: var(--color-text-secondary);
   }
 
-  .expertise-card__tech-chip {
-    font-size: var(--text-caption);
-    font-weight: 500;
-    color: var(--color-text);
-    background-color: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    padding: 0.25rem 0.625rem;
-    line-height: 1.4;
-  }
-
-  .expertise-card__evidence {
+  .expertise-cell__evidence {
     margin-top: auto;
     padding-top: var(--space-5);
     font-size: var(--text-caption);
@@ -141,27 +152,50 @@ const iconByKey: Record<string, IconName> = {
     color: var(--color-text-muted);
   }
 
-  .expertise-card__context-label {
-    font-weight: 500;
+  .expertise-cell__context-label {
+    font-family: var(--font-mono);
+    font-size: 0.71875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    margin-right: 0.25rem;
   }
 
   .expertise-link {
     color: var(--color-accent);
     font-weight: 600;
     text-decoration: underline;
-    text-underline-offset: 0.2em;
+    text-underline-offset: 0.22em;
+    text-decoration-color: rgba(34, 57, 111, 0.32);
   }
 
-  @media (max-width: 1023px) {
-    .expertise-grid {
+  .expertise-link:hover {
+    text-decoration-color: var(--color-accent-hover);
+  }
+
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .expertise-matrix {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .expertise-cell:nth-child(odd) {
+      padding-left: 0;
+    }
+
+    .expertise-cell:nth-child(even) {
+      padding-right: 0;
+      border-left: 1px solid var(--color-border-subtle);
     }
   }
 
   @media (max-width: 639px) {
-    .expertise-grid {
+    .expertise-matrix {
       grid-template-columns: 1fr;
-      gap: var(--space-4);
+    }
+
+    .expertise-cell {
+      padding-inline: 0;
+      padding-block: var(--space-6);
     }
   }
 </style>

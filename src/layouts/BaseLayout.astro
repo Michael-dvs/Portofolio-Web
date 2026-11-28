@@ -14,9 +14,17 @@ interface Props {
   description: string;
   pathname: string;
   noindex?: boolean;
+  footerVariant?: 'light' | 'navy';
 }
 
-const { content, title, description, pathname, noindex = false } = Astro.props;
+const {
+  content,
+  title,
+  description,
+  pathname,
+  noindex = false,
+  footerVariant = 'light',
+} = Astro.props;
 const meta = buildPageMeta({ title, description, pathname, noindex });
 ---
 
@@ -55,6 +63,7 @@ const meta = buildPageMeta({ title, description, pathname, noindex });
       fullName={content.profile.fullName}
       socialLinks={content.profile.verifiedSocialLinks}
       publicCvUrl={content.publicCvUrl}
+      variant={footerVariant}
     />
   </body>
 </html>

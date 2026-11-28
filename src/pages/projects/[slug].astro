@@ -124,6 +124,7 @@ const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
         <ArchitectureFlow
           nodes={detail.architectureNodes}
           label={`${project.title} documented component flow`}
+          hubNode={project.slug === 'botseri' ? 'Next.js application' : undefined}
         />
       </div>
 

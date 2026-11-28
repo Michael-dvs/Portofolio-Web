@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import HeroSection from '@/components/sections/HeroSection.astro';
+import CredibilityStrip from '@/components/sections/CredibilityStrip.astro';
 import AboutSection from '@/components/sections/AboutSection.astro';
 import ExperienceSection from '@/components/sections/ExperienceSection.astro';
 import SelectedWorkSection from '@/components/sections/SelectedWorkSection.astro';
@@ -22,8 +23,14 @@ const portraitAsset =
   title={content.profile.seo.title}
   description={content.profile.seo.description}
   pathname="/"
+  footerVariant="navy"
 >
   <HeroSection profile={content.profile} portraitAsset={portraitAsset} />
+  <CredibilityStrip
+    profile={content.profile}
+    experiences={content.experiences}
+    innovations={content.innovations}
+  />
   <AboutSection profile={content.profile} />
   <ExperienceSection experiences={content.experiences} />
   <SelectedWorkSection projects={content.featuredProjects} assets={content.assets} />
@@ -32,3 +39,60 @@ const portraitAsset =
   <EducationCredentialsSection profile={content.profile} credentials={content.credentials} />
   <ContactSection profile={content.profile} publicCvUrl={content.publicCvUrl} />
 </BaseLayout>
+
+<script>
+  function initEditorialReveal(): void {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!('IntersectionObserver' in window)) return;
+
+    const pending = new Set<HTMLElement>();
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
+    const initialFold = window.innerHeight * 0.94;
+
+    const revealElement = (el: HTMLElement): void => {
+      if (!pending.has(el)) return;
+      el.classList.remove('is-reveal-pending');
+      pending.delete(el);
+      observer.unobserve(el);
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight) {
+            revealElement(entry.target as HTMLElement);
+          }
+        }
+      },
+      { rootMargin: '0px 0px -24px 0px', threshold: 0.02 }
+    );
+
+    for (const el of targets) {
+      const rect = el.getBoundingClientRect();
+      if (rect.top > initialFold) {
+        el.classList.add('is-reveal-pending', 'is-reveal-ready');
+        pending.add(el);
+        observer.observe(el);
+      }
+    }
+
+    // Synchronous scroll/hash safety net so fast programmatic or anchor jumps never leave a section hidden
+    const flushVisible = (): void => {
+      if (pending.size === 0) {
+        window.removeEventListener('scroll', flushVisible);
+        return;
+      }
+      const cutoff = window.innerHeight * 1.02;
+      for (const el of Array.from(pending)) {
+        if (el.getBoundingClientRect().top <= cutoff) {
+          revealElement(el);
+        }
+      }
+    };
+
+    window.addEventListener('scroll', flushVisible, { passive: true });
+    window.addEventListener('hashchange', flushVisible);
+  }
+
+  initEditorialReveal();
+</script>
