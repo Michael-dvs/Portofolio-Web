@@ -195,21 +195,33 @@ import AdminIcon from './AdminIcon.astro';
       selectBtn.textContent = 'Select';
       selectBtn.addEventListener('click', async () => {
         if (!activeOptions) return;
-        if (activeOptions.entityType && activeOptions.entitySourceKey && activeOptions.purpose) {
-          await fetch('/api/admin/media-links', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              assetId: asset.id,
-              entityType: activeOptions.entityType,
-              entitySourceKey: activeOptions.entitySourceKey,
-              purpose: activeOptions.purpose,
-              sortOrder: 0,
-            }),
-          });
+        selectBtn.disabled = true;
+        try {
+          if (activeOptions.entityType && activeOptions.entitySourceKey && activeOptions.purpose) {
+            const linkRes = await fetch('/api/admin/media-links', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                assetId: asset.id,
+                entityType: activeOptions.entityType,
+                entitySourceKey: activeOptions.entitySourceKey,
+                purpose: activeOptions.purpose,
+                sortOrder: 0,
+              }),
+            });
+            const linkData = await linkRes.json().catch(() => ({}));
+            if (!linkRes.ok) {
+              if (statusEl) statusEl.textContent = linkData.error || 'Failed to link selected media.';
+              selectBtn.disabled = false;
+              return;
+            }
+          }
+          activeOptions.onSelect(asset);
+          dialog?.close();
+        } catch (err) {
+          if (statusEl) statusEl.textContent = err instanceof Error ? err.message : 'Failed to link selected media.';
+          selectBtn.disabled = false;
         }
-        activeOptions.onSelect(asset);
-        dialog?.close();
       });
       actions.appendChild(selectBtn);
 
