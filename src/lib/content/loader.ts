@@ -4,6 +4,14 @@ import { createBuildSupabaseClient } from '../supabase/client';
 import { getSanitizedFixtureDataset, type RawContentDataset } from './fixture';
 import { PublicSiteContentSchema, type PublicAsset, type PublicSiteContent } from './schema';
 
+function readEnv(key: string): string | undefined {
+  const fromProcess = process.env[key]?.trim();
+  if (fromProcess) return fromProcess;
+  const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  const fromMeta = metaEnv?.[key]?.trim();
+  return fromMeta || undefined;
+}
+
 const PUBLIC_CV_RELATIVE_PATH = '/downloads/michael-aristyo-rahadiyan-cv.pdf';
 
 let cachedSnapshot: PublicSiteContent | null = null;
@@ -26,13 +34,13 @@ export function resolvePublicCvUrl(assets: PublicAsset[]): string | null {
       asset.editorialState === 'published'
   );
 
-  if (cvAsset && process.env.SUPABASE_URL) {
-    const base = process.env.SUPABASE_URL.replace(/\/+$/, '');
+  const supabaseBase = readEnv('SUPABASE_URL')?.replace(/\/+$/, '');
+  if (cvAsset && supabaseBase) {
     const encodedPath = cvAsset.objectPath
       .split('/')
       .map((segment) => encodeURIComponent(segment))
       .join('/');
-    return `${base}/storage/v1/object/public/${encodeURIComponent(cvAsset.bucket)}/${encodedPath}`;
+    return `${supabaseBase}/storage/v1/object/public/${encodeURIComponent(cvAsset.bucket)}/${encodedPath}`;
   }
 
   return null;
@@ -296,7 +304,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     }
     const effectiveBucket = rawAsset.public_bucket ?? rawAsset.bucket;
     const effectivePath = rawAsset.public_object_path ?? rawAsset.object_path;
-    const supabaseBase = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
+    const supabaseBase = readEnv('SUPABASE_URL')?.replace(/\/+$/, '');
     const publicUrl = supabaseBase
       ? `${supabaseBase}/storage/v1/object/public/${encodeURIComponent(effectiveBucket)}/${effectivePath
           .split('/')
@@ -492,11 +500,14 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
 }
 
 export async function getSiteContent(): Promise<PublicSiteContent> {
-  if (cachedSnapshot) {
+  const isDevServer = Boolean(
+    (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV
+  );
+  if (!isDevServer && cachedSnapshot) {
     return cachedSnapshot;
   }
 
-  const sourceMode = (process.env.CONTENT_SOURCE?.trim() || 'supabase').toLowerCase();
+  const sourceMode = (readEnv('CONTENT_SOURCE') || 'supabase').toLowerCase();
   const isProdBuild = process.env.NODE_ENV === 'production' && !process.env.VITEST;
 
   if (sourceMode === 'fixture') {
@@ -515,6 +526,9 @@ export async function getSiteContent(): Promise<PublicSiteContent> {
   }
 
   const dataset = await fetchDatasetFromSupabase();
-  cachedSnapshot = assemblePublicSiteContent(dataset, 'supabase');
-  return cachedSnapshot;
+  const assembled = assemblePublicSiteContent(dataset, 'supabase');
+  if (!isDevServer) {
+    cachedSnapshot = assembled;
+  }
+  return assembled;
 }
