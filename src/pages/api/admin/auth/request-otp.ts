@@ -75,6 +75,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     if (error) {
       const msg = error.message.toLowerCase();
+      console.warn(
+        `[cms-auth] Supabase OTP request rejected (status=${error.status ?? 'unknown'}, code=${error.code ?? 'none'}): ${error.message}`
+      );
       if (error.status === 429 || msg.includes('rate limit') || msg.includes('security purposes')) {
         return jsonResponse(
           {
@@ -87,7 +90,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }
       // Return generic non-enumerating response for user-not-found / signup-disabled errors
       if (msg.includes('signups not allowed') || msg.includes('not found')) {
-        cooldownStore.set(email, now);
         return jsonResponse(genericOk, 200);
       }
       return jsonResponse(
