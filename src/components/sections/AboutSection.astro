@@ -1,4 +1,5 @@
 ---
+import { refineSectionHeading } from '@/lib/content/copyNormalize';
 import type { Profile } from '@/lib/content/schema';
 
 interface Props {
@@ -7,11 +8,12 @@ interface Props {
 
 const { profile } = Astro.props;
 const [leadParagraph, ...supportingParagraphs] = profile.aboutParagraphs;
+const heading = refineSectionHeading(profile.aboutHeading);
 ---
 
 <section id="about" class="section">
   <div class="container about-layout">
-    <h2 class="section-title about-layout__heading">{profile.aboutHeading}</h2>
+    <h2 class="section-title about-layout__heading">{heading}</h2>
 
     <div class="about-layout__copy">
       {leadParagraph && <p class="about-layout__lead">{leadParagraph}</p>}

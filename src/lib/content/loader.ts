@@ -301,6 +301,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       kind: rawAsset.kind as PublicAsset['kind'],
       mimeType: rawAsset.mime_type,
       altText: rawAsset.alt_text,
+      caption: null,
       width: rawAsset.width,
       height: rawAsset.height,
       approvalState: 'approved',
@@ -308,12 +309,19 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       entityType: link.entity_type as PublicAsset['entityType'],
       entitySourceKey: link.entity_source_key,
       purpose: link.purpose as PublicAsset['purpose'],
+      sortOrder: link.sort_order ?? 0,
     });
   }
 
   const certAssetMap = new Map(
     mappedAssets
       .filter((a) => a.entityType === 'credential' && a.purpose === 'certificate_preview')
+      .map((a) => [a.entitySourceKey, a.sourceKey])
+  );
+
+  const certPdfMap = new Map(
+    mappedAssets
+      .filter((a) => a.entityType === 'credential' && a.purpose === 'certificate_pdf')
       .map((a) => [a.entitySourceKey, a.sourceKey])
   );
 
@@ -448,6 +456,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       sortOrder: row.sort_order,
       editorialState: row.editorial_state as RawContentDataset['credentials'][number]['editorialState'],
       previewAssetKey: certAssetMap.get(row.source_key) ?? null,
+      pdfAssetKey: certPdfMap.get(row.source_key) ?? null,
     })),
     expertise: (expertiseRes.data ?? []).map((row) => ({
       sourceKey: row.source_key,

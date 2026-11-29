@@ -1,11 +1,35 @@
 ---
+import { Image } from 'astro:assets';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import BrandLogo from '@/components/shared/BrandLogo.astro';
 import Icon from '@/components/shared/Icon.astro';
+import MediaLightbox from '@/components/shared/MediaLightbox.astro';
+import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { normalizeDisplayPunctuation } from '@/lib/content/copyNormalize';
 import { getSiteContent } from '@/lib/content/loader';
+import type { PublicAsset } from '@/lib/content/schema';
 
 const content = await getSiteContent();
 const leadInnovation = content.innovations[0] ?? null;
 const supportingInnovations = content.innovations.slice(1);
+
+function getInnovationGallery(sourceKey: string): Array<{ asset: PublicAsset; local: NonNullable<ReturnType<typeof getLocalImageAsset>> }> {
+  return content.assets
+    .filter(
+      (a) =>
+        a.entityType === 'innovation' &&
+        a.entitySourceKey === sourceKey &&
+        (a.purpose === 'award_photo' || a.purpose === 'hero_media' || a.purpose === 'gallery')
+    )
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    .map((asset) => {
+      const local = getLocalImageAsset(asset.sourceKey);
+      return local ? { asset, local } : null;
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+}
+
+const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceKey) : [];
 ---
 
 <BaseLayout
@@ -28,34 +52,88 @@ const supportingInnovations = content.innovations.slice(1);
     <div class="container">
       {
         leadInnovation && (
-          <article class="inn-lead">
-            <div class="inn-lead__meta">
-              <p class="inn-lead__outcome">{leadInnovation.outcomeLabel}</p>
-              <p class="inn-lead__detail">
-                {leadInnovation.dateLabel} · {leadInnovation.organization}
-              </p>
-              <p class="inn-lead__detail">
-                {leadInnovation.teamContext}
-                {leadInnovation.role && ` · ${leadInnovation.role}`}
-              </p>
+          <article class="inn-feature">
+            <div class="inn-feature__rank-bar">
+              <div class="inn-feature__rank">
+                <Icon name="trophy" size={18} />
+                <span>{normalizeDisplayPunctuation(leadInnovation.outcomeLabel)}</span>
+              </div>
+              <div class="inn-feature__org">
+                <BrandLogo brand="gunadarma" size="sm" />
+                <span>
+                  {leadInnovation.organization} · {leadInnovation.dateLabel}
+                </span>
+              </div>
             </div>
 
-            <div class="inn-lead__body">
-              <h2 class="inn-lead__title">{leadInnovation.title}</h2>
+            <div class="inn-feature__body">
+              <h2 class="inn-feature__title">{leadInnovation.title}</h2>
               {leadInnovation.subtitle && (
-                <p class="inn-lead__subtitle">{leadInnovation.subtitle}</p>
+                <p class="inn-feature__subtitle">{leadInnovation.subtitle}</p>
               )}
-              <p class="inn-lead__summary">{leadInnovation.summary}</p>
+              <p class="inn-feature__summary">{leadInnovation.summary}</p>
+
+              <dl class="inn-feature__facts">
+                <div>
+                  <dt>Competition</dt>
+                  <dd>{leadInnovation.eventName}</dd>
+                </div>
+                <div>
+                  <dt>Role</dt>
+                  <dd>{leadInnovation.role ?? 'Team contributor'}</dd>
+                </div>
+                <div>
+                  <dt>Team context</dt>
+                  <dd>{leadInnovation.teamContext}</dd>
+                </div>
+              </dl>
 
               {leadInnovation.detail && (
-                <div class="inn-lead__action">
+                <div class="inn-feature__action">
                   <a href={`/innovation/${leadInnovation.slug}`} class="action-link">
-                    <span>Read details</span>
+                    <span>Read full details</span>
                     <Icon name="arrow-right" size={15} />
                   </a>
                 </div>
               )}
             </div>
+
+            {leadGallery.length > 0 && (
+              <div
+                class:list={['inn-gallery', { 'inn-gallery--single': leadGallery.length === 1 }]}
+                aria-label={`${leadInnovation.title} competition documentation`}
+              >
+                {leadGallery.map(({ asset, local }, idx) => (
+                  <figure class:list={['inn-gallery__item', { 'inn-gallery__item--lead': idx === 0 }]}>
+                    <button
+                      type="button"
+                      class="inn-gallery__trigger"
+                      data-lightbox-trigger
+                      data-lightbox-group="innovation-lead"
+                      data-lightbox-title={leadInnovation.title}
+                      data-lightbox-caption={asset.caption ?? leadInnovation.outcomeLabel}
+                      data-lightbox-alt={asset.altText}
+                      aria-label={`View full-size documentation: ${asset.altText}`}
+                    >
+                      <Image
+                        src={local}
+                        alt={asset.altText}
+                        widths={idx === 0 ? [560, 960] : [360, 640]}
+                        sizes={idx === 0 ? '(max-width: 899px) 100vw, 680px' : '(max-width: 899px) 100vw, 380px'}
+                        format="webp"
+                        quality={88}
+                        loading={idx === 0 ? 'eager' : 'lazy'}
+                        decoding="async"
+                      />
+                      <span class="inn-gallery__hint" aria-hidden="true">
+                        <Icon name="expand" size={14} />
+                      </span>
+                    </button>
+                    {asset.caption && <figcaption class="inn-gallery__caption">{asset.caption}</figcaption>}
+                  </figure>
+                ))}
+              </div>
+            )}
           </article>
         )
       }
@@ -76,13 +154,13 @@ const supportingInnovations = content.innovations.slice(1);
                   </div>
 
                   <div class="inn-row__body">
-                    <h3 class="inn-row__title">{item.title}</h3>
+                    <h3 class="inn-row__title">{normalizeDisplayPunctuation(item.title)}</h3>
                     <p class="inn-row__summary">{item.summary}</p>
 
                     {item.relatedProjectSlug && (
                       <div class="inn-row__action">
                         <a href={`/projects/${item.relatedProjectSlug}`} class="action-link">
-                          <span>View Windexer</span>
+                          <span>View Windexer case study</span>
                           <Icon name="arrow-right" size={15} />
                         </a>
                       </div>
@@ -112,60 +190,166 @@ const supportingInnovations = content.innovations.slice(1);
       </div>
     </div>
   </section>
+
+  {leadGallery.length > 0 && <MediaLightbox />}
 </BaseLayout>
 
 <style>
-  .inn-lead {
-    display: grid;
-    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.42fr);
-    gap: var(--space-5) clamp(2rem, 5vw, 4.5rem);
-    padding-bottom: clamp(2.5rem, 5vw, 3.75rem);
+  .inn-feature {
+    position: relative;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+    padding: clamp(1.5rem, 3.2vw, 2.5rem);
+    overflow: hidden;
+    box-shadow: inset 0 3px 0 0 var(--color-accent);
+  }
+
+  .inn-feature__rank-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    padding-bottom: var(--space-5);
     border-bottom: 1px solid var(--color-border);
   }
 
-  .inn-lead__outcome {
-    font-size: 1.0625rem;
-    font-weight: 650;
-    color: var(--color-accent);
-    line-height: 1.38;
-  }
-
-  .inn-lead__detail {
-    margin-top: var(--space-2);
-    font-size: var(--text-meta);
-    color: var(--color-text-muted);
-  }
-
-  .inn-lead__title {
-    font-size: clamp(1.5rem, 2.4vw, 2rem);
+  .inn-feature__rank {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 1rem;
     font-weight: 660;
-    line-height: 1.16;
-    letter-spacing: -0.02em;
-    color: var(--color-text);
+    line-height: 1.35;
+    color: var(--color-accent);
   }
 
-  .inn-lead__subtitle {
-    margin-top: var(--space-2);
-    font-size: 1.03125rem;
+  .inn-feature__rank :global(.ui-icon) {
+    margin-top: 2px;
+  }
+
+  .inn-feature__org {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-meta);
     font-weight: 500;
+    color: var(--color-text-secondary);
+  }
+
+  .inn-feature__body {
+    margin-top: var(--space-6);
+  }
+
+  .inn-feature__title {
+    font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+    font-weight: 680;
+    line-height: 1.14;
+    letter-spacing: -0.022em;
     color: var(--color-text);
   }
 
-  .inn-lead__summary {
+  .inn-feature__subtitle {
+    margin-top: var(--space-2);
+    font-size: 1.0625rem;
+    font-weight: 520;
+    color: var(--color-text);
+  }
+
+  .inn-feature__summary {
     margin-top: var(--space-3);
     font-size: var(--text-body-lg);
     line-height: 1.68;
     color: var(--color-text-secondary);
-    max-width: 58ch;
+    max-width: 62ch;
   }
 
-  .inn-lead__action,
+  .inn-feature__facts {
+    margin-top: var(--space-6);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--color-border-subtle);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-6);
+    max-width: 680px;
+  }
+
+  .inn-feature__facts dt {
+    font-size: var(--text-caption);
+    font-weight: 560;
+    color: var(--color-text-muted);
+  }
+
+  .inn-feature__facts dd {
+    margin: 2px 0 0;
+    font-size: var(--text-meta);
+    font-weight: 560;
+    color: var(--color-text);
+  }
+
+  .inn-feature__action,
   .inn-row__action {
-    margin-top: var(--space-3);
+    margin-top: var(--space-4);
+  }
+
+  .inn-gallery {
+    margin-top: var(--space-6);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .inn-gallery--single {
+    grid-template-columns: 1fr;
+    max-width: 780px;
+  }
+
+  .inn-gallery__item--lead {
+    grid-column: 1 / -1;
+  }
+
+  .inn-gallery__trigger {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    background-color: var(--color-bg);
+    cursor: zoom-in;
+  }
+
+  .inn-gallery__trigger img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+
+  .inn-gallery__hint {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-control);
+    background-color: rgba(24, 26, 31, 0.72);
+    color: #ffffff;
+  }
+
+  .inn-gallery__caption {
+    margin-top: var(--space-2);
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
   }
 
   .inn-delegates {
-    padding-top: clamp(2rem, 4vw, 3rem);
+    padding-top: clamp(2.5rem, 5vw, 3.75rem);
   }
 
   .inn-delegates__heading {
@@ -220,10 +404,20 @@ const supportingInnovations = content.innovations.slice(1);
   }
 
   @media (max-width: 899px) {
-    .inn-lead,
     .inn-row {
       grid-template-columns: 1fr;
       gap: var(--space-4);
+    }
+
+    .inn-gallery {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .inn-feature__facts {
+      grid-template-columns: 1fr;
+      gap: var(--space-3);
     }
   }
 </style>

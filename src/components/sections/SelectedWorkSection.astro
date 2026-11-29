@@ -6,6 +6,7 @@ import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
 import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { refineProjectHeadline } from '@/lib/content/copyNormalize';
 import type { Project, PublicAsset } from '@/lib/content/schema';
 
 interface Props {
@@ -62,7 +63,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                   )}
                 </p>
                 <h3 class="work-lead__title">{leadProject.title}</h3>
-                <p class="work-lead__headline">{leadProject.headline}</p>
+                <p class="work-lead__headline">{refineProjectHeadline(leadProject.headline)}</p>
               </div>
 
               <div class="work-lead__details">
@@ -107,7 +108,15 @@ const isWindexerLead = leadProject?.slug === 'windexer';
             {isWindexerLead ? (
               <figure class="windexer-figure">
                 <div class="windexer-stage">
-                  <div class="windexer-stage__primary">
+                  <button
+                    type="button"
+                    class="windexer-stage__primary work-zoom-trigger"
+                    data-lightbox-trigger
+                    data-lightbox-group="home-windexer"
+                    data-lightbox-title="Windexer, local Qwen2 1.5B technical analysis"
+                    data-lightbox-caption="Fine-tuned local Qwen2 1.5B (Q8_0 GGUF) output assessing a Windows Defender notice file."
+                    aria-label="Inspect full-size screenshot: Windexer local Qwen2 1.5B technical analysis panel"
+                  >
                     <Image
                       src={windexerQwenOutput}
                       alt="Windexer technical analysis panel showing fine-tuned local Qwen2 1.5B assessment of a Windows Defender notice file"
@@ -119,10 +128,21 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                       loading="lazy"
                       decoding="async"
                     />
-                  </div>
+                    <span class="work-zoom-hint" aria-hidden="true">
+                      <Icon name="expand" size={14} />
+                    </span>
+                  </button>
 
                   <div class="windexer-stage__tiers">
-                    <div class="windexer-stage__tier">
+                    <button
+                      type="button"
+                      class="windexer-stage__tier work-zoom-trigger"
+                      data-lightbox-trigger
+                      data-lightbox-group="home-windexer"
+                      data-lightbox-title="Windexer, Risk Level 1 (Safe)"
+                      data-lightbox-caption="Risk Level 1 status card indicating a file is safe to delete."
+                      aria-label="Inspect full-size screenshot: Windexer Risk Level 1 status card"
+                    >
                       <Image
                         src={windexerRiskSafe}
                         alt="Windexer Risk Level 1 status card indicating safe file deletion"
@@ -133,8 +153,19 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                         loading="lazy"
                         decoding="async"
                       />
-                    </div>
-                    <div class="windexer-stage__tier">
+                      <span class="work-zoom-hint" aria-hidden="true">
+                        <Icon name="expand" size={14} />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="windexer-stage__tier work-zoom-trigger"
+                      data-lightbox-trigger
+                      data-lightbox-group="home-windexer"
+                      data-lightbox-title="Windexer, Risk Level 5 (Critical)"
+                      data-lightbox-caption="Risk Level 5 warning against deleting a critical Windows system component."
+                      aria-label="Inspect full-size screenshot: Windexer Risk Level 5 status card"
+                    >
                       <Image
                         src={windexerRiskCritical}
                         alt="Windexer Risk Level 5 status card warning against deleting a critical Windows system component"
@@ -145,7 +176,10 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                         loading="lazy"
                         decoding="async"
                       />
-                    </div>
+                      <span class="work-zoom-hint" aria-hidden="true">
+                        <Icon name="expand" size={14} />
+                      </span>
+                    </button>
                   </div>
                 </div>
                 <figcaption class="work-caption">
@@ -213,7 +247,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
               </p>
 
               <h3 class="work-item__title">{secondProject.title}</h3>
-              <p class="work-item__headline">{secondProject.headline}</p>
+              <p class="work-item__headline">{refineProjectHeadline(secondProject.headline)}</p>
               <p class="work-desc">{secondProject.shortDescription}</p>
               <p class="work-stack">{secondProject.stack.slice(0, 6).join(', ')}</p>
 
@@ -262,7 +296,15 @@ const isWindexerLead = leadProject?.slug === 'windexer';
               return (
                 <article class="work-secondary-item">
                   {media && (
-                    <div class="work-window-frame">
+                    <button
+                      type="button"
+                      class="work-window-frame work-zoom-trigger"
+                      data-lightbox-trigger
+                      data-lightbox-title={project.title}
+                      data-lightbox-caption={project.shortDescription}
+                      data-lightbox-alt={media.alt}
+                      aria-label={`Inspect full-size screenshot: ${project.title}`}
+                    >
                       <Image
                         src={media.image}
                         alt={media.alt}
@@ -273,7 +315,10 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                         loading="lazy"
                         decoding="async"
                       />
-                    </div>
+                      <span class="work-zoom-hint" aria-hidden="true">
+                        <Icon name="expand" size={14} />
+                      </span>
+                    </button>
                   )}
 
                   <div class="work-secondary-item__body">
@@ -288,7 +333,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                     </p>
 
                     <h3 class="work-item__title">{project.title}</h3>
-                    <p class="work-item__headline">{project.headline}</p>
+                    <p class="work-item__headline">{refineProjectHeadline(project.headline)}</p>
                     <p class="work-desc">{project.shortDescription}</p>
                     <p class="work-stack">{project.stack.slice(0, 4).join(', ')}</p>
 
@@ -438,10 +483,40 @@ const isWindexerLead = leadProject?.slug === 'windexer';
 
   .windexer-stage__primary,
   .windexer-stage__tier {
+    display: block;
+    width: 100%;
+    padding: 0;
     border-radius: var(--radius-control);
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.08);
     background-color: #1a1c20;
+    text-align: left;
+  }
+
+  .work-zoom-trigger {
+    position: relative;
+    cursor: zoom-in;
+  }
+
+  .work-zoom-hint {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-control);
+    background-color: rgba(24, 26, 31, 0.72);
+    color: #ffffff;
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
+
+  .work-zoom-trigger:hover .work-zoom-hint,
+  .work-zoom-trigger:focus-visible .work-zoom-hint {
+    opacity: 1;
   }
 
   .windexer-stage__primary img,

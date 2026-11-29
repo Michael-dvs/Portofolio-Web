@@ -3,10 +3,12 @@ import { Image } from 'astro:assets';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
 import Icon from '@/components/shared/Icon.astro';
+import MediaLightbox from '@/components/shared/MediaLightbox.astro';
 import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
 import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { refineProjectHeadline } from '@/lib/content/copyNormalize';
 import { getSiteContent } from '@/lib/content/loader';
 import { buildRouteManifest } from '@/lib/content/routes';
 
@@ -95,7 +97,7 @@ const finextractSyntheticRows = [
         </p>
 
         <h1 class="page-title">{project.title}</h1>
-        <p class="case-subtitle">{project.headline}</p>
+        <p class="case-subtitle">{refineProjectHeadline(project.headline)}</p>
 
         {
           (detail.evidenceLinks.length > 0 || detail.relatedInnovationSlug) && (
@@ -150,7 +152,15 @@ const finextractSyntheticRows = [
         <section class="container case-visual" aria-label="Windexer interface and risk assessment captures">
           <figure class="windexer-case-figure">
             <div class="windexer-case-stage">
-              <div class="windexer-case-stage__main">
+              <button
+                type="button"
+                class="windexer-case-stage__main case-zoom-trigger"
+                data-lightbox-trigger
+                data-lightbox-group="case-windexer"
+                data-lightbox-title="Windexer, local Qwen2 1.5B technical analysis"
+                data-lightbox-caption="Local Qwen2 1.5B (Q8_0 GGUF) output evaluating a Windows Defender notice file."
+                aria-label="Inspect full-size screenshot: Windexer technical analysis panel"
+              >
                 <Image
                   src={windexerQwenOutput}
                   alt="Windexer technical analysis panel showing fine-tuned local Qwen2 1.5B assessment of a Windows Defender notice file"
@@ -163,10 +173,21 @@ const finextractSyntheticRows = [
                   decoding="async"
                   fetchpriority="high"
                 />
-              </div>
+                <span class="case-zoom-hint" aria-hidden="true">
+                  <Icon name="expand" size={14} />
+                </span>
+              </button>
 
               <div class="windexer-case-stage__tiers">
-                <div class="windexer-case-stage__tier">
+                <button
+                  type="button"
+                  class="windexer-case-stage__tier case-zoom-trigger"
+                  data-lightbox-trigger
+                  data-lightbox-group="case-windexer"
+                  data-lightbox-title="Windexer, Risk Level 1 (Safe)"
+                  data-lightbox-caption="Risk Level 1 status card indicating safe file deletion."
+                  aria-label="Inspect full-size screenshot: Windexer Risk Level 1 status card"
+                >
                   <Image
                     src={windexerRiskSafe}
                     alt="Windexer Risk Level 1 status card indicating safe file deletion"
@@ -177,8 +198,19 @@ const finextractSyntheticRows = [
                     loading="lazy"
                     decoding="async"
                   />
-                </div>
-                <div class="windexer-case-stage__tier">
+                  <span class="case-zoom-hint" aria-hidden="true">
+                    <Icon name="expand" size={14} />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="windexer-case-stage__tier case-zoom-trigger"
+                  data-lightbox-trigger
+                  data-lightbox-group="case-windexer"
+                  data-lightbox-title="Windexer, Risk Level 5 (Critical)"
+                  data-lightbox-caption="Risk Level 5 status card warning against deleting a critical Windows system component."
+                  aria-label="Inspect full-size screenshot: Windexer Risk Level 5 status card"
+                >
                   <Image
                     src={windexerRiskCritical}
                     alt="Windexer Risk Level 5 status card warning against deleting a critical Windows system component"
@@ -189,7 +221,10 @@ const finextractSyntheticRows = [
                     loading="lazy"
                     decoding="async"
                   />
-                </div>
+                  <span class="case-zoom-hint" aria-hidden="true">
+                    <Icon name="expand" size={14} />
+                  </span>
+                </button>
               </div>
             </div>
             <figcaption class="case-figcaption">
@@ -202,12 +237,44 @@ const finextractSyntheticRows = [
 
     {
       isBotseri && (
-        <section class="container case-visual" aria-label="Botseri documented system architecture">
-          <ArchitectureFlow
-            nodes={detail.architectureNodes}
-            label="Documented Botseri system topology separating WhatsApp messaging, n8n workflows, deterministic Next.js core logic, PostgreSQL, LLM failover gateway, and Google integrations."
-            projectSlug="botseri"
-          />
+        <section class="container case-visual" aria-label={localHero ? 'Botseri dashboard screenshot' : 'Botseri documented system architecture'}>
+          {localHero && heroAsset ? (
+            <figure>
+              <button
+                type="button"
+                class="case-media-frame case-media-frame--wide case-zoom-trigger"
+                data-lightbox-trigger
+                data-lightbox-title="Botseri operations dashboard"
+                data-lightbox-caption={heroAsset.caption ?? heroAsset.altText}
+                data-lightbox-alt={heroAsset.altText}
+                aria-label="Inspect full-size screenshot: Botseri dashboard"
+              >
+                <Image
+                  src={localHero}
+                  alt={heroAsset.altText}
+                  widths={[720, 1120]}
+                  sizes="(max-width: 959px) 100vw, 1120px"
+                  format="webp"
+                  quality={88}
+                  loading="eager"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+                <span class="case-zoom-hint" aria-hidden="true">
+                  <Icon name="expand" size={14} />
+                </span>
+              </button>
+              <figcaption class="case-figcaption">
+                {heroAsset.caption ?? heroAsset.altText}
+              </figcaption>
+            </figure>
+          ) : (
+            <ArchitectureFlow
+              nodes={detail.architectureNodes}
+              label="Documented Botseri system topology separating WhatsApp messaging, n8n workflows, deterministic Next.js core logic, PostgreSQL, LLM failover gateway, and Google integrations."
+              projectSlug="botseri"
+            />
+          )}
         </section>
       )
     }
@@ -216,7 +283,15 @@ const finextractSyntheticRows = [
       isMusicWails && localHero && heroAsset && (
         <section class="container case-visual" aria-label="Music-Wails desktop interface">
           <figure>
-            <div class="case-media-frame case-media-frame--wide">
+            <button
+              type="button"
+              class="case-media-frame case-media-frame--wide case-zoom-trigger"
+              data-lightbox-trigger
+              data-lightbox-title="Music-Wails desktop interface"
+              data-lightbox-caption="Playlist view, track list, and persistent playback controls in the Go and React desktop client."
+              data-lightbox-alt={heroAsset.altText}
+              aria-label="Inspect full-size screenshot: Music-Wails desktop interface"
+            >
               <Image
                 src={localHero}
                 alt={heroAsset.altText}
@@ -228,7 +303,10 @@ const finextractSyntheticRows = [
                 decoding="async"
                 fetchpriority="high"
               />
-            </div>
+              <span class="case-zoom-hint" aria-hidden="true">
+                <Icon name="expand" size={14} />
+              </span>
+            </button>
             <figcaption class="case-figcaption">
               Music-Wails desktop window showing the playlist view, track list, and persistent playback controls.
             </figcaption>
@@ -242,7 +320,15 @@ const finextractSyntheticRows = [
         <section class="container case-visual" aria-label="FinExtract interface and synthetic workflow example">
           <div class="finextract-showcase">
             <figure class="finextract-showcase__gui">
-              <div class="case-media-frame">
+              <button
+                type="button"
+                class="case-media-frame case-zoom-trigger"
+                data-lightbox-trigger
+                data-lightbox-title="FinExtract desktop GUI"
+                data-lightbox-caption="Bank format selector for BNI, Mandiri, OCBC, BRI, and Livin' by Mandiri statements."
+                data-lightbox-alt={heroAsset.altText}
+                aria-label="Inspect full-size screenshot: FinExtract desktop GUI"
+              >
                 <Image
                   src={localHero}
                   alt={heroAsset.altText}
@@ -254,7 +340,10 @@ const finextractSyntheticRows = [
                   decoding="async"
                   fetchpriority="high"
                 />
-              </div>
+                <span class="case-zoom-hint" aria-hidden="true">
+                  <Icon name="expand" size={14} />
+                </span>
+              </button>
               <figcaption class="case-figcaption">
                 Desktop GUI with format selection for BNI, Mandiri, OCBC, BRI, and Livin' by Mandiri statements.
               </figcaption>
@@ -336,7 +425,7 @@ const finextractSyntheticRows = [
             <p>{detail.architectureSummary}</p>
 
             {
-              !isBotseri && (
+              (!isBotseri || Boolean(localHero)) && (
                 <div class="case-diagram-inline">
                   <ArchitectureFlow
                     nodes={detail.architectureNodes}
@@ -404,6 +493,8 @@ const finextractSyntheticRows = [
       </div>
     </nav>
   </article>
+
+  {(isWindexer || Boolean(localHero)) && <MediaLightbox />}
 </BaseLayout>
 
 <style>
@@ -487,10 +578,42 @@ const finextractSyntheticRows = [
 
   .windexer-case-stage__main,
   .windexer-case-stage__tier {
+    display: block;
+    width: 100%;
+    padding: 0;
     border-radius: var(--radius-control);
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.08);
     background-color: #1a1c20;
+    text-align: left;
+  }
+
+  .case-zoom-trigger {
+    position: relative;
+    cursor: zoom-in;
+    width: 100%;
+    text-align: left;
+  }
+
+  .case-zoom-hint {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-control);
+    background-color: rgba(24, 26, 31, 0.72);
+    color: #ffffff;
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
+
+  .case-zoom-trigger:hover .case-zoom-hint,
+  .case-zoom-trigger:focus-visible .case-zoom-hint {
+    opacity: 1;
   }
 
   .windexer-case-stage__main img,
@@ -507,6 +630,8 @@ const finextractSyntheticRows = [
 
   /* Standard clean media framing */
   .case-media-frame {
+    display: block;
+    width: 100%;
     padding: clamp(0.875rem, 2vw, 1.5rem);
     background-color: var(--color-surface-frame);
     border: 1px solid var(--color-border);

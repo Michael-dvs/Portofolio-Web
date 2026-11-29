@@ -1,14 +1,30 @@
 ---
+import { Image } from 'astro:assets';
+import BrandLogo from '@/components/shared/BrandLogo.astro';
 import Icon from '@/components/shared/Icon.astro';
-import type { Innovation } from '@/lib/content/schema';
+import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { normalizeDisplayPunctuation } from '@/lib/content/copyNormalize';
+import type { Innovation, PublicAsset } from '@/lib/content/schema';
 
 interface Props {
   innovations: Innovation[];
+  assets?: PublicAsset[];
 }
 
-const { innovations } = Astro.props;
+const { innovations, assets = [] } = Astro.props;
 const leadAward = innovations[0] ?? null;
 const supportingDelegates = innovations.slice(1);
+
+const leadPhotoAsset = leadAward
+  ? (assets.find(
+      (a) =>
+        a.entityType === 'innovation' &&
+        a.entitySourceKey === leadAward.sourceKey &&
+        (a.purpose === 'award_photo' || a.purpose === 'hero_media' || a.purpose === 'gallery')
+    ) ?? null)
+  : null;
+
+const leadLocalPhoto = leadPhotoAsset ? getLocalImageAsset(leadPhotoAsset.sourceKey) : null;
 
 function formatDelegateDetail(entry: Innovation): string {
   if (entry.sourceKey === 'I-GEMASTIK') {
@@ -30,66 +46,123 @@ function formatDelegateHeading(entry: Innovation): string {
 <section id="awards" class="section section--bordered">
   <div class="container">
     <div class="awards-header">
-      <h2 class="section-title">Research and competitions</h2>
-      <a href="/innovation" class="action-link">
-        <span>All records</span>
-        <Icon name="arrow-right" size={15} />
-      </a>
+      <div>
+        <h2 class="section-title">Research and competitions</h2>
+        <p class="section-intro">
+          First-place AI innovation award and university delegate representation in national computing competitions.
+        </p>
+      </div>
     </div>
 
     {
       leadAward && (
-        <article class="award-lead">
-          <div class="award-lead__meta">
-            <p class="award-lead__outcome">{leadAward.outcomeLabel}</p>
-            <p class="award-lead__details">
-              {leadAward.dateLabel} · {leadAward.organization}
-            </p>
-            <p class="award-lead__details">
-              {leadAward.teamContext}
-              {leadAward.role && ` · ${leadAward.role}`}
-            </p>
-          </div>
-
-          <div class="award-lead__body">
-            <h3 class="award-lead__title">{leadAward.title}</h3>
-            {leadAward.subtitle && <p class="award-lead__subtitle">{leadAward.subtitle}</p>}
-            <p class="award-lead__summary">{leadAward.summary}</p>
-
-            {leadAward.detail && (
-              <div class="award-lead__action">
-                <a href={`/innovation/${leadAward.slug}`} class="action-link">
-                  <span>View {leadAward.title}</span>
-                  <Icon name="arrow-right" size={15} />
-                </a>
+        <article class:list={['award-feature', { 'award-feature--with-media': Boolean(leadLocalPhoto) }]}>
+          <div class="award-feature__content">
+            <div class="award-feature__rank-bar">
+              <div class="award-feature__rank">
+                <Icon name="trophy" size={18} class="award-feature__trophy" />
+                <span>{normalizeDisplayPunctuation(leadAward.outcomeLabel)}</span>
               </div>
-            )}
+              <div class="award-feature__org">
+                <BrandLogo brand="gunadarma" size="sm" />
+                <span>
+                  {leadAward.organization} · {leadAward.dateLabel}
+                </span>
+              </div>
+            </div>
+
+            <div class="award-feature__main">
+              <h3 class="award-feature__title">{leadAward.title}</h3>
+              {leadAward.subtitle && <p class="award-feature__subtitle">{leadAward.subtitle}</p>}
+              <p class="award-feature__summary">{leadAward.summary}</p>
+            </div>
+
+            <dl class="award-feature__facts">
+              <div>
+                <dt>Competition</dt>
+                <dd>{leadAward.eventName}</dd>
+              </div>
+              <div>
+                <dt>Role</dt>
+                <dd>{leadAward.role ?? 'Team contributor'}</dd>
+              </div>
+              <div>
+                <dt>Format</dt>
+                <dd>{leadAward.teamContext}</dd>
+              </div>
+            </dl>
+
+            <div class="award-feature__actions">
+              <a
+                href={leadAward.detail ? `/innovation/${leadAward.slug}` : '/innovation'}
+                class="action-link"
+              >
+                <span>
+                  {leadAward.detail ? `View ${leadAward.title}` : 'Explore Research and Innovation'}
+                </span>
+                <Icon name="arrow-right" size={15} />
+              </a>
+            </div>
           </div>
+
+          {leadLocalPhoto && leadPhotoAsset && (
+            <figure class="award-feature__media">
+              <button
+                type="button"
+                class="award-feature__photo-btn"
+                data-lightbox-trigger
+                data-lightbox-title={leadAward.title}
+                data-lightbox-caption={leadPhotoAsset.caption ?? leadAward.outcomeLabel}
+                data-lightbox-alt={leadPhotoAsset.altText}
+                aria-label={`View full-size competition photograph: ${leadPhotoAsset.altText}`}
+              >
+                <Image
+                  src={leadLocalPhoto}
+                  alt={leadPhotoAsset.altText}
+                  widths={[520, 880]}
+                  sizes="(max-width: 959px) 100vw, 520px"
+                  format="webp"
+                  quality={88}
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="award-feature__zoom-hint" aria-hidden="true">
+                  <Icon name="expand" size={14} />
+                </span>
+              </button>
+              {leadPhotoAsset.caption && (
+                <figcaption class="award-feature__caption">{leadPhotoAsset.caption}</figcaption>
+              )}
+            </figure>
+          )}
         </article>
       )
     }
 
     {
       supportingDelegates.length > 0 && (
-        <ul class="delegate-list" aria-label="University delegate representation">
-          {supportingDelegates.map((entry) => (
-            <li class="delegate-row">
-              <div class="delegate-row__info">
-                <h3 class="delegate-row__title">{formatDelegateHeading(entry)}</h3>
-                <p class="delegate-row__meta">
-                  {entry.teamContext} · {formatDelegateDetail(entry)}
-                </p>
-              </div>
+        <div class="delegates-wrap">
+          <h3 class="delegates-wrap__heading">University delegate selections</h3>
+          <ul class="delegate-list" aria-label="University delegate representation">
+            {supportingDelegates.map((entry) => (
+              <li class="delegate-row">
+                <div class="delegate-row__info">
+                  <h4 class="delegate-row__title">{formatDelegateHeading(entry)}</h4>
+                  <p class="delegate-row__meta">
+                    {entry.teamContext} · {formatDelegateDetail(entry)}
+                  </p>
+                </div>
 
-              {entry.relatedProjectSlug && (
-                <a href={`/projects/${entry.relatedProjectSlug}`} class="action-link delegate-row__link">
-                  <span>View Windexer</span>
-                  <Icon name="arrow-right" size={15} />
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+                {entry.relatedProjectSlug && (
+                  <a href={`/projects/${entry.relatedProjectSlug}`} class="action-link delegate-row__link">
+                    <span>View Windexer</span>
+                    <Icon name="arrow-right" size={15} />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )
     }
   </div>
@@ -99,64 +172,172 @@ function formatDelegateHeading(entry: Innovation): string {
   .awards-header {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-3) var(--space-6);
     margin-bottom: clamp(2rem, 4vw, 3rem);
   }
 
-  .award-lead {
+  /* Distinct editorial showcase for KOMPRES 16 1st Place award */
+  .award-feature {
+    position: relative;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+    padding: clamp(1.5rem, 3.2vw, 2.5rem);
+    overflow: hidden;
+    box-shadow: inset 0 3px 0 0 var(--color-accent);
+  }
+
+  .award-feature--with-media {
     display: grid;
-    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.42fr);
-    gap: var(--space-5) clamp(2rem, 5vw, 4.5rem);
-    padding-block: clamp(1.75rem, 3.5vw, 2.75rem);
-    border-top: 1px solid var(--color-border);
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: clamp(1.75rem, 3.5vw, 3rem);
+    align-items: center;
+  }
+
+  .award-feature__rank-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    padding-bottom: var(--space-5);
     border-bottom: 1px solid var(--color-border);
   }
 
-  .award-lead__outcome {
-    font-size: 1.0625rem;
-    font-weight: 640;
-    line-height: 1.38;
+  .award-feature__rank {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 1rem;
+    font-weight: 660;
+    line-height: 1.35;
     color: var(--color-accent);
   }
 
-  .award-lead__details {
-    margin-top: var(--space-2);
+  .award-feature__trophy {
+    color: var(--color-accent);
+    margin-top: 2px;
+  }
+
+  .award-feature__org {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-text-secondary);
+  }
+
+  .award-feature__main {
+    margin-top: var(--space-6);
+  }
+
+  .award-feature__title {
+    font-size: clamp(1.5rem, 2.5vw, 2.125rem);
+    font-weight: 680;
+    line-height: 1.14;
+    letter-spacing: -0.022em;
+    color: var(--color-text);
+  }
+
+  .award-feature__subtitle {
+    margin-top: var(--space-2);
+    font-size: 1.0625rem;
+    font-weight: 520;
+    color: var(--color-text);
+  }
+
+  .award-feature__summary {
+    margin-top: var(--space-3);
+    font-size: var(--text-body-lg);
+    line-height: 1.66;
+    color: var(--color-text-secondary);
+    max-width: 62ch;
+  }
+
+  .award-feature__facts {
+    margin-top: var(--space-6);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--color-border-subtle);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-6);
+    max-width: 640px;
+  }
+
+  .award-feature__facts dt {
+    font-size: var(--text-caption);
+    font-weight: 560;
     color: var(--color-text-muted);
   }
 
-  .award-lead__title {
-    font-size: clamp(1.375rem, 2.2vw, 1.875rem);
-    font-weight: 660;
-    line-height: 1.18;
-    letter-spacing: -0.02em;
+  .award-feature__facts dd {
+    margin: 2px 0 0;
+    font-size: var(--text-meta);
+    font-weight: 560;
     color: var(--color-text);
   }
 
-  .award-lead__subtitle {
+  .award-feature__actions {
+    margin-top: var(--space-5);
+  }
+
+  .award-feature__photo-btn {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    background-color: var(--color-bg);
+    cursor: zoom-in;
+  }
+
+  .award-feature__photo-btn img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  .award-feature__zoom-hint {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-control);
+    background-color: rgba(24, 26, 31, 0.72);
+    color: #ffffff;
+  }
+
+  .award-feature__caption {
     margin-top: var(--space-2);
-    font-size: 1.03125rem;
-    font-weight: 500;
-    color: var(--color-text);
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
   }
 
-  .award-lead__summary {
-    margin-top: var(--space-3);
-    font-size: var(--text-body);
-    line-height: 1.68;
-    color: var(--color-text-secondary);
-    max-width: 58ch;
+  .delegates-wrap {
+    margin-top: clamp(2rem, 4vw, 3rem);
   }
 
-  .award-lead__action {
-    margin-top: var(--space-4);
+  .delegates-wrap__heading {
+    font-size: var(--text-meta);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-2);
   }
 
   .delegate-list {
     display: flex;
     flex-direction: column;
+    border-top: 1px solid var(--color-border-subtle);
   }
 
   .delegate-row {
@@ -185,10 +366,16 @@ function formatDelegateHeading(entry: Innovation): string {
     flex-shrink: 0;
   }
 
-  @media (max-width: 899px) {
-    .award-lead {
+  @media (max-width: 959px) {
+    .award-feature--with-media {
       grid-template-columns: 1fr;
-      gap: var(--space-4);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .award-feature__facts {
+      grid-template-columns: 1fr;
+      gap: var(--space-3);
     }
   }
 </style>

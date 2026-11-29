@@ -33,7 +33,7 @@ set headline = 'A WhatsApp assistant for business operations'
 where source_key = 'P-BOT';
 
 update public.portfolio_projects
-set headline = 'Desktop music player built with Go and React'
+set headline = 'A desktop music player built with Go and React.'
 where source_key = 'P-MUS';
 
 update public.portfolio_projects

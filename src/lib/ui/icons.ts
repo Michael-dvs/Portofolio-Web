@@ -16,6 +16,28 @@ export type IconName =
   | 'arrow-right'
   | 'arrow-up-right'
   | 'file-check'
+  | 'file-text'
   | 'book-open'
   | 'download'
+  | 'expand'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'chevron-left'
+  | 'chevron-right'
+  | 'x'
   | 'huggingface';
+
+export type TechIconKey =
+  | 'go'
+  | 'python'
+  | 'java'
+  | 'typescript'
+  | 'javascript'
+  | 'react'
+  | 'nextjs'
+  | 'wails'
+  | 'ollama'
+  | 'postgresql'
+  | 'docker'
+  | 'git'
+  | 'n8n';

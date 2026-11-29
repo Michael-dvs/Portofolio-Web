@@ -1,0 +1,106 @@
+---
+import { Image } from 'astro:assets';
+import bniLogoSvg from '@/assets/brands/bni-logo.svg?raw';
+import ibmLogoSvg from '@/assets/brands/ibm-logo.svg?raw';
+import gunadarmaEmblem from '@/assets/brands/gunadarma-emblem.png';
+
+interface Props {
+  brand: 'bni' | 'gunadarma' | 'ibm';
+  size?: 'sm' | 'md' | 'lg';
+  class?: string;
+}
+
+const { brand, size = 'md', class: className } = Astro.props;
+
+// Clean XML headers and ensure explicit responsive SVG attributes without altering brand artwork
+function cleanSvg(raw: string): string {
+  return raw
+    .replace(/<\?xml[\s\S]*?\?>/gi, '')
+    .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<svg\b([^>]*)>/i, (_match, attrs: string) => {
+      const cleaned = attrs
+        .replace(/\s+(?:width|height)="[^"]*"/gi, '')
+        .replace(/\s+class="[^"]*"/gi, '');
+      return `<svg${cleaned} aria-hidden="true" focusable="false">`;
+    })
+    .trim();
+}
+
+const bniSvg = cleanSvg(bniLogoSvg);
+const ibmSvg = cleanSvg(ibmLogoSvg);
+const ugWidths = size === 'sm' ? [28, 56] : size === 'lg' ? [44, 88] : [36, 72];
+---
+
+<span class:list={['brand-mark', `brand-mark--${brand}`, `brand-mark--${size}`, className]} aria-hidden="true">
+  {brand === 'bni' && <Fragment set:html={bniSvg} />}
+  {brand === 'ibm' && <Fragment set:html={ibmSvg} />}
+  {
+    brand === 'gunadarma' && (
+      <Image
+        src={gunadarmaEmblem}
+        alt=""
+        widths={ugWidths}
+        sizes={size === 'sm' ? '28px' : size === 'lg' ? '44px' : '36px'}
+        format="webp"
+        quality={92}
+        loading="lazy"
+        decoding="async"
+        class="brand-mark__img"
+      />
+    )
+  }
+</span>
+
+<style>
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-shrink: 0;
+    line-height: 0;
+  }
+
+  .brand-mark :global(svg) {
+    display: block;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .brand-mark__img {
+    display: block;
+    width: auto;
+    object-fit: contain;
+  }
+
+  /* Calibrated optical heights so marks balance cleanly alongside headings without boxes */
+  .brand-mark--bni.brand-mark--sm :global(svg) {
+    height: 18px;
+  }
+  .brand-mark--bni.brand-mark--md :global(svg) {
+    height: 24px;
+  }
+  .brand-mark--bni.brand-mark--lg :global(svg) {
+    height: 28px;
+  }
+
+  .brand-mark--ibm.brand-mark--sm :global(svg) {
+    height: 16px;
+  }
+  .brand-mark--ibm.brand-mark--md :global(svg) {
+    height: 20px;
+  }
+  .brand-mark--ibm.brand-mark--lg :global(svg) {
+    height: 24px;
+  }
+
+  .brand-mark--gunadarma.brand-mark--sm .brand-mark__img {
+    height: 26px;
+  }
+  .brand-mark--gunadarma.brand-mark--md .brand-mark__img {
+    height: 34px;
+  }
+  .brand-mark--gunadarma.brand-mark--lg .brand-mark__img {
+    height: 44px;
+  }
+</style>

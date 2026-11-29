@@ -192,6 +192,7 @@ export const CredentialSchema = z.object({
   sortOrder: z.number().int().nonnegative(),
   editorialState: EditorialStateSchema,
   previewAssetKey: z.string().min(1).nullable(),
+  pdfAssetKey: z.string().min(1).nullable().optional(),
 });
 
 export const ExpertiseGroupSchema = z.object({
@@ -208,16 +209,36 @@ export const PublicAssetSchema = z.object({
   sourceKey: z.string().min(1),
   bucket: z.string().min(1),
   objectPath: z.string().min(1),
-  kind: z.enum(['portrait', 'project_image', 'cv_pdf', 'certificate', 'og_image']),
+  kind: z.enum([
+    'portrait',
+    'project_image',
+    'cv_pdf',
+    'certificate',
+    'certificate_pdf',
+    'experience_photo',
+    'innovation_photo',
+    'og_image',
+  ]),
   mimeType: z.string().min(1),
   altText: z.string().min(1),
+  caption: z.string().min(1).nullable().optional(),
   width: z.number().int().positive().nullable(),
   height: z.number().int().positive().nullable(),
   approvalState: z.literal('approved'),
   editorialState: z.literal('published'),
-  entityType: z.enum(['profile', 'project', 'innovation', 'credential']),
+  entityType: z.enum(['profile', 'experience', 'project', 'innovation', 'credential']),
   entitySourceKey: z.string().min(1),
-  purpose: z.enum(['hero_portrait', 'public_cv', 'hero_media', 'gallery', 'certificate_preview']),
+  purpose: z.enum([
+    'hero_portrait',
+    'public_cv',
+    'hero_media',
+    'gallery',
+    'experience_photo',
+    'award_photo',
+    'certificate_preview',
+    'certificate_pdf',
+  ]),
+  sortOrder: z.number().int().nonnegative().optional(),
 });
 
 export const ReleaseSchema = z.object({

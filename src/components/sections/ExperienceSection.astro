@@ -1,8 +1,13 @@
 ---
-import type { Experience } from '@/lib/content/schema';
+import { Image } from 'astro:assets';
+import BrandLogo from '@/components/shared/BrandLogo.astro';
+import Icon from '@/components/shared/Icon.astro';
+import { LEPKOM_AUTHENTIC_PHOTOS } from '@/lib/assets/localAssets';
+import type { Experience, PublicAsset } from '@/lib/content/schema';
 
 interface Props {
   experiences: Experience[];
+  assets?: PublicAsset[];
 }
 
 const { experiences } = Astro.props;
@@ -11,8 +16,16 @@ const primaryExperiences = experiences.filter((exp) => !exp.isSupplementary);
 const supplementaryExperiences = experiences.filter((exp) => exp.isSupplementary);
 
 interface OrgGroup {
+  key: 'bni' | 'lepkom' | 'other';
   organization: string;
   roles: Experience[];
+}
+
+function resolveOrgKey(org: string): OrgGroup['key'] {
+  const lower = org.toLowerCase();
+  if (lower.includes('bank negara indonesia') || lower.includes('(bni)')) return 'bni';
+  if (lower.includes('lepkom') || lower.includes('gunadarma')) return 'lepkom';
+  return 'other';
 }
 
 const groupedPrimary: OrgGroup[] = [];
@@ -22,6 +35,7 @@ for (const exp of primaryExperiences) {
     previous.roles.push(exp);
   } else {
     groupedPrimary.push({
+      key: resolveOrgKey(exp.organization),
       organization: exp.organization,
       roles: [exp],
     });
@@ -29,45 +43,105 @@ for (const exp of primaryExperiences) {
 }
 ---
 
-<section id="experience" class="section section--surface section--bordered">
+<section id="experience" class="section section--bordered">
   <div class="container">
-    <h2 class="section-title exp-heading">Experience</h2>
+    <div class="exp-intro">
+      <h2 class="section-title">Experience</h2>
+      <p class="section-intro">
+        Enterprise application support at Bank Negara Indonesia and hands-on technical instruction at Universitas Gunadarma.
+      </p>
+    </div>
 
     <div class="exp-list">
       {
         groupedPrimary.map((group) => (
-          <article class="exp-org">
-            <h3 class="exp-org__name">{group.organization}</h3>
+          <article class:list={['exp-org', `exp-org--${group.key}`]}>
+            <div class="exp-org__identity">
+              {group.key === 'bni' && <BrandLogo brand="bni" size="md" class="exp-org__logo" />}
+              {group.key === 'lepkom' && (
+                <BrandLogo brand="gunadarma" size="md" class="exp-org__logo" />
+              )}
+              <div class="exp-org__heading">
+                <h3 class="exp-org__name">{group.organization}</h3>
+                {group.key === 'bni' && (
+                  <p class="exp-org__context">Enterprise Banking Systems</p>
+                )}
+                {group.key === 'lepkom' && (
+                  <p class="exp-org__context">Informatics Laboratory &amp; Technical Courses</p>
+                )}
+              </div>
+            </div>
 
-            <div class="exp-org__roles">
-              {group.roles.map((role) => (
-                <div class="exp-role">
-                  <div class="exp-role__header">
-                    <h4 class="exp-role__title">{role.role}</h4>
-                    {role.periodLabel && <p class="exp-role__period">{role.periodLabel}</p>}
+            <div class="exp-org__main">
+              <div class="exp-org__roles">
+                {group.roles.map((role) => (
+                  <div class="exp-role">
+                    <div class="exp-role__header">
+                      <h4 class="exp-role__title">{role.role}</h4>
+                      {role.periodLabel && <p class="exp-role__period">{role.periodLabel}</p>}
+                    </div>
+
+                    <p class="exp-role__summary">{role.summary}</p>
+
+                    {role.additionalNote && (
+                      <p class="exp-role__note">
+                        {role.additionalNote}
+                        {role.relatedProjectSlug && (
+                          <>
+                            {' '}
+                            <a href={`/projects/${role.relatedProjectSlug}`} class="exp-inline-link">
+                              Read proof of concept
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    )}
+
+                    {role.focusAreas.length > 0 && (
+                      <p class="exp-focus">{role.focusAreas.slice(0, 6).join(', ')}</p>
+                    )}
                   </div>
+                ))}
+              </div>
 
-                  <p class="exp-role__summary">{role.summary}</p>
-
-                  {role.additionalNote && (
-                    <p class="exp-role__note">
-                      {role.additionalNote}
-                      {role.relatedProjectSlug && (
-                        <>
-                          {' '}
-                          <a href={`/projects/${role.relatedProjectSlug}`} class="exp-inline-link">
-                            Read proof of concept
-                          </a>
-                        </>
-                      )}
-                    </p>
-                  )}
-
-                  {role.focusAreas.length > 0 && (
-                    <p class="exp-focus">{role.focusAreas.slice(0, 5).join(', ')}</p>
-                  )}
+              {group.key === 'lepkom' && LEPKOM_AUTHENTIC_PHOTOS.length > 0 && (
+                <div class="exp-gallery" aria-label="LePKom teaching and laboratory photography">
+                  {LEPKOM_AUTHENTIC_PHOTOS.map((photo) => (
+                    <figure class:list={['exp-photo', `exp-photo--${photo.role}`]}>
+                      <button
+                        type="button"
+                        class="exp-photo__trigger"
+                        data-lightbox-trigger
+                        data-lightbox-group="experience-lepkom"
+                        data-lightbox-title="LePKom, Universitas Gunadarma"
+                        data-lightbox-caption={photo.caption}
+                        data-lightbox-alt={photo.alt}
+                        aria-label={`View full-size photograph: ${photo.caption}`}
+                      >
+                        <Image
+                          src={photo.image}
+                          alt={photo.alt}
+                          widths={photo.role === 'primary' ? [480, 760, 960] : [360, 580, 760]}
+                          sizes={
+                            photo.role === 'primary'
+                              ? '(max-width: 767px) 100vw, 480px'
+                              : '(max-width: 767px) 100vw, 320px'
+                          }
+                          format="webp"
+                          quality={80}
+                          loading="lazy"
+                          decoding="async"
+                          class="exp-photo__img"
+                        />
+                        <span class="exp-photo__hint" aria-hidden="true">
+                          <Icon name="expand" size={14} />
+                        </span>
+                      </button>
+                      <figcaption class="exp-photo__caption">{photo.caption}</figcaption>
+                    </figure>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
           </article>
         ))
@@ -93,8 +167,8 @@ for (const exp of primaryExperiences) {
 </section>
 
 <style>
-  .exp-heading {
-    margin-bottom: clamp(2rem, 4vw, 3rem);
+  .exp-intro {
+    margin-bottom: clamp(2rem, 4vw, 3.25rem);
   }
 
   .exp-list {
@@ -105,23 +179,44 @@ for (const exp of primaryExperiences) {
   .exp-org {
     display: grid;
     grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.48fr);
-    gap: var(--space-5) clamp(2rem, 5vw, 4.5rem);
-    padding-block: clamp(1.75rem, 3.5vw, 2.75rem);
+    gap: var(--space-6) clamp(2rem, 5vw, 4.5rem);
+    padding-block: clamp(2rem, 4vw, 3.25rem);
     border-top: 1px solid var(--color-border);
+    align-items: start;
+  }
+
+  .exp-org__identity {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
   }
 
   .exp-org__name {
     font-size: 1.0625rem;
-    font-weight: 600;
-    line-height: 1.4;
+    font-weight: 620;
+    line-height: 1.38;
     color: var(--color-text);
     max-width: 28ch;
+  }
+
+  .exp-org__context {
+    margin-top: 2px;
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+  }
+
+  .exp-org__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    min-width: 0;
   }
 
   .exp-org__roles {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: var(--space-7);
   }
 
   .exp-role + .exp-role {
@@ -138,14 +233,14 @@ for (const exp of primaryExperiences) {
 
   .exp-role__title {
     font-size: 1.0625rem;
-    font-weight: 600;
+    font-weight: 620;
     line-height: 1.35;
     color: var(--color-text);
   }
 
   .exp-role__period {
     font-size: var(--text-meta);
-    font-weight: 450;
+    font-weight: 480;
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -178,6 +273,88 @@ for (const exp of primaryExperiences) {
     color: var(--color-text-muted);
   }
 
+  /* Asymmetric two-photo editorial strip with matched visual baselines */
+  .exp-gallery {
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.96fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .exp-photo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .exp-photo__trigger {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+    background-color: var(--color-surface-frame);
+    overflow: hidden;
+    cursor: zoom-in;
+    text-align: left;
+  }
+
+  .exp-photo--primary .exp-photo__trigger {
+    aspect-ratio: 4 / 3;
+  }
+
+  .exp-photo--supporting .exp-photo__trigger {
+    aspect-ratio: 40 / 43;
+  }
+
+  .exp-photo__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--duration-normal) var(--ease-standard);
+  }
+
+  .exp-photo--primary .exp-photo__img {
+    object-position: center 45%;
+  }
+
+  .exp-photo--supporting .exp-photo__img {
+    object-position: center 22%;
+  }
+
+  .exp-photo__trigger:hover .exp-photo__img {
+    transform: scale(1.02);
+  }
+
+  .exp-photo__hint {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-control);
+    background-color: rgba(24, 26, 31, 0.72);
+    color: #ffffff;
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
+
+  .exp-photo__trigger:hover .exp-photo__hint,
+  .exp-photo__trigger:focus-visible .exp-photo__hint {
+    opacity: 1;
+  }
+
+  .exp-photo__caption {
+    font-size: var(--text-caption);
+    line-height: 1.48;
+    color: var(--color-text-muted);
+  }
+
   .exp-supplementary {
     padding-top: var(--space-6);
     border-top: 1px solid var(--color-border);
@@ -192,7 +369,7 @@ for (const exp of primaryExperiences) {
 
   .exp-supplementary__heading {
     font-size: var(--text-meta);
-    font-weight: 550;
+    font-weight: 560;
     color: var(--color-text-muted);
   }
 
@@ -214,6 +391,12 @@ for (const exp of primaryExperiences) {
     .exp-org,
     .exp-supplementary__row {
       grid-template-columns: 1fr;
+      gap: var(--space-5);
+    }
+
+    .exp-org__identity {
+      flex-direction: row;
+      align-items: center;
       gap: var(--space-4);
     }
 
@@ -224,6 +407,21 @@ for (const exp of primaryExperiences) {
     .exp-role__header {
       grid-template-columns: 1fr;
       gap: 2px;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .exp-gallery {
+      grid-template-columns: 1fr;
+      gap: var(--space-5);
+    }
+
+    .exp-photo--supporting .exp-photo__trigger {
+      aspect-ratio: 4 / 3;
+    }
+
+    .exp-photo__hint {
+      opacity: 0.85;
     }
   }
 </style>

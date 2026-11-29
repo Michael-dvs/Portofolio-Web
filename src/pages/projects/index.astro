@@ -7,6 +7,7 @@ import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
 import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { refineProjectHeadline } from '@/lib/content/copyNormalize';
 import { getSiteContent } from '@/lib/content/loader';
 import type { Project } from '@/lib/content/schema';
 
@@ -63,7 +64,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
               </p>
 
               <h2 class="archive-lead__title">{leadProject.title}</h2>
-              <p class="archive-item__headline">{leadProject.headline}</p>
+              <p class="archive-item__headline">{refineProjectHeadline(leadProject.headline)}</p>
               <p class="archive-item__desc">{leadProject.shortDescription}</p>
               <p class="archive-stack">{leadProject.stack.join(', ')}</p>
 
@@ -209,7 +210,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                     </p>
 
                     <h2 class="archive-entry__title">{project.title}</h2>
-                    <p class="archive-item__headline">{project.headline}</p>
+                    <p class="archive-item__headline">{refineProjectHeadline(project.headline)}</p>
                     <p class="archive-item__desc">{project.shortDescription}</p>
                     <p class="archive-stack">{project.stack.join(', ')}</p>
 

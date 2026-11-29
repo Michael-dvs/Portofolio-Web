@@ -129,6 +129,58 @@ test.describe('Navigation, keyboard, and interactive behaviors', () => {
     await expect(page).toHaveURL(/\/projects\/windexer$/);
     await expect(page.locator('h1')).toHaveText('Windexer');
   });
+
+  test('media lightbox opens from LePKom photo, navigates gallery, zooms, and restores focus on Escape', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    const firstTrigger = page.locator('[data-lightbox-group="experience-lepkom"]').first();
+    await firstTrigger.scrollIntoViewIfNeeded();
+    await firstTrigger.click();
+
+    const dialog = page.locator('#media-lightbox');
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('[data-lightbox-counter]')).toHaveText('1 / 2');
+
+    await page.locator('[data-lightbox-next]').click();
+    await expect(page.locator('[data-lightbox-counter]')).toHaveText('2 / 2');
+
+    await page.locator('[data-lightbox-zoom-in]').click();
+    await expect(page.locator('[data-lightbox-zoom-label]')).toHaveText('150%');
+
+    await page.screenshot({ path: resolve(ARTIFACT_DIR, 'desktop-1440-lightbox-open.png') });
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(firstTrigger).toBeFocused();
+  });
+
+  test('renders distinct Hugging Face icon, institution marks, and SVG technology icons', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    const githubPath = await page
+      .locator('.hero a[aria-label*="GitHub"] svg path')
+      .first()
+      .getAttribute('d');
+    const hfPath = await page
+      .locator('.hero a[aria-label*="Hugging Face"] svg path')
+      .first()
+      .getAttribute('d');
+    expect(githubPath).toBeTruthy();
+    expect(hfPath).toBeTruthy();
+    expect(hfPath).not.toBe(githubPath);
+
+    // Technical skills render official SVG brand icons with visible names
+    const techItems = page.locator('#expertise .tech-item');
+    expect(await techItems.count()).toBeGreaterThanOrEqual(12);
+    await expect(page.locator('#about h2')).toHaveText('About me');
+    await expect(page.locator('#contact h2')).toHaveText('Get in touch');
+  });
 });
 
 test.describe('Responsive reflow, 200% zoom, and WCAG 2.2 AA axe checks', () => {

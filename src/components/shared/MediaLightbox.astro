@@ -1,0 +1,382 @@
+---
+import Icon from '@/components/shared/Icon.astro';
+---
+
+<dialog
+  id="media-lightbox"
+  class="media-lightbox"
+  aria-labelledby="media-lightbox-title"
+  aria-modal="true"
+>
+  <div class="media-lightbox__surface">
+    <div class="media-lightbox__header">
+      <div class="media-lightbox__meta">
+        <h2 id="media-lightbox-title" class="media-lightbox__title"></h2>
+        <p id="media-lightbox-caption" class="media-lightbox__caption"></p>
+      </div>
+
+      <div class="media-lightbox__controls">
+        <button
+          type="button"
+          class="lightbox-icon-btn"
+          data-lightbox-zoom-out
+          aria-label="Zoom out"
+          title="Zoom out"
+        >
+          <Icon name="zoom-out" size={18} />
+        </button>
+        <span class="lightbox-zoom-label" data-lightbox-zoom-label aria-live="polite">100%</span>
+        <button
+          type="button"
+          class="lightbox-icon-btn"
+          data-lightbox-zoom-in
+          aria-label="Zoom in"
+          title="Zoom in"
+        >
+          <Icon name="zoom-in" size={18} />
+        </button>
+        <button
+          type="button"
+          class="btn-secondary lightbox-close-btn"
+          data-lightbox-close
+          aria-label="Close preview"
+        >
+          <Icon name="x" size={16} />
+          <span>Close</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="media-lightbox__stage" data-lightbox-stage>
+      <img id="media-lightbox-img" class="media-lightbox__img" alt="" decoding="async" />
+    </div>
+
+    <div class="media-lightbox__footer" data-lightbox-nav hidden>
+      <button type="button" class="btn-secondary" data-lightbox-prev>
+        <Icon name="chevron-left" size={16} />
+        <span>Previous</span>
+      </button>
+      <span class="lightbox-counter" data-lightbox-counter aria-live="polite"></span>
+      <button type="button" class="btn-secondary" data-lightbox-next>
+        <span>Next</span>
+        <Icon name="chevron-right" size={16} />
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  function initMediaLightbox(): void {
+    const dialog = document.getElementById('media-lightbox') as HTMLDialogElement | null;
+    if (!dialog || dialog.dataset.bound === 'true') return;
+    dialog.dataset.bound = 'true';
+
+    const titleEl = document.getElementById('media-lightbox-title');
+    const captionEl = document.getElementById('media-lightbox-caption');
+    const imgEl = document.getElementById('media-lightbox-img') as HTMLImageElement | null;
+    const stageEl = dialog.querySelector<HTMLElement>('[data-lightbox-stage]');
+    const closeBtn = dialog.querySelector<HTMLButtonElement>('[data-lightbox-close]');
+    const zoomInBtn = dialog.querySelector<HTMLButtonElement>('[data-lightbox-zoom-in]');
+    const zoomOutBtn = dialog.querySelector<HTMLButtonElement>('[data-lightbox-zoom-out]');
+    const zoomLabel = dialog.querySelector<HTMLElement>('[data-lightbox-zoom-label]');
+    const navBar = dialog.querySelector<HTMLElement>('[data-lightbox-nav]');
+    const prevBtn = dialog.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
+    const nextBtn = dialog.querySelector<HTMLButtonElement>('[data-lightbox-next]');
+    const counterEl = dialog.querySelector<HTMLElement>('[data-lightbox-counter]');
+
+    if (!titleEl || !captionEl || !imgEl || !stageEl) return;
+
+    let activeGroup: HTMLButtonElement[] = [];
+    let currentIndex = 0;
+    let zoomLevel = 1;
+    let lastTrigger: HTMLElement | null = null;
+
+    const applyZoom = (level: number): void => {
+      zoomLevel = Math.min(2.5, Math.max(1, Number(level.toFixed(2))));
+      if (zoomLevel === 1) {
+        imgEl.style.width = '';
+        imgEl.style.maxWidth = '100%';
+        stageEl.classList.remove('is-zoomed');
+      } else {
+        imgEl.style.maxWidth = 'none';
+        imgEl.style.width = `${Math.round(zoomLevel * 100)}%`;
+        stageEl.classList.add('is-zoomed');
+      }
+      if (zoomLabel) zoomLabel.textContent = `${Math.round(zoomLevel * 100)}%`;
+      if (zoomOutBtn) zoomOutBtn.disabled = zoomLevel <= 1;
+      if (zoomInBtn) zoomInBtn.disabled = zoomLevel >= 2.5;
+    };
+
+    const renderTrigger = (trigger: HTMLButtonElement): void => {
+      const nestedImg = trigger.querySelector<HTMLImageElement>('img');
+      const src = trigger.dataset.lightboxSrc || nestedImg?.currentSrc || nestedImg?.src || '';
+      const alt = trigger.dataset.lightboxAlt || nestedImg?.alt || '';
+      const title = trigger.dataset.lightboxTitle || alt || 'Image preview';
+      const caption = trigger.dataset.lightboxCaption || '';
+
+      titleEl.textContent = title;
+      captionEl.textContent = caption;
+      captionEl.hidden = caption.length === 0;
+      imgEl.src = src;
+      imgEl.alt = alt;
+      stageEl.scrollTop = 0;
+      stageEl.scrollLeft = 0;
+      applyZoom(1);
+
+      if (navBar && counterEl && prevBtn && nextBtn) {
+        const hasMultiple = activeGroup.length > 1;
+        navBar.hidden = !hasMultiple;
+        if (hasMultiple) {
+          counterEl.textContent = `${currentIndex + 1} / ${activeGroup.length}`;
+          prevBtn.disabled = currentIndex === 0;
+          nextBtn.disabled = currentIndex === activeGroup.length - 1;
+        }
+      }
+    };
+
+    document.addEventListener('click', (event) => {
+      const target = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-lightbox-trigger]');
+      if (!target) return;
+
+      lastTrigger = target;
+      const groupName = target.dataset.lightboxGroup;
+      if (groupName) {
+        activeGroup = Array.from(
+          document.querySelectorAll<HTMLButtonElement>(`[data-lightbox-trigger][data-lightbox-group="${CSS.escape(groupName)}"]`)
+        );
+        currentIndex = Math.max(0, activeGroup.indexOf(target));
+      } else {
+        activeGroup = [target];
+        currentIndex = 0;
+      }
+
+      renderTrigger(target);
+      dialog.showModal();
+      closeBtn?.focus();
+    });
+
+    const renderAtIndex = (index: number): void => {
+      const nextTrigger = activeGroup[index];
+      if (!nextTrigger) return;
+      currentIndex = index;
+      renderTrigger(nextTrigger);
+    };
+
+    zoomInBtn?.addEventListener('click', () => applyZoom(zoomLevel + 0.5));
+    zoomOutBtn?.addEventListener('click', () => applyZoom(zoomLevel - 0.5));
+    prevBtn?.addEventListener('click', () => {
+      if (currentIndex > 0) renderAtIndex(currentIndex - 1);
+    });
+    nextBtn?.addEventListener('click', () => {
+      if (currentIndex < activeGroup.length - 1) renderAtIndex(currentIndex + 1);
+    });
+
+    closeBtn?.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) {
+        dialog.close();
+      }
+    });
+
+    dialog.addEventListener('keydown', (event) => {
+      if (!dialog.open) return;
+      if (event.key === 'ArrowLeft' && currentIndex > 0) {
+        event.preventDefault();
+        renderAtIndex(currentIndex - 1);
+      } else if (event.key === 'ArrowRight' && currentIndex < activeGroup.length - 1) {
+        event.preventDefault();
+        renderAtIndex(currentIndex + 1);
+      } else if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        applyZoom(zoomLevel + 0.5);
+      } else if (event.key === '-') {
+        event.preventDefault();
+        applyZoom(zoomLevel - 0.5);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        applyZoom(1);
+      }
+    });
+
+    dialog.addEventListener('close', () => {
+      applyZoom(1);
+      if (lastTrigger && document.contains(lastTrigger)) {
+        lastTrigger.focus();
+      }
+    });
+  }
+
+  initMediaLightbox();
+</script>
+
+<style>
+  .media-lightbox {
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-dialog);
+    width: min(94vw, 1120px);
+    max-width: min(94vw, 1120px);
+    max-height: 92dvh;
+    background-color: var(--color-bg);
+    box-shadow: var(--shadow-overlay);
+    overflow: hidden;
+  }
+
+  .media-lightbox::backdrop {
+    background-color: rgba(15, 23, 42, 0.58);
+  }
+
+  .media-lightbox__surface {
+    display: flex;
+    flex-direction: column;
+    max-height: 92dvh;
+  }
+
+  .media-lightbox__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--color-border-subtle);
+    background-color: var(--color-bg);
+  }
+
+  .media-lightbox__meta {
+    min-width: 0;
+    flex: 1 1 240px;
+  }
+
+  .media-lightbox__title {
+    font-size: 1rem;
+    font-weight: 620;
+    line-height: 1.35;
+    color: var(--color-text);
+  }
+
+  .media-lightbox__caption {
+    margin-top: 2px;
+    font-size: var(--text-caption);
+    line-height: 1.45;
+    color: var(--color-text-muted);
+  }
+
+  .media-lightbox__controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
+  }
+
+  .lightbox-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background-color: var(--color-bg);
+    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+
+  .lightbox-icon-btn:hover:not(:disabled) {
+    background-color: var(--color-accent-soft);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .lightbox-icon-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .lightbox-zoom-label {
+    min-width: 3.25rem;
+    text-align: center;
+    font-size: var(--text-caption);
+    font-weight: 550;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lightbox-close-btn {
+    padding-inline: 0.875rem;
+  }
+
+  .media-lightbox__stage {
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: var(--space-4);
+    background-color: var(--color-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+  }
+
+  .media-lightbox__stage.is-zoomed {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .media-lightbox__img {
+    max-width: 100%;
+    max-height: calc(92dvh - 150px);
+    width: auto;
+    height: auto;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-bg);
+  }
+
+  .media-lightbox__stage.is-zoomed .media-lightbox__img {
+    max-height: none;
+  }
+
+  .media-lightbox__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-5);
+    border-top: 1px solid var(--color-border-subtle);
+    background-color: var(--color-bg);
+  }
+
+  .media-lightbox__footer[hidden] {
+    display: none;
+  }
+
+  .lightbox-counter {
+    font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 639px) {
+    .media-lightbox {
+      width: 96vw;
+      max-width: 96vw;
+    }
+
+    .media-lightbox__header {
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .lightbox-zoom-label {
+      display: none;
+    }
+
+    .media-lightbox__stage {
+      padding: var(--space-3);
+    }
+  }
+</style>

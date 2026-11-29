@@ -1,5 +1,6 @@
 ---
 import Icon from '@/components/shared/Icon.astro';
+import { refineSectionHeading } from '@/lib/content/copyNormalize';
 import type { Profile } from '@/lib/content/schema';
 
 interface Props {
@@ -9,12 +10,13 @@ interface Props {
 
 const { profile, publicCvUrl } = Astro.props;
 const externalSocials = profile.verifiedSocialLinks.filter((l) => l.platform !== 'email');
+const contactHeading = refineSectionHeading(profile.contact.heading);
 ---
 
 <section id="contact" class="section section--bordered">
   <div class="container contact-layout">
     <div class="contact-layout__lead">
-      <h2 class="section-title contact-title">{profile.contact.heading}</h2>
+      <h2 class="section-title contact-title">{contactHeading}</h2>
       <p class="contact-invitation">{profile.contact.invitation}</p>
     </div>
 

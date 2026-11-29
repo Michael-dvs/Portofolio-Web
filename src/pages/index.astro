@@ -8,6 +8,8 @@ import ExpertiseSection from '@/components/sections/ExpertiseSection.astro';
 import AwardsSection from '@/components/sections/AwardsSection.astro';
 import EducationCredentialsSection from '@/components/sections/EducationCredentialsSection.astro';
 import ContactSection from '@/components/sections/ContactSection.astro';
+import MediaLightbox from '@/components/shared/MediaLightbox.astro';
+import CertificateViewer from '@/components/credentials/CertificateViewer.astro';
 import { getSiteContent } from '@/lib/content/loader';
 
 const content = await getSiteContent();
@@ -15,6 +17,10 @@ const portraitAsset =
   content.assets.find(
     (asset) => asset.entityType === 'profile' && asset.purpose === 'hero_portrait'
   ) ?? null;
+
+const hasHomeCertPreview = content.credentials.some(
+  (cred) => cred.featuredOnHome && cred.previewAssetKey !== null
+);
 ---
 
 <BaseLayout
@@ -25,10 +31,16 @@ const portraitAsset =
 >
   <HeroSection profile={content.profile} portraitAsset={portraitAsset} />
   <AboutSection profile={content.profile} />
-  <ExperienceSection experiences={content.experiences} />
+  <ExperienceSection experiences={content.experiences} assets={content.assets} />
   <SelectedWorkSection projects={content.featuredProjects} assets={content.assets} />
   <ExpertiseSection groups={content.expertise} projects={content.projects} />
-  <AwardsSection innovations={content.innovations} />
-  <EducationCredentialsSection profile={content.profile} credentials={content.credentials} />
+  <AwardsSection innovations={content.innovations} assets={content.assets} />
+  <EducationCredentialsSection
+    profile={content.profile}
+    credentials={content.credentials}
+    assets={content.assets}
+  />
   <ContactSection profile={content.profile} publicCvUrl={content.publicCvUrl} />
+  <MediaLightbox />
+  {hasHomeCertPreview && <CertificateViewer />}
 </BaseLayout>
