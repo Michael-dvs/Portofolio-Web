@@ -85,7 +85,7 @@ function formatBytes(bytes: number | null | undefined): string {
                   <div class="adm-hint" style="margin-top:4px;">{asset.original_filename || asset.source_key}</div>
                 </div>
               ) : asset.preview_url ? (
-                <img src={asset.preview_url} alt={asset.alt_text} loading="lazy" />
+                <img src={asset.preview_url} alt={asset.alt_text} data-kind={asset.kind} loading="lazy" />
               ) : (
                 <span class="adm-hint">Preview unavailable</span>
               )}
@@ -117,9 +117,20 @@ function formatBytes(bytes: number | null | undefined): string {
                 {asset.storage_visibility === 'private' && (
                   <button type="button" class="adm-btn adm-btn--primary adm-btn--sm promote-asset-btn">Publish asset</button>
                 )}
-                <button type="button" class="adm-btn adm-btn--danger adm-btn--sm delete-asset-btn">
-                  {refCount > 0 ? 'In use' : 'Archive'}
-                </button>
+                {refCount > 0 ? (
+                  <button
+                    type="button"
+                    class="adm-btn adm-btn--secondary adm-btn--sm delete-asset-btn"
+                    disabled
+                    title="Unlink from referenced records before archiving"
+                  >
+                    In use ({refCount})
+                  </button>
+                ) : (
+                  <button type="button" class="adm-btn adm-btn--danger adm-btn--sm delete-asset-btn">
+                    Archive
+                  </button>
+                )}
               </div>
             </div>
           </article>

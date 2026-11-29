@@ -25,19 +25,46 @@ function applyPrivateSecurityHeaders(response: Response): Response {
   return response;
 }
 
+function getAllowedRequestOrigins(request: Request): Set<string> {
+  const allowed = new Set<string>();
+  const parsedUrl = new URL(request.url);
+  allowed.add(parsedUrl.origin);
+
+  const rawHost = (
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    ''
+  )
+    .split(',')[0]!
+    .trim();
+
+  if (rawHost && /^[a-z0-9.\-:\[\]]+$/i.test(rawHost)) {
+    const rawProto = (
+      request.headers.get('x-forwarded-proto') ||
+      parsedUrl.protocol.replace(':', '')
+    )
+      .split(',')[0]!
+      .trim()
+      .toLowerCase();
+    const proto = rawProto === 'https' ? 'https' : 'http';
+    allowed.add(`${proto}://${rawHost}`);
+  }
+  return allowed;
+}
+
 function isSameOriginMutation(request: Request): boolean {
   const method = request.method.toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
 
-  const targetOrigin = new URL(request.url).origin;
+  const allowedOrigins = getAllowedRequestOrigins(request);
   const origin = request.headers.get('origin');
   if (origin) {
-    return origin === targetOrigin;
+    return allowedOrigins.has(origin);
   }
   const referer = request.headers.get('referer');
   if (referer) {
     try {
-      return new URL(referer).origin === targetOrigin;
+      return allowedOrigins.has(new URL(referer).origin);
     } catch {
       return false;
     }
@@ -64,8 +91,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.supabase = null;
   context.locals.authError = null;
 
-  // CSRF / Origin enforcement on all state-changing admin endpoints
-  if (isAdminApi && !isSameOriginMutation(context.request)) {
+  // CSRF / Origin enforcement on all state-changing admin routes & endpoints
+  if ((isAdminApi || isAdminPage) && !isSameOriginMutation(context.request)) {
     return applyPrivateSecurityHeaders(
       new Response(JSON.stringify({ error: 'Cross-origin administrative requests are forbidden.' }), {
         status: 403,

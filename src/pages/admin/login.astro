@@ -29,7 +29,7 @@ const authError = Astro.locals.authError ?? null;
         </p>
 
         {authError && (
-          <div class="adm-alert adm-alert--error" role="alert">
+          <div id="login-server-error" class="adm-alert adm-alert--error" role="alert">
             {authError}
           </div>
         )}
@@ -111,6 +111,8 @@ const authError = Astro.locals.authError ?? null;
       let cooldownTimer: number | null = null;
 
       function setFeedback(message: string, kind: 'info' | 'success' | 'error') {
+        const serverErr = document.getElementById('login-server-error');
+        if (serverErr) serverErr.hidden = true;
         if (!feedback) return;
         feedback.textContent = message;
         feedback.className = `adm-alert adm-alert--${kind}`;

@@ -45,12 +45,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
       const ownerEmail = getAuthorizedOwnerEmail();
       if (email !== ownerEmail) {
-        cookies.set(TEST_ADMIN_COOKIE, 'non-admin', {
-          path: '/',
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: false,
-        });
+        cookies.delete(TEST_ADMIN_COOKIE, { path: '/' });
         return jsonResponse(
           { error: 'This account is not authorized to administer this portfolio.', code: 'FORBIDDEN' },
           403

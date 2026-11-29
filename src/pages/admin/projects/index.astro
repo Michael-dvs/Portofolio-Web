@@ -10,6 +10,19 @@ const { items, drafts } = await listProjects({
   supabase: Astro.locals.supabase,
 });
 const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
+
+function formatState(state: string): string {
+  switch (state) {
+    case 'published':
+      return 'Published';
+    case 'ready_for_review':
+      return 'Ready for review';
+    case 'archived':
+      return 'Archived';
+    default:
+      return 'Draft';
+  }
+}
 ---
 
 <AdminLayout
@@ -71,14 +84,14 @@ const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
                   <td>{proj.featured_rank ? `#${proj.featured_rank}` : 'Archive only'}</td>
                   <td>
                     <span class={`adm-status adm-status--${proj.editorial_state === 'ready_for_review' ? 'review' : proj.editorial_state}`}>
-                      {proj.editorial_state}
+                      {formatState(proj.editorial_state)}
                     </span>
                     {hasDraft && <span class="adm-status adm-status--pending" style="margin-left:4px;">Draft edit</span>}
                   </td>
                   <td>
                     {proj.detail ? (
                       <span class={`adm-status adm-status--${proj.detail.editorial_state === 'ready_for_review' ? 'review' : proj.detail.editorial_state}`}>
-                        {proj.detail.editorial_state}
+                        {formatState(proj.detail.editorial_state)}
                       </span>
                     ) : (
                       <span class="adm-hint">Summary only</span>

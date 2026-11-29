@@ -41,6 +41,7 @@ const meta = buildPageMeta({ title, description, pathname, noindex });
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body id="top">
+    <slot name="top-bar" />
     <a class="skip-link" href="#main-content">Skip to content</a>
     <SiteHeader
       wordmark={content.profile.wordmark}

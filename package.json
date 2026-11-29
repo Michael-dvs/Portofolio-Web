@@ -6,8 +6,10 @@
   "description": "Michael Aristyo Rahadiyan — Engineering Portfolio (Software Engineering, Applied AI, System Reliability)",
   "scripts": {
     "dev": "CONTENT_SOURCE=fixture astro dev",
+    "dev:cms": "CONTENT_SOURCE=fixture ADMIN_TEST_MODE=true astro dev",
     "dev:supabase": "CONTENT_SOURCE=supabase astro dev",
     "build": "astro build",
+    "build:node": "ASTRO_ADAPTER=node astro build",
     "build:fixture": "CONTENT_SOURCE=fixture ALLOW_FIXTURE_BUILD=true astro build",
     "preview": "astro preview",
     "check": "astro check && tsc --noEmit",

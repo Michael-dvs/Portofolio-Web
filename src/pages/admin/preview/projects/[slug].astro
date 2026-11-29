@@ -27,18 +27,6 @@ const heroAsset = content.assets.find(
 );
 ---
 
-<div class="cms-preview-bar" role="region" aria-label="Private preview controls">
-  <div class="cms-preview-bar__inner">
-    <span>
-      <strong>Private Case Study Preview</strong> · /projects/{project.slug} · {pendingDraftCount} pending draft(s)
-    </span>
-    <div style="display:flex;gap:0.875rem;align-items:center;">
-      <a href={`/admin/projects/${project.id}`} style="color:#e2e8f0;text-decoration:underline;">Back to editor</a>
-      <a href="/admin/publishing" style="padding:0.35rem 0.75rem;border-radius:6px;background:#22396f;color:#fff;text-decoration:none;font-weight:600;">Publishing</a>
-    </div>
-  </div>
-</div>
-
 <BaseLayout
   content={content}
   title={`[Preview] ${detail?.seo.title ?? project.title}`}
@@ -46,6 +34,17 @@ const heroAsset = content.assets.find(
   pathname={`/projects/${project.slug}`}
   noindex={true}
 >
+  <div slot="top-bar" class="cms-preview-bar" role="region" aria-label="Private preview controls">
+    <div class="cms-preview-bar__inner">
+      <span>
+        <strong>Private Case Study Preview</strong> · /projects/{project.slug} · {pendingDraftCount} pending draft(s)
+      </span>
+      <div style="display:flex;gap:0.875rem;align-items:center;">
+        <a href={`/admin/projects/${project.id}`} style="color:#e2e8f0;text-decoration:underline;">Back to editor</a>
+        <a href="/admin/publishing" style="padding:0.35rem 0.75rem;border-radius:6px;background:#22396f;color:#fff;text-decoration:none;font-weight:600;">Publishing</a>
+      </div>
+    </div>
+  </div>
   <article style="padding-bottom:4rem;">
     <header class="page-header">
       <div class="container">

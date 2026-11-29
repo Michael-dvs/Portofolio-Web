@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AdminSessionContext } from '@/env';
 import type { Database, Json } from '@/lib/supabase/database.types';
 import { buildStoragePublicUrl } from '@/lib/supabase/server';
+import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import { assemblePublicSiteContent } from '@/lib/content/loader';
 import type { RawContentDataset } from '@/lib/content/fixture';
 import type { PublicAsset, PublicSiteContent } from '@/lib/content/schema';
@@ -118,7 +119,7 @@ async function createRevisionSnapshot(
       entity_id: params.entityId,
       source_key: params.sourceKey,
       revision_number: params.revisionNumber,
-      snapshot: params.snapshot,
+      snapshot: structuredClone(params.snapshot),
       change_summary: params.changeSummary,
       created_by: ctx.admin.userId,
       created_at: new Date().toISOString(),
@@ -167,7 +168,7 @@ async function upsertWorkingDraft(
       (d) => d.entity_type === params.entityType && d.entity_id === params.entityId
     );
     if (existing) {
-      existing.payload = params.payload;
+      existing.payload = structuredClone(params.payload);
       existing.base_version = params.baseVersion;
       existing.status = status;
       existing.updated_by = ctx.admin.userId;
@@ -179,7 +180,7 @@ async function upsertWorkingDraft(
       entity_type: params.entityType,
       entity_id: params.entityId,
       source_key: params.sourceKey,
-      payload: params.payload,
+      payload: structuredClone(params.payload),
       base_version: params.baseVersion,
       status,
       updated_by: ctx.admin.userId,
@@ -2411,11 +2412,15 @@ export async function buildPrivatePreviewContent(
       const asset = store.assets.find((a) => a.id === link.asset_id && !a.archived_at);
       if (!asset) continue;
       const blob = store.blobData.get(asset.id);
+      const local = getLocalImageAsset(asset.source_key);
       previewAssets.push({
         sourceKey: asset.source_key,
         bucket: asset.public_bucket ?? asset.bucket,
         objectPath: asset.public_object_path ?? asset.object_path,
-        publicUrl: blob?.dataUri ?? buildStoragePublicUrl(asset.public_bucket ?? asset.bucket, asset.public_object_path ?? asset.object_path),
+        publicUrl:
+          blob?.dataUri ??
+          local?.src ??
+          buildStoragePublicUrl(asset.public_bucket ?? asset.bucket, asset.public_object_path ?? asset.object_path),
         kind: asset.kind as PublicAsset['kind'],
         mimeType: asset.mime_type,
         altText: asset.alt_text,

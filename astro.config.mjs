@@ -15,6 +15,12 @@ export default defineConfig({
         }),
   trailingSlash: 'never',
   ...(siteUrl ? { site: siteUrl } : {}),
+  // Astro's default checkOrigin compares against static `site` and rejects multipart/DELETE on
+  // Vercel preview URLs & localhost. Stricter same-origin CSRF enforcement (all methods & content
+  // types, respecting Host/x-forwarded-host) is handled in src/middleware.ts.
+  security: {
+    checkOrigin: false,
+  },
   build: {
     format: 'directory',
     inlineStylesheets: 'auto',

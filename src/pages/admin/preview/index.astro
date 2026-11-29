@@ -40,18 +40,6 @@ const hasHomeCertPreview = content.credentials.some(
 );
 ---
 
-<div class="cms-preview-bar" role="region" aria-label="Private preview controls">
-  <div class="cms-preview-bar__inner">
-    <span class="cms-preview-bar__label">
-      <strong>Private Preview</strong> · {pendingDraftCount} pending draft(s) overlaid (not publicly indexed)
-    </span>
-    <div class="cms-preview-bar__actions">
-      <a href="/admin" class="cms-preview-bar__link">Back to CMS</a>
-      <a href="/admin/publishing" class="cms-preview-bar__btn">Go to Publishing</a>
-    </div>
-  </div>
-</div>
-
 <BaseLayout
   content={content}
   title={`[Preview] ${content.profile.seo.title}`}
@@ -59,6 +47,17 @@ const hasHomeCertPreview = content.credentials.some(
   pathname="/"
   noindex={true}
 >
+  <div slot="top-bar" class="cms-preview-bar" role="region" aria-label="Private preview controls">
+    <div class="cms-preview-bar__inner">
+      <span class="cms-preview-bar__label">
+        <strong>Private Preview</strong> · {pendingDraftCount} pending draft(s) overlaid (not publicly indexed)
+      </span>
+      <div class="cms-preview-bar__actions">
+        <a href="/admin" class="cms-preview-bar__link">Back to CMS</a>
+        <a href="/admin/publishing" class="cms-preview-bar__btn">Go to Publishing</a>
+      </div>
+    </div>
+  </div>
   <HeroSection profile={content.profile} portraitAsset={portraitAsset} />
   {vis.about && <AboutSection profile={content.profile} />}
   {vis.experience && <ExperienceSection experiences={content.experiences} assets={content.assets} />}

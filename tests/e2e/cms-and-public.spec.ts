@@ -1,0 +1,296 @@
+import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { mkdirSync } from 'node:fs';
+import sharp from 'sharp';
+
+const SHOT_DIR = 'artifacts/cms-audit/after';
+mkdirSync(SHOT_DIR, { recursive: true });
+
+test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Regression', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  test('1. Unauthenticated security gates, CSRF protection, and login/OTP edge cases', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Unauthenticated direct access to /admin and nested routes redirects to /admin/login with no-store & noindex
+    const unauthAdmin = await request.get('/admin', { maxRedirects: 0 });
+    expect(unauthAdmin.status()).toBe(302);
+    expect(unauthAdmin.headers()['location']).toContain('/admin/login');
+    expect(unauthAdmin.headers()['cache-control']).toContain('no-store');
+    expect(unauthAdmin.headers()['x-robots-tag']).toContain('noindex');
+
+    const unauthNested = await request.get('/admin/projects', { maxRedirects: 0 });
+    expect(unauthNested.status()).toBe(302);
+    expect(unauthNested.headers()['location']).toContain('/admin/login?next=%2Fadmin%2Fprojects');
+
+    // Direct API calls without session return 401
+    const unauthApi = await request.get('/api/admin/overview');
+    expect(unauthApi.status()).toBe(401);
+
+    const unauthWrite = await request.post('/api/admin/projects', {
+      data: { title: 'Unauthorized' },
+      headers: { Origin: baseURL! },
+    });
+    expect(unauthWrite.status()).toBe(401);
+
+    // Cross-origin CSRF mutation rejected with 403
+    const csrfRes = await request.post('/api/admin/auth/request-otp', {
+      data: { email: '23.michaelaristio@gmail.com' },
+      headers: { Origin: 'https://evil-attacker.example' },
+    });
+    expect(csrfRes.status()).toBe(403);
+
+    // Load login page & capture screenshot
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/admin/login', { waitUntil: 'networkidle' });
+    await page.screenshot({ path: `${SHOT_DIR}/01-login-desktop.png`, fullPage: true });
+
+    // Accessibility check on login page
+    const loginAxe = await new AxeBuilder({ page }).analyze();
+    expect(loginAxe.violations).toEqual([]);
+
+    // Request OTP for unauthorized email -> generic message, then verify fails with 403
+    await page.fill('#admin-email', 'stranger@example.com');
+    await page.click('#send-code-btn');
+    await expect(page.locator('#otp-verify-form')).toBeVisible();
+    await page.fill('#admin-otp', '123456');
+    await page.click('#verify-code-btn');
+    await expect(page.locator('#login-feedback')).toContainText(/not authorized/i);
+
+    // Now test authorized owner email: wrong OTP -> 401, expired OTP -> 401, cooldown -> 429
+    await page.goto('/admin/login', { waitUntil: 'networkidle' });
+    await page.fill('#admin-email', '23.michaelaristio@gmail.com');
+    await page.click('#send-code-btn');
+    await expect(page.locator('#otp-verify-form')).toBeVisible();
+    await page.screenshot({ path: `${SHOT_DIR}/02-otp-verify-desktop.png`, fullPage: true });
+
+    // Resend immediately blocked by cooldown
+    const cooldownRes = await request.post('/api/admin/auth/request-otp', {
+      data: { email: '23.michaelaristio@gmail.com' },
+      headers: { Origin: baseURL! },
+    });
+    expect(cooldownRes.status()).toBe(429);
+
+    // Invalid OTP
+    await page.fill('#admin-otp', '999999');
+    await page.click('#verify-code-btn');
+    await expect(page.locator('#login-feedback')).toContainText(/Invalid verification code/i);
+
+    // Expired OTP
+    await page.fill('#admin-otp', '000000');
+    await page.click('#verify-code-btn');
+    await expect(page.locator('#login-feedback')).toContainText(/expired/i);
+
+    // Valid OTP logs into /admin
+    await page.fill('#admin-otp', '123456');
+    await page.click('#verify-code-btn');
+    await page.waitForURL('**/admin');
+    await expect(page.locator('h1')).toHaveText('Overview');
+  });
+
+  test('2. Full CMS desktop & mobile workflows, CRUD, media library, private preview, and publishing', async ({
+    page,
+    baseURL,
+  }) => {
+    const consoleErrors: string[] = [];
+    const failedUrls: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const loc = msg.location()?.url ? ` (${msg.location().url})` : '';
+        consoleErrors.push(`${msg.text()}${loc}`);
+      }
+    });
+    page.on('response', (res) => {
+      if (res.status() >= 400 && !res.url().includes('/api/admin/profile')) {
+        failedUrls.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    // Sign in cleanly via OTP API inside browser context
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/admin/login', { waitUntil: 'networkidle' });
+    const loginRes = await page.request.post('/api/admin/auth/verify-otp', {
+      data: { email: '23.michaelaristio@gmail.com', token: '123456', next: '/admin' },
+      headers: { Origin: baseURL! },
+    });
+    expect(loginRes.status()).toBe(200);
+
+    // Overview
+    await page.goto('/admin', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toHaveText('Overview');
+    await page.screenshot({ path: `${SHOT_DIR}/03-overview-desktop.png`, fullPage: true });
+    const overviewAxe = await new AxeBuilder({ page }).analyze();
+    expect(overviewAxe.violations).toEqual([]);
+
+    // Singleton profile delete forbidden (405)
+    const delProfile = await page.request.delete('/api/admin/profile', {
+      headers: { Origin: baseURL! },
+    });
+    expect(delProfile.status()).toBe(405);
+
+    // Profile editor -> save working draft
+    await page.goto('/admin/profile', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toHaveText('Profile & Homepage');
+    await page.fill('#pf-aboutHeading', 'Engineering with quiet precision.');
+    await page.click('#save-profile-draft-btn');
+    await expect(page.locator('#profile-feedback')).toContainText(/draft saved/i);
+    await page.screenshot({ path: `${SHOT_DIR}/04-profile-desktop.png`, fullPage: false });
+
+    // Experience editor
+    await page.goto('/admin/experience', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toHaveText('Experience');
+    await page.click('.edit-exp-btn >> nth=0');
+    await expect(page.locator('#exp-editor-panel')).toBeVisible();
+    await page.screenshot({ path: `${SHOT_DIR}/05-experience-desktop.png`, fullPage: true });
+
+    // Projects list + Project Case Study editor + Media Picker
+    await page.goto('/admin/projects', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toHaveText('Projects & Case Studies');
+    await page.screenshot({ path: `${SHOT_DIR}/06-projects-list-desktop.png`, fullPage: true });
+
+    await page.click('a:has-text("Edit") >> nth=0');
+    await page.waitForURL('**/admin/projects/**');
+    await page.screenshot({ path: `${SHOT_DIR}/07-project-editor-desktop.png`, fullPage: false });
+
+    // Open Media Picker from Project Editor
+    await page.click('#pick-proj-hero');
+    await expect(page.locator('#cms-media-picker')).toBeVisible();
+    await expect(page.locator('#cms-media-picker .adm-media-card').first()).toBeVisible();
+    await page.screenshot({ path: `${SHOT_DIR}/08-media-picker-desktop.png`, fullPage: false });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#cms-media-picker')).not.toBeVisible();
+
+    // Technical Skills editor
+    await page.goto('/admin/skills', { waitUntil: 'networkidle' });
+    await page.click('.edit-skill-btn >> nth=0');
+    await expect(page.locator('#skill-editor-panel')).toBeVisible();
+    await page.screenshot({ path: `${SHOT_DIR}/09-skills-desktop.png`, fullPage: true });
+
+    // Research & Awards + Education + Credentials
+    await page.goto('/admin/innovation', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toHaveText('Research & Awards');
+
+    await page.goto('/admin/education', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toHaveText('Education');
+
+    await page.goto('/admin/credentials', { waitUntil: 'networkidle' });
+    await page.click('.edit-cred-btn >> nth=0');
+    await expect(page.locator('#cred-editor-panel')).toBeVisible();
+    await page.screenshot({ path: `${SHOT_DIR}/10-credentials-desktop.png`, fullPage: true });
+
+    // Media Library + Upload dialog + Real PNG upload
+    await page.goto('/admin/media', { waitUntil: 'networkidle' });
+    await page.screenshot({ path: `${SHOT_DIR}/11-media-library-desktop.png`, fullPage: true });
+
+    await page.click('#open-upload-dialog');
+    await expect(page.locator('#upload-dialog')).toBeVisible();
+    await page.screenshot({ path: `${SHOT_DIR}/12-upload-dialog-desktop.png`, fullPage: false });
+
+    const validPng = await sharp({
+      create: { width: 160, height: 100, channels: 4, background: { r: 34, g: 57, b: 111, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+
+    await page.setInputFiles('#upload-files-input', {
+      name: 'cms-test-capture.png',
+      mimeType: 'image/png',
+      buffer: validPng,
+    });
+    await page.fill('#up-altText', 'Automated test screenshot capture');
+    await page.click('#upload-submit-btn');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#media-library-grid')).toContainText('Automated test screenshot capture');
+
+    // Private Preview renders pending profile draft using actual public components
+    await page.goto('/admin/preview', { waitUntil: 'networkidle' });
+    await expect(page.locator('.cms-preview-bar')).toContainText('Private Preview');
+    await expect(page.locator('#about')).toContainText('Engineering with quiet precision.');
+    await page.screenshot({ path: `${SHOT_DIR}/13-private-preview-desktop.png`, fullPage: false });
+
+    // Publishing Center: verify pending draft is listed, publish it, verify revision history appears
+    await page.goto('/admin/publishing', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toHaveText('Publishing');
+    await expect(page.locator('#pending-drafts-heading')).toContainText('1');
+    await page.screenshot({ path: `${SHOT_DIR}/14-publishing-desktop.png`, fullPage: true });
+
+    page.on('dialog', (d) => d.accept());
+    await page.fill('#pub-summary', 'Playwright verified release');
+    await page.click('#publish-submit-btn');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('body')).toContainText('Playwright verified release');
+
+    // Settings & Audit Log
+    await page.goto('/admin/settings', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toHaveText('Settings');
+    await page.screenshot({ path: `${SHOT_DIR}/15-settings-desktop.png`, fullPage: true });
+
+    // Mobile Ergonomics (390px) — zero horizontal overflow & working drawer
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin', { waitUntil: 'networkidle' });
+    const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(hasOverflow).toBe(false);
+    await page.screenshot({ path: `${SHOT_DIR}/16-overview-mobile-390.png`, fullPage: true });
+
+    await page.click('#admin-menu-open');
+    await expect(page.locator('#admin-sidebar')).toHaveClass(/is-open/);
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: `${SHOT_DIR}/17-mobile-drawer-390.png`, fullPage: false });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#admin-sidebar')).not.toHaveClass(/is-open/);
+
+    await page.goto('/admin/projects', { waitUntil: 'networkidle' });
+    await page.screenshot({ path: `${SHOT_DIR}/18-projects-mobile-390.png`, fullPage: true });
+
+    await page.goto('/admin/media', { waitUntil: 'networkidle' });
+    await page.screenshot({ path: `${SHOT_DIR}/19-media-mobile-390.png`, fullPage: true });
+
+    // Logout terminates session and re-protects /admin
+    const logoutRes = await page.request.post('/api/admin/auth/logout', {
+      headers: { Origin: baseURL! },
+    });
+    expect(logoutRes.status()).toBe(200);
+    const afterLogout = await page.request.get('/admin', { maxRedirects: 0 });
+    expect(afterLogout.status()).toBe(302);
+
+    expect(failedUrls).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('3. Public portfolio visual regression capture & zero admin leakage', async ({ page, request }) => {
+    for (const vp of [
+      { name: 'desktop-1440', width: 1440, height: 900 },
+      { name: 'mobile-390', width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/', { waitUntil: 'networkidle' });
+
+      // Zero /admin links anywhere in public DOM
+      const adminLinks = await page.locator('a[href^="/admin"]').count();
+      expect(adminLinks).toBe(0);
+
+      // Zero horizontal overflow
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+      expect(overflow).toBe(false);
+
+      await page.screenshot({ path: `${SHOT_DIR}/public-home-${vp.name}.png`, fullPage: false });
+      await page.screenshot({ path: `${SHOT_DIR}/public-home-${vp.name}-full.png`, fullPage: true });
+
+      await page.goto('/projects', { waitUntil: 'networkidle' });
+      expect(await page.locator('a[href^="/admin"]').count()).toBe(0);
+      await page.screenshot({ path: `${SHOT_DIR}/public-projects-${vp.name}.png`, fullPage: false });
+    }
+
+    // Sitemap excludes /admin
+    const sitemapRes = await request.get('/sitemap.xml');
+    expect(sitemapRes.status()).toBe(200);
+    const xml = await sitemapRes.text();
+    expect(xml).not.toContain('/admin');
+
+    // Real 404 on unknown route
+    const notFound = await request.get('/nonexistent-route-xyz');
+    expect(notFound.status()).toBe(404);
+  });
+});
