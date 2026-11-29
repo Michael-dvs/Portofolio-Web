@@ -6,6 +6,7 @@ export const ALLOWED_UPLOAD_MIMES = [
   'image/png',
   'image/webp',
   'image/avif',
+  'image/svg+xml',
   'application/pdf',
 ] as const;
 
@@ -13,6 +14,7 @@ export type AllowedUploadMime = (typeof ALLOWED_UPLOAD_MIMES)[number];
 
 export const PRIVATE_MAX_BYTES = 15 * 1024 * 1024; // 15 MiB
 export const PUBLIC_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB
+export const SVG_MAX_BYTES = 512 * 1024; // 512 KiB for vector icons/logos
 
 export interface ValidatedUploadFile {
   detectedMime: AllowedUploadMime;
@@ -91,9 +93,134 @@ export function mimeToExtension(mime: AllowedUploadMime): string {
       return 'webp';
     case 'image/avif':
       return 'avif';
+    case 'image/svg+xml':
+      return 'svg';
     case 'application/pdf':
       return 'pdf';
   }
+}
+
+export interface SanitizedSvgResult {
+  buffer: Buffer;
+  width: number | null;
+  height: number | null;
+}
+
+/**
+ * Strictly validate and sanitize uploaded SVG icons/logos.
+ * Rejects any script, event handler, foreignObject, external reference, XXE/DOCTYPE,
+ * data URI, or active/embedded content. Uploaded SVGs are always delivered via <img>,
+ * never injected inline into HTML.
+ */
+export function validateAndSanitizeSvg(inputBuffer: Buffer): SanitizedSvgResult {
+  if (inputBuffer.length === 0) {
+    throw new Error('Uploaded SVG file is empty.');
+  }
+  if (inputBuffer.length > SVG_MAX_BYTES) {
+    throw new Error('SVG icon/logo exceeds the 512 KB size limit.');
+  }
+  if (inputBuffer.includes(0)) {
+    throw new Error('SVG file contains invalid binary null bytes.');
+  }
+
+  let raw = inputBuffer.toString('utf8').replace(/^\uFEFF/, '').trim();
+
+  // Reject DOCTYPE / ENTITY / processing instructions like xml-stylesheet before stripping
+  if (/<!\s*doctype\b/i.test(raw) || /<!\s*entity\b/i.test(raw) || /<\?\s*xml-stylesheet\b/i.test(raw)) {
+    throw new Error('Unsafe SVG rejected: DOCTYPE, XML entities, and external stylesheets are not permitted.');
+  }
+
+  // Strip XML declaration and comments cleanly
+  raw = raw
+    .replace(/^\s*<\?xml\b[^?]*\?>\s*/i, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .trim();
+
+  if (!/^<svg\b/i.test(raw) || !/<\/svg>\s*$/i.test(raw)) {
+    throw new Error('Invalid SVG document: file must contain a single root <svg> element.');
+  }
+
+  // Reject disallowed executable, embedded, or active SVG/HTML elements
+  const forbiddenElementPattern =
+    /<\s*(script|foreignobject|iframe|object|embed|applet|meta|link|base|form|input|button|textarea|audio|video|handler|set|animate|animatemotion|animatetransform|discard)\b/i;
+  if (forbiddenElementPattern.test(raw)) {
+    throw new Error(
+      'Unsafe SVG rejected: scripts, foreignObject, animations, and embedded active elements are not permitted.'
+    );
+  }
+
+  // Reject inline event handlers (onload=, onclick=, onerror=, etc.)
+  if (/\s+on[a-z0-9_-]+\s*=/i.test(raw)) {
+    throw new Error('Unsafe SVG rejected: inline event handler attributes are not permitted.');
+  }
+
+  // Reject dangerous URI schemes and CSS expressions
+  if (/(javascript|vbscript|data)\s*:/i.test(raw)) {
+    throw new Error('Unsafe SVG rejected: javascript:, vbscript:, and data: URIs are not permitted.');
+  }
+  if (/@import\b|expression\s*\(|behavior\s*:|-moz-binding\s*:/i.test(raw)) {
+    throw new Error('Unsafe SVG rejected: dynamic CSS rules and @import are not permitted.');
+  }
+
+  // Reject external href / xlink:href (allow only internal #id fragment refs)
+  const hrefMatches = raw.matchAll(/\b(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi);
+  for (const match of hrefMatches) {
+    const val = (match[1] ?? match[2] ?? '').trim();
+    if (val && !val.startsWith('#')) {
+      throw new Error('Unsafe SVG rejected: external href references are not permitted.');
+    }
+  }
+
+  // Reject external url(...) references (allow only internal url(#id))
+  const urlMatches = raw.matchAll(/url\(\s*['"]?([^)'"]+)['"]?\s*\)/gi);
+  for (const match of urlMatches) {
+    const val = (match[1] ?? '').trim();
+    if (val && !val.startsWith('#')) {
+      throw new Error('Unsafe SVG rejected: external url() references are not permitted.');
+    }
+  }
+
+  // Ensure standard SVG namespace is present so browsers render <img src="...svg"> reliably
+  const openTagMatch = raw.match(/^<svg\b[^>]*>/i);
+  if (!openTagMatch) {
+    throw new Error('Invalid SVG root element.');
+  }
+  const openTag = openTagMatch[0];
+  let sanitized = raw;
+  if (!/\bxmlns\s*=/i.test(openTag)) {
+    sanitized = openTag.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"') + raw.slice(openTag.length);
+  }
+
+  // Extract dimensions from viewBox or numeric width/height attributes
+  let width: number | null = null;
+  let height: number | null = null;
+  const vbMatch = openTag.match(/\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+[\s,]+[-+]?\d*\.?\d+[\s,]+(\d*\.?\d+)[\s,]+(\d*\.?\d+)\s*["']/i);
+  if (vbMatch) {
+    const vbW = Math.round(Number(vbMatch[1]));
+    const vbH = Math.round(Number(vbMatch[2]));
+    if (Number.isFinite(vbW) && vbW > 0 && Number.isFinite(vbH) && vbH > 0) {
+      width = vbW;
+      height = vbH;
+    }
+  }
+  if (!width || !height) {
+    const wMatch = openTag.match(/\bwidth\s*=\s*["']\s*(\d+(?:\.\d+)?)(?:px)?\s*["']/i);
+    const hMatch = openTag.match(/\bheight\s*=\s*["']\s*(\d+(?:\.\d+)?)(?:px)?\s*["']/i);
+    if (wMatch && hMatch) {
+      const w = Math.round(Number(wMatch[1]));
+      const h = Math.round(Number(hMatch[1]));
+      if (w > 0 && h > 0) {
+        width = w;
+        height = h;
+      }
+    }
+  }
+
+  return {
+    buffer: Buffer.from(sanitized, 'utf8'),
+    width,
+    height,
+  };
 }
 
 export function sanitizeBaseFilename(originalName: string): string {
@@ -126,7 +253,8 @@ export async function validateAndProcessUpload(
   inputBuffer: Buffer,
   originalFilename: string,
   claimedMime: string | null,
-  maxBytes = PRIVATE_MAX_BYTES
+  maxBytes = PRIVATE_MAX_BYTES,
+  options?: { allowSvg?: boolean }
 ): Promise<ValidatedUploadFile> {
   if (inputBuffer.length === 0) {
     throw new Error('Uploaded file is empty.');
@@ -136,21 +264,68 @@ export async function validateAndProcessUpload(
     throw new Error(`File exceeds the ${limitMb} MB size limit.`);
   }
 
-  // Explicitly block SVG/HTML/script signatures even if renamed
-  const headText = inputBuffer.subarray(0, 256).toString('utf8').trimStart().toLowerCase();
+  const headText = inputBuffer
+    .subarray(0, 512)
+    .toString('utf8')
+    .replace(/^\uFEFF/, '')
+    .trimStart()
+    .toLowerCase();
+
+  // Always block HTML and raw scripts
   if (
-    headText.startsWith('<svg') ||
-    headText.startsWith('<?xml') ||
     headText.startsWith('<!doctype html') ||
     headText.startsWith('<html') ||
     headText.startsWith('<script')
   ) {
-    throw new Error('SVG, XML, HTML, and script uploads are not permitted through the media uploader.');
+    throw new Error('HTML and script uploads are not permitted.');
+  }
+
+  // Handle SVG uploads (strictly sanitized, only when allowSvg is enabled for icons/logos)
+  const looksLikeSvg =
+    headText.startsWith('<svg') ||
+    (headText.startsWith('<?xml') && inputBuffer.subarray(0, 2048).toString('utf8').toLowerCase().includes('<svg'));
+
+  if (looksLikeSvg) {
+    if (!options?.allowSvg) {
+      throw new Error(
+        'SVG uploads are only permitted for icon and logo assets. Select an icon or logo category to upload a sanitized SVG.'
+      );
+    }
+    if (claimedMime && claimedMime !== 'application/octet-stream') {
+      const normalizedClaim = claimedMime.toLowerCase().split(';')[0]?.trim();
+      if (normalizedClaim !== 'image/svg+xml') {
+        throw new Error(
+          `File content (image/svg+xml) does not match declared MIME type (${normalizedClaim}).`
+        );
+      }
+    }
+    const sanitized = validateAndSanitizeSvg(inputBuffer);
+    const safeBase = sanitizeBaseFilename(originalFilename);
+    const checksum = createHash('sha256').update(sanitized.buffer).digest('hex');
+    return {
+      detectedMime: 'image/svg+xml',
+      extension: 'svg',
+      buffer: sanitized.buffer,
+      sizeBytes: sanitized.buffer.length,
+      checksum,
+      width: sanitized.width,
+      height: sanitized.height,
+      safeFilename: `${safeBase}.svg`,
+      isImage: true,
+    };
+  }
+
+  if (headText.startsWith('<?xml')) {
+    throw new Error('Non-SVG XML uploads are not permitted.');
   }
 
   const detectedMime = detectMimeFromMagicBytes(inputBuffer);
   if (!detectedMime) {
-    throw new Error('Unsupported or unrecognized file format. Allowed formats: JPEG, PNG, WebP, AVIF, PDF.');
+    throw new Error(
+      options?.allowSvg
+        ? 'Unsupported or unrecognized file format. Allowed formats: SVG (sanitized), PNG, WebP, AVIF, JPEG.'
+        : 'Unsupported or unrecognized file format. Allowed formats: JPEG, PNG, WebP, AVIF, PDF.'
+    );
   }
 
   if (claimedMime && claimedMime !== 'application/octet-stream') {
@@ -232,6 +407,17 @@ export async function optimizeForPublicDelivery(
   if (detectedMime === 'application/pdf') {
     const checksum = createHash('sha256').update(inputBuffer).digest('hex');
     return { buffer: inputBuffer, mime: 'application/pdf', extension: 'pdf', checksum };
+  }
+
+  if (detectedMime === 'image/svg+xml') {
+    const sanitized = validateAndSanitizeSvg(inputBuffer);
+    const checksum = createHash('sha256').update(sanitized.buffer).digest('hex');
+    return {
+      buffer: sanitized.buffer,
+      mime: 'image/svg+xml',
+      extension: 'svg',
+      checksum,
+    };
   }
 
   const outBuffer = await sharp(inputBuffer)

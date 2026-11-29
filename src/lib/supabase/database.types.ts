@@ -369,11 +369,13 @@ export type Database = {
           alt_text: string
           approval_state: string
           archived_at: string | null
+          attribution_url: string | null
           bucket: string
           caption: string | null
           category: string
           checksum: string | null
           created_at: string
+          display_name: string | null
           editorial_state: string
           file_size_bytes: number | null
           height: number | null
@@ -395,11 +397,13 @@ export type Database = {
           alt_text: string
           approval_state?: string
           archived_at?: string | null
+          attribution_url?: string | null
           bucket: string
           caption?: string | null
           category?: string
           checksum?: string | null
           created_at?: string
+          display_name?: string | null
           editorial_state?: string
           file_size_bytes?: number | null
           height?: number | null
@@ -421,11 +425,13 @@ export type Database = {
           alt_text?: string
           approval_state?: string
           archived_at?: string | null
+          attribution_url?: string | null
           bucket?: string
           caption?: string | null
           category?: string
           checksum?: string | null
           created_at?: string
+          display_name?: string | null
           editorial_state?: string
           file_size_bytes?: number | null
           height?: number | null

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createBuildSupabaseClient } from '../supabase/client';
 import { getSanitizedFixtureDataset, type RawContentDataset } from './fixture';
-import { PublicSiteContentSchema, type PublicAsset, type PublicSiteContent } from './schema';
+import { PublicSiteContentSchema, type PublicAsset, type PublicSiteContent, type RegistryAsset } from './schema';
 
 function readEnv(key: string): string | undefined {
   const fromProcess = process.env[key]?.trim();
@@ -144,6 +144,7 @@ export function assemblePublicSiteContent(
     credentials: publishedCredentials,
     expertise: publishedExpertise,
     assets: approvedAssets,
+    registryAssets: dataset.registryAssets ?? [],
     publicCvUrl: resolvePublicCvUrl(approvedAssets),
   };
 
@@ -176,6 +177,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     credentialsRes,
     expertiseRes,
     assetLinksRes,
+    registryAssetsRes,
   ] = await Promise.all([
     client
       .from('portfolio_profile')
@@ -247,6 +249,16 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       .eq('editorial_state', 'published')
       .order('sort_order', { ascending: true })
       .limit(60),
+    client
+      .from('portfolio_assets')
+      .select(
+        'source_key, category, kind, mime_type, alt_text, width, height, bucket, object_path, public_bucket, public_object_path, approval_state, editorial_state, storage_visibility'
+      )
+      .eq('editorial_state', 'published')
+      .eq('approval_state', 'approved')
+      .eq('storage_visibility', 'public')
+      .in('kind', ['tech_icon', 'functional_icon', 'institution_logo', 'company_logo', 'issuer_logo', 'brand_asset'])
+      .limit(200),
   ]);
 
   const errors = [
@@ -259,6 +271,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     credentialsRes.error,
     expertiseRes.error,
     assetLinksRes.error,
+    registryAssetsRes.error,
   ].filter(Boolean);
 
   if (errors.length > 0 || !profileRes.data) {
@@ -496,6 +509,28 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       editorialState: row.editorial_state as RawContentDataset['expertise'][number]['editorialState'],
     })),
     assets: mappedAssets,
+    registryAssets: (registryAssetsRes.data ?? []).map((row) => {
+      const effectiveBucket = row.public_bucket ?? row.bucket;
+      const effectivePath = row.public_object_path ?? row.object_path;
+      const supabaseBase = readEnv('SUPABASE_URL')?.replace(/\/+$/, '');
+      const publicUrl = supabaseBase
+        ? `${supabaseBase}/storage/v1/object/public/${encodeURIComponent(effectiveBucket)}/${effectivePath
+            .split('/')
+            .map((seg: string) => encodeURIComponent(seg))
+            .join('/')}`
+        : null;
+      return {
+        sourceKey: row.source_key,
+        displayName: (row as unknown as { display_name?: string | null }).display_name ?? null,
+        category: row.category,
+        kind: row.kind as RegistryAsset['kind'],
+        mimeType: row.mime_type,
+        altText: row.alt_text,
+        publicUrl,
+        width: row.width,
+        height: row.height,
+      };
+    }),
   };
 }
 

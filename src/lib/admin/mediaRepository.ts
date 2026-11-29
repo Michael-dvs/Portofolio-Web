@@ -20,12 +20,161 @@ import {
   AssetLinkReorderSchema,
   AssetUpdateSchema,
   ASSET_KINDS,
+  CUSTOM_ASSET_REF_REGEX,
   MEDIA_CATEGORIES,
+  REGISTRY_ASSET_KINDS,
   generateSourceKey,
 } from './validation';
 
 const PRIVATE_BUCKET = 'portfolio-private';
 const PUBLIC_BUCKET = 'portfolio-public';
+
+function isSvgEligibleAsset(category: string, kind: string): boolean {
+  return (
+    category === 'icons' ||
+    category === 'logos' ||
+    (REGISTRY_ASSET_KINDS as readonly string[]).includes(kind)
+  );
+}
+
+function extractCustomAssetKey(ref: unknown): string | null {
+  if (typeof ref !== 'string') return null;
+  const trimmed = ref.trim();
+  if (!CUSTOM_ASSET_REF_REGEX.test(trimmed)) return null;
+  return trimmed.slice('asset:'.length);
+}
+
+async function collectDynamicAssetReferences(
+  ctx: RepoContext
+): Promise<Map<string, AdminAssetLinkRecord[]>> {
+  const bySourceKey = new Map<string, AdminAssetLinkRecord[]>();
+  const addRef = (
+    assetSourceKey: string,
+    entityType: string,
+    entitySourceKey: string,
+    purpose: string,
+    editorialState: string
+  ) => {
+    const arr = bySourceKey.get(assetSourceKey) ?? [];
+    if (
+      arr.some(
+        (r) =>
+          r.entity_type === entityType &&
+          r.entity_source_key === entitySourceKey &&
+          r.purpose === purpose
+      )
+    ) {
+      return;
+    }
+    arr.push({
+      id: `ref:${entityType}:${entitySourceKey}:${purpose}:${assetSourceKey}`,
+      asset_id: '',
+      entity_type: entityType,
+      entity_source_key: entitySourceKey,
+      purpose,
+      sort_order: 0,
+      editorial_state: editorialState,
+    });
+    bySourceKey.set(assetSourceKey, arr);
+  };
+
+  if (ctx.admin.isTestMode) {
+    const store = getTestStore();
+    for (const exp of store.experiences) {
+      if (exp.archived_at) continue;
+      const key = extractCustomAssetKey(exp.institution_logo_key);
+      if (key) addRef(key, 'experience', exp.source_key, 'institution_logo', exp.editorial_state);
+    }
+    for (const sk of store.expertise) {
+      if (sk.archived_at) continue;
+      for (const [skillName, iconRef] of Object.entries(sk.skill_icons ?? {})) {
+        const key = extractCustomAssetKey(iconRef);
+        if (key) addRef(key, 'expertise', `${sk.source_key} (${skillName})`, 'skill_icon', sk.editorial_state);
+      }
+    }
+    const eduLogo = extractCustomAssetKey((store.profile.education as { logoKey?: string | null })?.logoKey);
+    if (eduLogo) addRef(eduLogo, 'profile', 'education', 'education_logo', 'published');
+    const pwLogo = extractCustomAssetKey((store.profile.pathway_summary as { logoKey?: string | null })?.logoKey);
+    if (pwLogo) addRef(pwLogo, 'profile', 'pathway', 'pathway_logo', 'published');
+
+    for (const draft of store.drafts) {
+      const p = draft.payload as Record<string, unknown>;
+      if (draft.entity_type === 'experience') {
+        const key = extractCustomAssetKey(p.institution_logo_key);
+        if (key) addRef(key, 'experience', draft.source_key, 'institution_logo', 'draft');
+      } else if (draft.entity_type === 'expertise' && p.skill_icons && typeof p.skill_icons === 'object') {
+        for (const [skillName, iconRef] of Object.entries(p.skill_icons as Record<string, unknown>)) {
+          const key = extractCustomAssetKey(iconRef);
+          if (key) addRef(key, 'expertise', `${draft.source_key} (${skillName})`, 'skill_icon', 'draft');
+        }
+      } else if (draft.entity_type === 'profile') {
+        const dEdu = extractCustomAssetKey((p.education as { logoKey?: string | null } | undefined)?.logoKey);
+        if (dEdu) addRef(dEdu, 'profile', 'education', 'education_logo', 'draft');
+        const dPw = extractCustomAssetKey((p.pathway_summary as { logoKey?: string | null } | undefined)?.logoKey);
+        if (dPw) addRef(dPw, 'profile', 'pathway', 'pathway_logo', 'draft');
+      }
+    }
+    return bySourceKey;
+  }
+
+  const supabase = requireSupabase(ctx);
+  const [expRes, skillRes, profRes, draftRes] = await Promise.all([
+    supabase
+      .from('portfolio_experiences')
+      .select('source_key, institution_logo_key, editorial_state, archived_at'),
+    supabase
+      .from('portfolio_expertise')
+      .select('source_key, skill_icons, editorial_state, archived_at'),
+    supabase
+      .from('portfolio_profile')
+      .select('education, pathway_summary')
+      .eq('source_key', 'primary')
+      .maybeSingle(),
+    supabase
+      .from('portfolio_drafts')
+      .select('entity_type, source_key, payload')
+      .in('entity_type', ['experience', 'expertise', 'profile']),
+  ]);
+
+  for (const exp of expRes.data ?? []) {
+    if (exp.archived_at) continue;
+    const key = extractCustomAssetKey(exp.institution_logo_key);
+    if (key) addRef(key, 'experience', exp.source_key, 'institution_logo', exp.editorial_state);
+  }
+  for (const sk of skillRes.data ?? []) {
+    if (sk.archived_at) continue;
+    const icons = (sk.skill_icons ?? {}) as Record<string, unknown>;
+    for (const [skillName, iconRef] of Object.entries(icons)) {
+      const key = extractCustomAssetKey(iconRef);
+      if (key) addRef(key, 'expertise', `${sk.source_key} (${skillName})`, 'skill_icon', sk.editorial_state);
+    }
+  }
+  if (profRes.data) {
+    const eduLogo = extractCustomAssetKey((profRes.data.education as { logoKey?: string | null } | null)?.logoKey);
+    if (eduLogo) addRef(eduLogo, 'profile', 'education', 'education_logo', 'published');
+    const pwLogo = extractCustomAssetKey((profRes.data.pathway_summary as { logoKey?: string | null } | null)?.logoKey);
+    if (pwLogo) addRef(pwLogo, 'profile', 'pathway', 'pathway_logo', 'published');
+  }
+  for (const draft of draftRes.data ?? []) {
+    const p = (draft.payload ?? {}) as Record<string, unknown>;
+    if (draft.entity_type === 'experience') {
+      const key = extractCustomAssetKey(p.institution_logo_key);
+      if (key) addRef(key, 'experience', draft.source_key, 'institution_logo', 'draft');
+    } else if (draft.entity_type === 'expertise' && p.skill_icons && typeof p.skill_icons === 'object') {
+      for (const [skillName, iconRef] of Object.entries(p.skill_icons as Record<string, unknown>)) {
+        const key = extractCustomAssetKey(iconRef);
+        if (key) addRef(key, 'expertise', `${draft.source_key} (${skillName})`, 'skill_icon', 'draft');
+      }
+    } else if (draft.entity_type === 'profile') {
+      const dEdu = extractCustomAssetKey((p.education as { logoKey?: string | null } | undefined)?.logoKey);
+      if (dEdu) addRef(dEdu, 'profile', 'education', 'education_logo', 'draft');
+      const dPw = extractCustomAssetKey((p.pathway_summary as { logoKey?: string | null } | undefined)?.logoKey);
+      if (dPw) addRef(dPw, 'profile', 'pathway', 'pathway_logo', 'draft');
+    }
+  }
+
+  return bySourceKey;
+}
 
 function requireSupabase(ctx: RepoContext): SupabaseClient<Database> {
   if (!ctx.supabase) {
@@ -36,10 +185,11 @@ function requireSupabase(ctx: RepoContext): SupabaseClient<Database> {
 
 export async function listMediaAssets(
   ctx: RepoContext,
-  filters?: { category?: string; search?: string; includeArchived?: boolean }
+  filters?: { category?: string; kinds?: string[]; search?: string; includeArchived?: boolean }
 ): Promise<AdminAssetRecord[]> {
   let assets: AdminAssetRecord[] = [];
   let links: AdminAssetLinkRecord[] = [];
+  const dynamicRefsBySourceKey = await collectDynamicAssetReferences(ctx);
 
   if (ctx.admin.isTestMode) {
     const store = getTestStore();
@@ -68,9 +218,10 @@ export async function listMediaAssets(
   for (const asset of assets) {
     if (!filters?.includeArchived && asset.archived_at) continue;
     if (filters?.category && filters.category !== 'all' && asset.category !== filters.category) continue;
+    if (filters?.kinds && filters.kinds.length > 0 && !filters.kinds.includes(asset.kind)) continue;
     if (filters?.search) {
       const q = filters.search.toLowerCase();
-      const hay = `${asset.source_key} ${asset.alt_text} ${asset.caption ?? ''} ${asset.original_filename ?? ''} ${asset.category}`.toLowerCase();
+      const hay = `${asset.source_key} ${asset.display_name ?? ''} ${asset.alt_text} ${asset.caption ?? ''} ${asset.original_filename ?? ''} ${asset.category} ${asset.kind}`.toLowerCase();
       if (!hay.includes(q)) continue;
     }
 
@@ -96,10 +247,16 @@ export async function listMediaAssets(
       );
     }
 
+    const directLinks = linksByAsset.get(asset.id) ?? [];
+    const dynamicRefs = (dynamicRefsBySourceKey.get(asset.source_key) ?? []).map((r) => ({
+      ...r,
+      asset_id: asset.id,
+    }));
+
     enriched.push({
       ...asset,
       preview_url: previewUrl,
-      references: linksByAsset.get(asset.id) ?? [],
+      references: [...directLinks, ...dynamicRefs],
     });
   }
 
@@ -114,8 +271,10 @@ export async function uploadPrivateMedia(
     claimedMime: string | null;
     category: string;
     kind: string;
+    displayName?: string | null;
     altText: string;
     caption?: string | null;
+    attributionUrl?: string | null;
     replaceAssetId?: string | null;
   }
 ): Promise<AdminAssetRecord> {
@@ -125,8 +284,14 @@ export async function uploadPrivateMedia(
   if (!ASSET_KINDS.includes(params.kind as (typeof ASSET_KINDS)[number])) {
     throw new CmsHttpError(400, 'INVALID_KIND', 'Unsupported asset kind.');
   }
-  if (!params.altText.trim()) {
-    throw new CmsHttpError(400, 'VALIDATION_ERROR', 'Alt text is required for every uploaded asset.');
+  const cleanAlt = params.altText.trim() || params.displayName?.trim() || '';
+  if (!cleanAlt) {
+    throw new CmsHttpError(400, 'VALIDATION_ERROR', 'Alt text or display name is required for every uploaded asset.');
+  }
+  const cleanDisplayName = params.displayName?.trim() || null;
+  const cleanAttribution = params.attributionUrl?.trim() || null;
+  if (cleanAttribution && !cleanAttribution.startsWith('https://')) {
+    throw new CmsHttpError(400, 'VALIDATION_ERROR', 'Attribution URL must start with https://');
   }
 
   let validated;
@@ -134,7 +299,9 @@ export async function uploadPrivateMedia(
     validated = await validateAndProcessUpload(
       params.fileBuffer,
       params.originalFilename,
-      params.claimedMime
+      params.claimedMime,
+      undefined,
+      { allowSvg: isSvgEligibleAsset(params.category, params.kind) }
     );
   } catch (err) {
     throw new CmsHttpError(
@@ -171,8 +338,10 @@ export async function uploadPrivateMedia(
       target.file_size_bytes = validated.sizeBytes;
       target.original_filename = validated.safeFilename;
       target.checksum = validated.checksum;
-      target.alt_text = params.altText.trim();
+      if (cleanDisplayName !== null) target.display_name = cleanDisplayName;
+      target.alt_text = cleanAlt;
       target.caption = params.caption?.trim() || null;
+      if (cleanAttribution !== null) target.attribution_url = cleanAttribution;
       target.version += 1;
       target.updated_at = new Date().toISOString();
 
@@ -237,8 +406,10 @@ export async function uploadPrivateMedia(
         file_size_bytes: validated.sizeBytes,
         original_filename: validated.safeFilename,
         checksum: validated.checksum,
-        alt_text: params.altText.trim(),
+        display_name: cleanDisplayName ?? existing.display_name ?? null,
+        alt_text: cleanAlt,
         caption: params.caption?.trim() || null,
+        attribution_url: cleanAttribution ?? existing.attribution_url ?? null,
         version: existing.version + 1,
       })
       .eq('id', existing.id)
@@ -250,7 +421,8 @@ export async function uploadPrivateMedia(
   }
 
   // New upload -> always starts PRIVATE in portfolio-private until explicitly approved & promoted
-  const sourceKey = generateSourceKey('A', baseName);
+  const keyBase = sanitizeBaseFilename(cleanDisplayName || params.originalFilename);
+  const sourceKey = generateSourceKey('A', keyBase);
   const now = new Date().toISOString();
 
   if (ctx.admin.isTestMode) {
@@ -261,6 +433,8 @@ export async function uploadPrivateMedia(
     const created: AdminAssetRecord = {
       id,
       source_key: sourceKey,
+      display_name: cleanDisplayName,
+      attribution_url: cleanAttribution,
       bucket: PRIVATE_BUCKET,
       object_path: objectPath,
       public_bucket: null,
@@ -269,7 +443,7 @@ export async function uploadPrivateMedia(
       category: params.category,
       kind: params.kind,
       mime_type: validated.detectedMime,
-      alt_text: params.altText.trim(),
+      alt_text: cleanAlt,
       caption: params.caption?.trim() || null,
       width: validated.width,
       height: validated.height,
@@ -304,13 +478,15 @@ export async function uploadPrivateMedia(
     .from('portfolio_assets')
     .insert({
       source_key: sourceKey,
+      display_name: cleanDisplayName,
+      attribution_url: cleanAttribution,
       bucket: PRIVATE_BUCKET,
       object_path: objectPath,
       storage_visibility: 'private',
       category: params.category,
       kind: params.kind,
       mime_type: validated.detectedMime,
-      alt_text: params.altText.trim(),
+      alt_text: cleanAlt,
       caption: params.caption?.trim() || null,
       width: validated.width,
       height: validated.height,
@@ -357,8 +533,10 @@ export async function updateMediaMetadata(
     if (input.expectedVersion !== undefined && input.expectedVersion !== asset.version) {
       throw new CmsHttpError(409, 'VERSION_CONFLICT', 'Asset was updated in another session.');
     }
+    asset.display_name = input.displayName;
     asset.alt_text = input.altText;
     asset.caption = input.caption;
+    asset.attribution_url = input.attributionUrl;
     asset.category = input.category;
     asset.kind = input.kind;
     asset.version += 1;
@@ -380,8 +558,10 @@ export async function updateMediaMetadata(
   const { data, error } = await supabase
     .from('portfolio_assets')
     .update({
+      display_name: input.displayName,
       alt_text: input.altText,
       caption: input.caption,
+      attribution_url: input.attributionUrl,
       category: input.category,
       kind: input.kind,
       version: existing.version + 1,

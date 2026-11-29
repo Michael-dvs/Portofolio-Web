@@ -189,6 +189,8 @@ export interface AdminExpertiseRecord {
 export interface AdminAssetRecord {
   id: string;
   source_key: string;
+  display_name?: string | null;
+  attribution_url?: string | null;
   bucket: string;
   object_path: string;
   public_bucket: string | null;
@@ -464,11 +466,7 @@ function createInitialTestStore(): TestStoreState {
       additional_note: e.additionalNote,
       focus_areas: [...e.focusAreas],
       related_project_slug: e.relatedProjectSlug,
-      institution_logo_key: e.organization.includes('BNI')
-        ? 'bni'
-        : e.organization.includes('Gunadarma')
-          ? 'gunadarma'
-          : null,
+      institution_logo_key: e.institutionLogoKey ?? null,
       sort_order: e.sortOrder,
       editorial_state: e.editorialState,
       version: 1,

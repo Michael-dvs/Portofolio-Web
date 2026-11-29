@@ -1,8 +1,11 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminIcon from '@/components/admin/AdminIcon.astro';
+import BrandLogo from '@/components/shared/BrandLogo.astro';
 import { listExperiences, listProjects } from '@/lib/admin/repository';
 import { listMediaAssets } from '@/lib/admin/mediaRepository';
+import { normalizeOrganizationKey } from '@/lib/content/experienceGrouping';
+import { REGISTRY_LOGO_KINDS } from '@/lib/admin/validation';
 
 export const prerender = false;
 
@@ -13,10 +16,41 @@ const [{ items, drafts }, { items: projects }, allAssets] = await Promise.all([
   listMediaAssets(ctx, { includeArchived: false }),
 ]);
 
+interface CustomLogoRef {
+  linkId: string;
+  assetId: string;
+  sourceKey: string;
+  altText: string;
+  storageVisibility: string;
+  previewUrl: string | null;
+}
+
 const photoCountByKey = new Map<string, number>();
+const customLogoByKey = new Map<string, CustomLogoRef>();
+const registryLogoCatalog: Record<string, { label: string; previewUrl: string | null; storageVisibility: string }> = {};
+
 for (const asset of allAssets) {
+  if ((REGISTRY_LOGO_KINDS as readonly string[]).includes(asset.kind)) {
+    registryLogoCatalog[`asset:${asset.source_key}`] = {
+      label: asset.display_name || asset.alt_text || asset.source_key,
+      previewUrl: asset.preview_url ?? null,
+      storageVisibility: asset.storage_visibility,
+    };
+  }
   for (const ref of asset.references ?? []) {
-    if (ref.entity_type === 'experience') {
+    if (ref.entity_type !== 'experience') continue;
+    if (ref.purpose === 'institution_logo' && !ref.id.startsWith('ref:')) {
+      if (!customLogoByKey.has(ref.entity_source_key)) {
+        customLogoByKey.set(ref.entity_source_key, {
+          linkId: ref.id,
+          assetId: asset.id,
+          sourceKey: asset.source_key,
+          altText: asset.alt_text,
+          storageVisibility: asset.storage_visibility,
+          previewUrl: asset.preview_url ?? null,
+        });
+      }
+    } else if (ref.purpose === 'experience_photo') {
       photoCountByKey.set(
         ref.entity_source_key,
         (photoCountByKey.get(ref.entity_source_key) ?? 0) + 1
@@ -26,18 +60,33 @@ for (const asset of allAssets) {
 }
 
 const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
-const rows = items.map((item) => {
+const prelimRows = items.map((item) => {
   const draft = draftMap.get(item.id);
   const merged = draft
     ? { ...item, ...(draft.payload as Record<string, unknown>) }
     : item;
+  const orgName = String(merged.organization ?? item.organization);
+  const isSupp = Boolean(merged.is_supplementary ?? item.is_supplementary);
   return {
     item,
     hasDraft: Boolean(draft),
     merged,
+    orgKey: isSupp ? '' : normalizeOrganizationKey(orgName),
     photoCount: photoCountByKey.get(item.source_key) ?? 0,
+    customLogo: customLogoByKey.get(item.source_key) ?? null,
   };
 });
+
+const orgGroupCounts = new Map<string, number>();
+for (const r of prelimRows) {
+  if (!r.orgKey) continue;
+  orgGroupCounts.set(r.orgKey, (orgGroupCounts.get(r.orgKey) ?? 0) + 1);
+}
+
+const rows = prelimRows.map((r) => ({
+  ...r,
+  groupRoleCount: r.orgKey ? (orgGroupCounts.get(r.orgKey) ?? 1) : 1,
+}));
 ---
 
 <AdminLayout
@@ -79,13 +128,23 @@ const rows = items.map((item) => {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ item, hasDraft, merged, photoCount }, idx) => (
-                <tr data-id={item.id} data-source-key={item.source_key} data-title={merged.role} data-record={JSON.stringify({ ...merged, id: item.id, source_key: item.source_key, version: item.version })}>
+            {rows.map(({ item, hasDraft, merged, photoCount, customLogo, groupRoleCount }, idx) => (
+                <tr
+                  data-id={item.id}
+                  data-source-key={item.source_key}
+                  data-title={merged.role}
+                  data-custom-logo={JSON.stringify(customLogo)}
+                  data-record={JSON.stringify({ ...merged, id: item.id, source_key: item.source_key, version: item.version })}
+                >
                   <td>
                     <div class="adm-row-title">{merged.role}</div>
                     <div class="adm-row-sub">
                       {merged.organization}
-                      {merged.is_supplementary ? ' · Supplementary' : ''}
+                      {merged.is_supplementary
+                        ? ' · Supplementary'
+                        : groupRoleCount > 1
+                          ? ` · Grouped on homepage (${groupRoleCount} roles)`
+                          : ''}
                     </div>
                   </td>
                   <td>{merged.period_label || 'Undated'}</td>
@@ -157,6 +216,7 @@ const rows = items.map((item) => {
       <div class="adm-field">
         <label class="adm-label" for="exp-organization">Organization name<span class="adm-label__req">*</span></label>
         <input id="exp-organization" name="organization" class="adm-input" placeholder="e.g. LePKom, Universitas Gunadarma" required />
+        <p id="exp-group-hint" class="adm-hint" hidden></p>
       </div>
       <div class="adm-field">
         <label class="adm-label" for="exp-role">Role title<span class="adm-label__req">*</span></label>
@@ -167,13 +227,28 @@ const rows = items.map((item) => {
         <input id="exp-period" name="periodLabel" class="adm-input" placeholder="e.g. April 2025 – Present (leave blank if undated)" />
       </div>
       <div class="adm-field">
-        <label class="adm-label" for="exp-logo">Institution logo</label>
-        <select id="exp-logo" name="institutionLogoKey" class="adm-select">
-          <option value="none">None</option>
-          <option value="bni">BNI</option>
-          <option value="gunadarma">Universitas Gunadarma / LePKom</option>
-          <option value="ibm">IBM</option>
-        </select>
+        <span class="adm-label">Institution logo</span>
+        <input type="hidden" id="exp-logo" name="institutionLogoKey" value="none" data-logo-catalog={JSON.stringify(registryLogoCatalog)} />
+        <div id="exp-logo-preview-box" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.625rem;padding:0.5rem 0.65rem;border:1px solid var(--color-border-subtle);border-radius:var(--radius-control);background:var(--color-surface);min-height:44px;">
+          <div style="display:inline-flex;align-items:center;gap:0.55rem;min-width:0;flex:1 1 auto;">
+            <span data-builtin-preview="bni" hidden><BrandLogo brand="bni" size="sm" /></span>
+            <span data-builtin-preview="gunadarma" hidden><BrandLogo brand="gunadarma" size="sm" /></span>
+            <span data-builtin-preview="ibm" hidden><BrandLogo brand="ibm" size="sm" /></span>
+            <span id="exp-custom-logo-wrap" hidden style="display:inline-flex;align-items:center;gap:0.5rem;">
+              <img id="exp-custom-logo-img" alt="" style="height:24px;width:auto;max-width:110px;object-fit:contain;" />
+              <span id="exp-custom-logo-key" style="font-size:0.8125rem;font-weight:560;"></span>
+            </span>
+            <span id="exp-logo-preview-label" class="adm-hint"></span>
+          </div>
+          <div style="display:inline-flex;gap:0.375rem;flex-shrink:0;">
+            <button type="button" id="exp-pick-logo-btn" class="adm-btn adm-btn--secondary adm-btn--sm">
+              Choose / upload logo
+            </button>
+            <button type="button" id="exp-clear-logo-btn" class="adm-btn adm-btn--ghost adm-btn--sm" hidden>
+              Clear
+            </button>
+          </div>
+        </div>
       </div>
       <div class="adm-field">
         <label class="adm-label" for="exp-relatedProject">Related published project (optional)</label>
@@ -239,6 +314,105 @@ const rows = items.map((item) => {
     const feedback = document.getElementById('exp-feedback');
     const deletePermBtn = document.getElementById('delete-exp-permanent') as HTMLButtonElement | null;
 
+    interface CustomLogoRef {
+      linkId: string;
+      assetId: string;
+      sourceKey: string;
+      altText: string;
+      storageVisibility: string;
+      previewUrl: string | null;
+    }
+
+    const logoInput = document.getElementById('exp-logo') as HTMLInputElement | null;
+    const orgInput = document.getElementById('exp-organization') as HTMLInputElement | null;
+    const suppCheck = document.getElementById('exp-isSupplementary') as HTMLInputElement | null;
+    const groupHint = document.getElementById('exp-group-hint');
+    const pickLogoBtn = document.getElementById('exp-pick-logo-btn') as HTMLButtonElement | null;
+    const clearLogoBtn = document.getElementById('exp-clear-logo-btn') as HTMLButtonElement | null;
+    const customLogoWrap = document.getElementById('exp-custom-logo-wrap');
+    const customLogoImg = document.getElementById('exp-custom-logo-img') as HTMLImageElement | null;
+    const customLogoKey = document.getElementById('exp-custom-logo-key');
+    const logoPreviewLabel = document.getElementById('exp-logo-preview-label');
+
+    const logoCatalog: Record<string, { label: string; previewUrl: string | null; storageVisibility?: string }> =
+      logoInput?.dataset.logoCatalog ? JSON.parse(logoInput.dataset.logoCatalog) : {};
+
+    let activeCustomLogo: CustomLogoRef | null = null;
+
+    function normalizeOrgName(raw: string): string {
+      return raw.trim().replace(/\s+/g, ' ').toLowerCase();
+    }
+
+    function updateGroupHint() {
+      if (!groupHint || !orgInput || !suppCheck) return;
+      if (suppCheck.checked) {
+        groupHint.textContent = 'Supplementary entries render below the main timeline without organization grouping.';
+        groupHint.hidden = false;
+        return;
+      }
+      const key = normalizeOrgName(orgInput.value);
+      if (!key) {
+        groupHint.hidden = true;
+        return;
+      }
+      const currentId = (document.getElementById('exp-id') as HTMLInputElement | null)?.value ?? '';
+      const peers: string[] = [];
+      document.querySelectorAll<HTMLTableRowElement>('#exp-table tbody tr').forEach((tr) => {
+        if (tr.dataset.id === currentId) return;
+        const rec = tr.dataset.record ? (JSON.parse(tr.dataset.record) as Record<string, unknown>) : null;
+        if (!rec || rec.is_supplementary) return;
+        if (normalizeOrgName(String(rec.organization ?? '')) === key) {
+          peers.push(String(rec.role ?? 'Role'));
+        }
+      });
+      if (peers.length > 0) {
+        groupHint.textContent = `Grouped on homepage with: ${peers.join(', ')}.`;
+        groupHint.hidden = false;
+      } else {
+        groupHint.hidden = true;
+      }
+    }
+
+    function updateLogoPreview() {
+      const selected = (logoInput?.value || 'none').trim();
+      const isAssetRef = selected.startsWith('asset:');
+      const isBuiltin = selected === 'bni' || selected === 'gunadarma' || selected === 'ibm';
+
+      document.querySelectorAll<HTMLElement>('[data-builtin-preview]').forEach((el) => {
+        el.hidden = !isBuiltin || el.dataset.builtinPreview !== selected;
+      });
+
+      const showCustomImg = isAssetRef || (!isBuiltin && Boolean(activeCustomLogo));
+      if (customLogoWrap) customLogoWrap.hidden = !showCustomImg;
+      if (clearLogoBtn) clearLogoBtn.hidden = !isBuiltin && !showCustomImg;
+
+      if (isAssetRef) {
+        const meta = logoCatalog[selected];
+        if (customLogoImg) {
+          customLogoImg.src = meta?.previewUrl || '';
+          customLogoImg.alt = meta?.label || selected.slice(6);
+          customLogoImg.hidden = !meta?.previewUrl;
+        }
+        if (customLogoKey) customLogoKey.textContent = meta?.label || selected.slice(6);
+        if (logoPreviewLabel) logoPreviewLabel.textContent = meta?.storageVisibility ? `(${meta.storageVisibility})` : '';
+      } else if (!isBuiltin && activeCustomLogo) {
+        if (customLogoImg) {
+          customLogoImg.src = activeCustomLogo.previewUrl || '';
+          customLogoImg.alt = activeCustomLogo.altText || activeCustomLogo.sourceKey;
+          customLogoImg.hidden = !activeCustomLogo.previewUrl;
+        }
+        if (customLogoKey) customLogoKey.textContent = activeCustomLogo.sourceKey;
+        if (logoPreviewLabel) logoPreviewLabel.textContent = `(${activeCustomLogo.storageVisibility})`;
+      } else if (isBuiltin) {
+        if (logoPreviewLabel) {
+          logoPreviewLabel.textContent =
+            selected === 'gunadarma' ? 'Universitas Gunadarma / LePKom' : selected.toUpperCase();
+        }
+      } else if (logoPreviewLabel) {
+        logoPreviewLabel.textContent = 'No institution logo selected';
+      }
+    }
+
     function showFeedback(msg: string, kind: 'success' | 'error') {
       if (!feedback) return;
       feedback.textContent = msg;
@@ -246,16 +420,18 @@ const rows = items.map((item) => {
       feedback.hidden = false;
     }
 
-    function openEditor(record?: Record<string, unknown>) {
+    function openEditor(record?: Record<string, unknown>, customLogo?: CustomLogoRef | null) {
       if (!panel || !form) return;
       form.reset();
+      activeCustomLogo = customLogo ?? null;
+
       (document.getElementById('exp-id') as HTMLInputElement).value = String(record?.id ?? '');
       (document.getElementById('exp-version') as HTMLInputElement).value = String(record?.version ?? '');
       (document.getElementById('exp-sortOrder') as HTMLInputElement).value = String(record?.sort_order ?? 10);
       (document.getElementById('exp-organization') as HTMLInputElement).value = String(record?.organization ?? '');
       (document.getElementById('exp-role') as HTMLInputElement).value = String(record?.role ?? '');
       (document.getElementById('exp-period') as HTMLInputElement).value = String(record?.period_label ?? '');
-      (document.getElementById('exp-logo') as HTMLSelectElement).value = String(record?.institution_logo_key ?? 'none');
+      if (logoInput) logoInput.value = String(record?.institution_logo_key ?? 'none');
       (document.getElementById('exp-relatedProject') as HTMLSelectElement).value = String(record?.related_project_slug ?? '');
       (document.getElementById('exp-state') as HTMLSelectElement).value = String(record?.editorial_state ?? 'draft');
       (document.getElementById('exp-isCurrent') as HTMLInputElement).checked = Boolean(record?.is_current);
@@ -267,9 +443,58 @@ const rows = items.map((item) => {
 
       if (heading) heading.textContent = record?.id ? `Edit: ${record.role}` : 'New experience role';
       if (deletePermBtn) deletePermBtn.hidden = !record?.id;
+      updateGroupHint();
+      updateLogoPreview();
       panel.hidden = false;
       panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+
+    orgInput?.addEventListener('input', updateGroupHint);
+    suppCheck?.addEventListener('change', updateGroupHint);
+
+    pickLogoBtn?.addEventListener('click', () => {
+      const openAssetPicker = (
+        window as unknown as {
+          openCmsAssetPicker?: (opts: {
+            mode: 'logo';
+            title?: string;
+            currentValue?: string;
+            onSelect: (sel: { value: string; label: string; previewUrl: string | null; isBuiltin: boolean }) => void;
+          }) => void;
+        }
+      ).openCmsAssetPicker;
+
+      openAssetPicker?.({
+        mode: 'logo',
+        title: 'Choose or upload institution logo',
+        currentValue: logoInput?.value === 'none' ? '' : logoInput?.value ?? '',
+        onSelect: async (sel) => {
+          if (logoInput) logoInput.value = sel.value || 'none';
+          if (!sel.isBuiltin && sel.value.startsWith('asset:')) {
+            logoCatalog[sel.value] = { label: sel.label, previewUrl: sel.previewUrl };
+          }
+          // If replacing a legacy media-link logo with an explicit choice, clean up old link
+          if (activeCustomLogo) {
+            await fetch(`/api/admin/media-links?id=${encodeURIComponent(activeCustomLogo.linkId)}`, {
+              method: 'DELETE',
+            }).catch(() => {});
+            activeCustomLogo = null;
+          }
+          updateLogoPreview();
+        },
+      });
+    });
+
+    clearLogoBtn?.addEventListener('click', async () => {
+      if (logoInput) logoInput.value = 'none';
+      if (activeCustomLogo) {
+        await fetch(`/api/admin/media-links?id=${encodeURIComponent(activeCustomLogo.linkId)}`, {
+          method: 'DELETE',
+        }).catch(() => {});
+        activeCustomLogo = null;
+      }
+      updateLogoPreview();
+    });
 
     document.getElementById('new-exp-btn')?.addEventListener('click', () => openEditor());
     document.getElementById('close-exp-editor')?.addEventListener('click', () => { if (panel) panel.hidden = true; });
@@ -279,7 +504,8 @@ const rows = items.map((item) => {
       btn.addEventListener('click', () => {
         const tr = btn.closest('tr');
         const rec = tr?.dataset.record ? JSON.parse(tr.dataset.record) : undefined;
-        openEditor(rec);
+        const customLogo = tr?.dataset.customLogo ? (JSON.parse(tr.dataset.customLogo) as CustomLogoRef | null) : null;
+        openEditor(rec, customLogo);
       });
     });
 
@@ -443,7 +669,7 @@ const rows = items.map((item) => {
       if (photosStatus) photosStatus.textContent = 'Loading linked photos...';
       try {
         const res = await fetch(
-          `/api/admin/media-links?entityType=experience&entitySourceKey=${encodeURIComponent(sourceKey)}`
+          `/api/admin/media-links?entityType=experience&entitySourceKey=${encodeURIComponent(sourceKey)}&purpose=experience_photo`
         );
         const data = await res.json();
         activeLinkedPhotos = (data.items ?? []) as LinkedExpPhoto[];

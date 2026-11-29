@@ -1,0 +1,687 @@
+---
+import AdminIcon from './AdminIcon.astro';
+import TechIcon from '@/components/shared/TechIcon.astro';
+import BrandLogo from '@/components/shared/BrandLogo.astro';
+import { BUILT_IN_INSTITUTION_LOGOS, BUILT_IN_TECH_ICONS } from '@/lib/content/assetRegistry';
+---
+
+<dialog id="cms-asset-picker" class="adm-dialog adm-dialog--wide" aria-labelledby="cms-asset-picker-title">
+  <div class="adm-dialog__head">
+    <div>
+      <h2 id="cms-asset-picker-title" class="admin-panel__title">Choose asset</h2>
+      <p id="cms-asset-picker-sub" class="admin-panel__sub">
+        Select a built-in verified asset, choose a custom uploaded asset, or upload a new one.
+      </p>
+    </div>
+    <button type="button" class="admin-icon-btn" data-ap-close aria-label="Close asset picker">
+      <AdminIcon name="close" size={18} />
+    </button>
+  </div>
+
+  <div class="adm-dialog__body">
+    <div class="ap-toolbar">
+      <input
+        type="search"
+        id="ap-search"
+        class="adm-input"
+        placeholder="Search by name or key..."
+        style="flex:1 1 200px;"
+      />
+      <select id="ap-filter" class="adm-select" style="width:auto;min-width:165px;" aria-label="Filter assets by type">
+        <option value="all">All sources</option>
+      </select>
+      <button type="button" id="ap-toggle-upload" class="adm-btn adm-btn--primary adm-btn--sm">
+        <AdminIcon name="upload" size={15} />
+        <span id="ap-toggle-upload-label">Upload new</span>
+      </button>
+    </div>
+
+    <div id="ap-upload-panel" class="admin-panel" hidden style="margin-bottom:1rem;background:var(--color-surface);">
+      <form id="ap-upload-form" class="adm-form-grid">
+        <div class="adm-field">
+          <label class="adm-label" for="ap-up-name">Display name<span class="adm-label__req">*</span></label>
+          <input id="ap-up-name" name="displayName" type="text" class="adm-input" placeholder="e.g. Kubernetes or Acme Corp" required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ap-up-kind">Asset category<span class="adm-label__req">*</span></label>
+          <select id="ap-up-kind" name="kind" class="adm-select"></select>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="ap-up-file">Icon / logo file (SVG, PNG, WebP, AVIF, JPEG)<span class="adm-label__req">*</span></label>
+          <input
+            id="ap-up-file"
+            name="file"
+            type="file"
+            accept="image/svg+xml,image/png,image/webp,image/avif,image/jpeg,.svg,.png,.webp,.avif,.jpg,.jpeg"
+            class="adm-input"
+            required
+          />
+          <span class="adm-hint">SVGs are strictly sanitized server-side (max 512 KB) and rendered via &lt;img&gt; only. No scripts or external references allowed.</span>
+        </div>
+        <div id="ap-up-preview-wrap" class="adm-field adm-field--full" hidden>
+          <span class="adm-label">Live preview</span>
+          <div style="display:inline-flex;align-items:center;gap:0.75rem;padding:0.625rem 0.875rem;border:1px solid var(--color-border);border-radius:8px;background:#fff;width:fit-content;">
+            <img id="ap-up-preview-img" src="" alt="Upload preview" style="max-height:36px;max-width:120px;object-fit:contain;" />
+            <span id="ap-up-preview-meta" class="adm-hint"></span>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ap-up-alt">Alt text (optional, defaults to name)</label>
+          <input id="ap-up-alt" name="altText" type="text" class="adm-input" placeholder="Accessible description" />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ap-up-attr">Source / attribution URL (optional)</label>
+          <input id="ap-up-attr" name="attributionUrl" type="url" class="adm-input" placeholder="https://..." />
+        </div>
+        <div class="adm-field adm-field--full" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+          <button type="submit" id="ap-up-submit" class="adm-btn adm-btn--primary adm-btn--sm">Upload & save to registry</button>
+          <button type="button" id="ap-up-cancel" class="adm-btn adm-btn--ghost adm-btn--sm">Cancel</button>
+          <span id="ap-up-status" class="adm-hint" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+    </div>
+
+    <div id="ap-quick-actions" class="ap-quick-row"></div>
+
+    <div id="ap-status" class="adm-hint" aria-live="polite" style="margin-bottom:0.75rem;"></div>
+
+    {/* Built-in Tech & Functional Icons (27 verified icons) */}
+    <section id="ap-builtin-icons-section" hidden>
+      <h3 class="ap-section-label">Built-in verified icons ({BUILT_IN_TECH_ICONS.length})</h3>
+      <div class="ap-grid" id="ap-builtin-icons-grid">
+        {BUILT_IN_TECH_ICONS.map((item) => (
+          <button
+            type="button"
+            class="ap-tile"
+            data-ap-builtin-icon={item.key}
+            data-label={item.label}
+            data-group={item.group}
+            data-search={`${item.label} ${item.key} ${item.group}`.toLowerCase()}
+          >
+            <span class="ap-tile__preview">
+              <TechIcon tech={item.key} size={24} />
+            </span>
+            <span class="ap-tile__name">{item.label}</span>
+            <span class="ap-tile__meta">{item.group === 'brand' ? 'Brand' : 'Functional'}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+
+    {/* Built-in Institution Logos (3 verified marks) */}
+    <section id="ap-builtin-logos-section" hidden>
+      <h3 class="ap-section-label">Built-in institution logos ({BUILT_IN_INSTITUTION_LOGOS.length})</h3>
+      <div class="ap-grid ap-grid--logos" id="ap-builtin-logos-grid">
+        {BUILT_IN_INSTITUTION_LOGOS.map((item) => (
+          <button
+            type="button"
+            class="ap-tile ap-tile--logo"
+            data-ap-builtin-logo={item.key}
+            data-label={item.label}
+            data-group="builtin"
+            data-search={`${item.label} ${item.organization} ${item.key}`.toLowerCase()}
+          >
+            <span class="ap-tile__preview ap-tile__preview--logo">
+              <BrandLogo brand={item.key} size="sm" />
+            </span>
+            <span class="ap-tile__name">{item.label}</span>
+            <span class="ap-tile__meta">Built-in</span>
+          </button>
+        ))}
+      </div>
+    </section>
+
+    {/* Custom Uploaded Assets from Supabase Asset Registry */}
+    <section id="ap-custom-section" style="margin-top:1rem;">
+      <h3 class="ap-section-label" id="ap-custom-heading">Custom uploaded assets</h3>
+      <div class="ap-grid" id="ap-custom-grid"></div>
+      <div id="ap-custom-empty" class="adm-hint" hidden style="padding:0.75rem 0;">
+        No custom uploaded assets in this category yet. Click "Upload new" above to add one without editing source code.
+      </div>
+    </section>
+  </div>
+
+  <div class="adm-dialog__foot">
+    <a href="/admin/media" class="adm-btn adm-btn--ghost adm-btn--sm" style="margin-right:auto;">Manage in Asset Registry</a>
+    <button type="button" class="adm-btn adm-btn--secondary" data-ap-close>Close</button>
+  </div>
+</dialog>
+
+<style is:global>
+  .adm-dialog--wide {
+    max-width: 780px;
+    width: min(94vw, 780px);
+  }
+
+  .ap-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.875rem;
+  }
+
+  .ap-quick-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .ap-section-label {
+    margin: 0 0 0.5rem;
+    font-size: 0.78125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .ap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .ap-grid--logos {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+
+  .ap-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.7rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: #ffffff;
+    color: var(--color-text);
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+    min-height: 88px;
+  }
+
+  .ap-tile:hover {
+    border-color: var(--color-accent);
+    background: var(--color-surface);
+  }
+
+  .ap-tile:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .ap-tile.is-selected {
+    border-color: var(--color-accent);
+    background: rgba(34, 57, 111, 0.06);
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
+
+  .ap-tile__preview {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    min-width: 28px;
+  }
+
+  .ap-tile__preview--logo {
+    height: 32px;
+  }
+
+  .ap-tile__preview img {
+    max-height: 28px;
+    max-width: 84px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+  }
+
+  .ap-tile__name {
+    font-size: 0.8125rem;
+    font-weight: 560;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+
+  .ap-tile__meta {
+    font-size: 0.71875rem;
+    color: var(--color-text-muted);
+  }
+</style>
+
+<script>
+  interface CustomPickerAsset {
+    id: string;
+    source_key: string;
+    display_name?: string | null;
+    alt_text: string;
+    category: string;
+    kind: string;
+    mime_type: string;
+    storage_visibility: string;
+    preview_url: string | null;
+  }
+
+  interface AssetPickerSelection {
+    value: string;
+    label: string;
+    previewUrl: string | null;
+    isBuiltin: boolean;
+    assetId?: string;
+    sourceKey?: string;
+  }
+
+  interface AssetPickerOptions {
+    mode: 'icon' | 'logo';
+    title?: string;
+    currentValue?: string | null;
+    allowAuto?: boolean;
+    onSelect: (selection: AssetPickerSelection) => void;
+  }
+
+  const dialog = document.getElementById('cms-asset-picker') as HTMLDialogElement | null;
+  const titleEl = document.getElementById('cms-asset-picker-title');
+  const subEl = document.getElementById('cms-asset-picker-sub');
+  const searchEl = document.getElementById('ap-search') as HTMLInputElement | null;
+  const filterEl = document.getElementById('ap-filter') as HTMLSelectElement | null;
+  const toggleUpBtn = document.getElementById('ap-toggle-upload');
+  const toggleUpLbl = document.getElementById('ap-toggle-upload-label');
+  const uploadPanel = document.getElementById('ap-upload-panel');
+  const uploadForm = document.getElementById('ap-upload-form') as HTMLFormElement | null;
+  const upKindEl = document.getElementById('ap-up-kind') as HTMLSelectElement | null;
+  const upFileEl = document.getElementById('ap-up-file') as HTMLInputElement | null;
+  const upNameEl = document.getElementById('ap-up-name') as HTMLInputElement | null;
+  const upAltEl = document.getElementById('ap-up-alt') as HTMLInputElement | null;
+  const upAttrEl = document.getElementById('ap-up-attr') as HTMLInputElement | null;
+  const upPreviewWrap = document.getElementById('ap-up-preview-wrap');
+  const upPreviewImg = document.getElementById('ap-up-preview-img') as HTMLImageElement | null;
+  const upPreviewMeta = document.getElementById('ap-up-preview-meta');
+  const upStatus = document.getElementById('ap-up-status');
+  const upSubmitBtn = document.getElementById('ap-up-submit') as HTMLButtonElement | null;
+  const quickRow = document.getElementById('ap-quick-actions');
+  const statusEl = document.getElementById('ap-status');
+  const builtinIconsSec = document.getElementById('ap-builtin-icons-section');
+  const builtinLogosSec = document.getElementById('ap-builtin-logos-section');
+  const customHeading = document.getElementById('ap-custom-heading');
+  const customGrid = document.getElementById('ap-custom-grid');
+  const customEmpty = document.getElementById('ap-custom-empty');
+
+  let activeOpts: AssetPickerOptions | null = null;
+  let customAssets: CustomPickerAsset[] = [];
+  let previewObjectUrl: string | null = null;
+
+  const ICON_KINDS = 'tech_icon,functional_icon';
+  const LOGO_KINDS = 'institution_logo,company_logo,issuer_logo,brand_asset';
+
+  const KIND_LABELS: Record<string, string> = {
+    tech_icon: 'Technology icon',
+    functional_icon: 'Functional icon',
+    institution_logo: 'Institution logo',
+    company_logo: 'Company logo',
+    issuer_logo: 'Certificate issuer',
+    brand_asset: 'Brand asset',
+  };
+
+  function clearPreviewObjectUrl() {
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
+    }
+    if (upPreviewWrap) upPreviewWrap.hidden = true;
+  }
+
+  function populateModeControls(mode: 'icon' | 'logo') {
+    if (titleEl) {
+      titleEl.textContent =
+        activeOpts?.title || (mode === 'icon' ? 'Select or upload icon' : 'Select or upload institution logo');
+    }
+    if (subEl) {
+      subEl.textContent =
+        mode === 'icon'
+          ? 'Choose from the 27 built-in verified icons or upload a custom SVG/PNG/WebP icon.'
+          : 'Choose from built-in institution marks or upload any company, university, or certificate issuer logo.';
+    }
+    if (toggleUpLbl) {
+      toggleUpLbl.textContent = mode === 'icon' ? 'Upload new icon' : 'Upload new logo';
+    }
+    if (customHeading) {
+      customHeading.textContent = mode === 'icon' ? 'Custom uploaded icons' : 'Custom uploaded logos';
+    }
+    if (customGrid) {
+      customGrid.className = mode === 'logo' ? 'ap-grid ap-grid--logos' : 'ap-grid';
+    }
+
+    if (filterEl) {
+      filterEl.innerHTML = '';
+      const opts: Array<[string, string]> =
+        mode === 'icon'
+          ? [
+              ['all', 'All icons'],
+              ['brand', 'Built-in brand'],
+              ['functional', 'Built-in functional'],
+              ['custom', 'Custom uploaded'],
+            ]
+          : [
+              ['all', 'All logos'],
+              ['builtin', 'Built-in logos'],
+              ['institution_logo', 'Institution logos'],
+              ['company_logo', 'Company logos'],
+              ['issuer_logo', 'Certificate issuers'],
+              ['brand_asset', 'Other brand assets'],
+            ];
+      for (const [val, lbl] of opts) {
+        const o = document.createElement('option');
+        o.value = val;
+        o.textContent = lbl;
+        filterEl.appendChild(o);
+      }
+    }
+
+    if (upKindEl) {
+      upKindEl.innerHTML = '';
+      const kindOpts: Array<[string, string]> =
+        mode === 'icon'
+          ? [
+              ['tech_icon', 'Technology icon'],
+              ['functional_icon', 'Functional icon'],
+            ]
+          : [
+              ['institution_logo', 'Institution logo'],
+              ['company_logo', 'Company logo'],
+              ['issuer_logo', 'Certificate issuer logo'],
+              ['brand_asset', 'Other brand asset'],
+            ];
+      for (const [val, lbl] of kindOpts) {
+        const o = document.createElement('option');
+        o.value = val;
+        o.textContent = lbl;
+        upKindEl.appendChild(o);
+      }
+    }
+
+    if (quickRow) {
+      quickRow.innerHTML = '';
+      const cur = activeOpts?.currentValue ?? '';
+      if (mode === 'icon' && activeOpts?.allowAuto) {
+        const autoBtn = document.createElement('button');
+        autoBtn.type = 'button';
+        autoBtn.className = `adm-btn adm-btn--sm ${!cur ? 'adm-btn--primary' : 'adm-btn--secondary'}`;
+        autoBtn.textContent = 'Auto-match by name';
+        autoBtn.addEventListener('click', () => {
+          activeOpts?.onSelect({ value: '', label: 'Auto-match', previewUrl: null, isBuiltin: true });
+          dialog?.close();
+        });
+        quickRow.appendChild(autoBtn);
+      }
+
+      const noneBtn = document.createElement('button');
+      noneBtn.type = 'button';
+      const isNone = mode === 'icon' ? cur === 'none' : !cur || cur === 'none';
+      noneBtn.className = `adm-btn adm-btn--sm ${isNone ? 'adm-btn--primary' : 'adm-btn--secondary'}`;
+      noneBtn.textContent = mode === 'icon' ? 'No icon' : 'No logo';
+      noneBtn.addEventListener('click', () => {
+        activeOpts?.onSelect({
+          value: mode === 'icon' ? 'none' : '',
+          label: mode === 'icon' ? 'No icon' : 'None',
+          previewUrl: null,
+          isBuiltin: true,
+        });
+        dialog?.close();
+      });
+      quickRow.appendChild(noneBtn);
+    }
+
+    if (builtinIconsSec) builtinIconsSec.hidden = mode !== 'icon';
+    if (builtinLogosSec) builtinLogosSec.hidden = mode !== 'logo';
+  }
+
+  function applyVisibilityAndSelection() {
+    if (!activeOpts) return;
+    const mode = activeOpts.mode;
+    const cur = activeOpts.currentValue ?? '';
+    const q = (searchEl?.value ?? '').trim().toLowerCase();
+    const filter = filterEl?.value ?? 'all';
+
+    // Built-in icons
+    if (mode === 'icon') {
+      let visibleBuiltin = 0;
+      document.querySelectorAll<HTMLButtonElement>('[data-ap-builtin-icon]').forEach((btn) => {
+        const key = btn.dataset.apBuiltinIcon ?? '';
+        const grp = btn.dataset.group ?? '';
+        const hay = btn.dataset.search ?? '';
+        const matchFilter = filter === 'all' || filter === grp;
+        const matchQ = !q || hay.includes(q);
+        btn.hidden = !(matchFilter && matchQ);
+        btn.classList.toggle('is-selected', cur === key);
+        if (!btn.hidden) visibleBuiltin++;
+      });
+      if (builtinIconsSec) builtinIconsSec.hidden = visibleBuiltin === 0;
+    }
+
+    // Built-in logos
+    if (mode === 'logo') {
+      let visibleBuiltin = 0;
+      document.querySelectorAll<HTMLButtonElement>('[data-ap-builtin-logo]').forEach((btn) => {
+        const key = btn.dataset.apBuiltinLogo ?? '';
+        const hay = btn.dataset.search ?? '';
+        const matchFilter = filter === 'all' || filter === 'builtin';
+        const matchQ = !q || hay.includes(q);
+        btn.hidden = !(matchFilter && matchQ);
+        btn.classList.toggle('is-selected', cur === key);
+        if (!btn.hidden) visibleBuiltin++;
+      });
+      if (builtinLogosSec) builtinLogosSec.hidden = visibleBuiltin === 0;
+    }
+
+    // Custom assets
+    renderCustomGrid(q, filter);
+  }
+
+  function renderCustomGrid(q: string, filter: string) {
+    if (!customGrid || !customEmpty || !activeOpts) return;
+    const mode = activeOpts.mode;
+    const cur = activeOpts.currentValue ?? '';
+    customGrid.innerHTML = '';
+
+    const filtered = customAssets.filter((a) => {
+      if (mode === 'icon') {
+        if (filter !== 'all' && filter !== 'custom') return false;
+      } else {
+        if (filter === 'builtin') return false;
+        if (filter !== 'all' && a.kind !== filter) return false;
+      }
+      if (q) {
+        const hay = `${a.display_name ?? ''} ${a.alt_text} ${a.source_key} ${a.kind}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    customEmpty.hidden = filtered.length > 0;
+
+    for (const asset of filtered) {
+      const refVal = `asset:${asset.source_key}`;
+      const label = asset.display_name || asset.alt_text || asset.source_key;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `ap-tile ${mode === 'logo' ? 'ap-tile--logo' : ''} ${cur === refVal ? 'is-selected' : ''}`;
+      btn.dataset.apCustomKey = asset.source_key;
+
+      const prev = document.createElement('span');
+      prev.className = mode === 'logo' ? 'ap-tile__preview ap-tile__preview--logo' : 'ap-tile__preview';
+      if (asset.preview_url) {
+        const img = document.createElement('img');
+        img.src = asset.preview_url;
+        img.alt = asset.alt_text;
+        img.loading = 'lazy';
+        prev.appendChild(img);
+      } else {
+        prev.textContent = 'IMG';
+      }
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'ap-tile__name';
+      nameEl.textContent = label;
+
+      const metaEl = document.createElement('span');
+      metaEl.className = 'ap-tile__meta';
+      const visLabel = asset.storage_visibility === 'public' ? 'Public' : 'Private';
+      metaEl.textContent = `${KIND_LABELS[asset.kind] ?? asset.kind} · ${visLabel}`;
+
+      btn.append(prev, nameEl, metaEl);
+      btn.addEventListener('click', () => {
+        activeOpts?.onSelect({
+          value: refVal,
+          label,
+          previewUrl: asset.preview_url,
+          isBuiltin: false,
+          assetId: asset.id,
+          sourceKey: asset.source_key,
+        });
+        dialog?.close();
+      });
+      customGrid.appendChild(btn);
+    }
+  }
+
+  async function loadCustomAssets() {
+    if (!activeOpts) return;
+    if (statusEl) statusEl.textContent = 'Loading custom registry assets...';
+    const kinds = activeOpts.mode === 'icon' ? ICON_KINDS : LOGO_KINDS;
+    try {
+      const res = await fetch(`/api/admin/media?kinds=${encodeURIComponent(kinds)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load custom assets.');
+      customAssets = data.items ?? [];
+      if (statusEl) {
+        statusEl.textContent = `${customAssets.length} custom ${activeOpts.mode === 'icon' ? 'icon' : 'logo'}(s) in registry`;
+      }
+      applyVisibilityAndSelection();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err instanceof Error ? err.message : 'Unable to load custom assets.';
+    }
+  }
+
+  // Built-in icon click handlers
+  document.querySelectorAll<HTMLButtonElement>('[data-ap-builtin-icon]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.apBuiltinIcon ?? '';
+      const label = btn.dataset.label ?? key;
+      activeOpts?.onSelect({ value: key, label, previewUrl: null, isBuiltin: true });
+      dialog?.close();
+    });
+  });
+
+  // Built-in logo click handlers
+  document.querySelectorAll<HTMLButtonElement>('[data-ap-builtin-logo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.apBuiltinLogo ?? '';
+      const label = btn.dataset.label ?? key;
+      activeOpts?.onSelect({ value: key, label, previewUrl: null, isBuiltin: true });
+      dialog?.close();
+    });
+  });
+
+  searchEl?.addEventListener('input', applyVisibilityAndSelection);
+  filterEl?.addEventListener('change', applyVisibilityAndSelection);
+
+  toggleUpBtn?.addEventListener('click', () => {
+    if (uploadPanel) {
+      uploadPanel.hidden = !uploadPanel.hidden;
+      if (!uploadPanel.hidden) upNameEl?.focus();
+    }
+  });
+
+  document.getElementById('ap-up-cancel')?.addEventListener('click', () => {
+    if (uploadPanel) uploadPanel.hidden = true;
+    clearPreviewObjectUrl();
+  });
+
+  upFileEl?.addEventListener('change', () => {
+    clearPreviewObjectUrl();
+    const file = upFileEl.files?.[0];
+    if (!file || !upPreviewImg || !upPreviewWrap || !upPreviewMeta) return;
+    previewObjectUrl = URL.createObjectURL(file);
+    upPreviewImg.src = previewObjectUrl;
+    upPreviewMeta.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    upPreviewWrap.hidden = false;
+    if (upNameEl && !upNameEl.value.trim()) {
+      upNameEl.value = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+    }
+  });
+
+  uploadForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeOpts || !uploadForm || !upFileEl?.files?.[0]) return;
+    const file = upFileEl.files[0];
+    const displayName = upNameEl?.value.trim() ?? '';
+    const kind = upKindEl?.value ?? (activeOpts.mode === 'icon' ? 'tech_icon' : 'institution_logo');
+    const category = activeOpts.mode === 'icon' ? 'icons' : 'logos';
+    const altText = upAltEl?.value.trim() || `${displayName} ${activeOpts.mode === 'icon' ? 'icon' : 'logo'}`;
+    const attributionUrl = upAttrEl?.value.trim() || '';
+
+    if (upSubmitBtn) upSubmitBtn.disabled = true;
+    if (upStatus) upStatus.textContent = 'Validating & uploading to private staging...';
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('category', category);
+    fd.append('kind', kind);
+    fd.append('displayName', displayName);
+    fd.append('altText', altText);
+    if (attributionUrl) fd.append('attributionUrl', attributionUrl);
+
+    try {
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed.');
+      const created = data.asset as CustomPickerAsset;
+      uploadForm.reset();
+      clearPreviewObjectUrl();
+      if (uploadPanel) uploadPanel.hidden = true;
+      if (upStatus) upStatus.textContent = '';
+
+      // Refresh registry list & immediately select the newly uploaded asset
+      await loadCustomAssets();
+      activeOpts.onSelect({
+        value: `asset:${created.source_key}`,
+        label: created.display_name || created.alt_text || created.source_key,
+        previewUrl: created.preview_url,
+        isBuiltin: false,
+        assetId: created.id,
+        sourceKey: created.source_key,
+      });
+      dialog?.close();
+    } catch (err) {
+      if (upStatus) upStatus.textContent = err instanceof Error ? err.message : 'Upload failed.';
+    } finally {
+      if (upSubmitBtn) upSubmitBtn.disabled = false;
+    }
+  });
+
+  dialog?.querySelectorAll('[data-ap-close]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      clearPreviewObjectUrl();
+      dialog.close();
+    });
+  });
+
+  (window as unknown as { openCmsAssetPicker: (opts: AssetPickerOptions) => void }).openCmsAssetPicker = (
+    opts
+  ) => {
+    activeOpts = opts;
+    if (searchEl) searchEl.value = '';
+    if (uploadPanel) uploadPanel.hidden = true;
+    if (upStatus) upStatus.textContent = '';
+    clearPreviewObjectUrl();
+    populateModeControls(opts.mode);
+    applyVisibilityAndSelection();
+    dialog?.showModal();
+    void loadCustomAssets();
+  };
+</script>

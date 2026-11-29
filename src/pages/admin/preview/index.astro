@@ -60,15 +60,16 @@ const hasHomeCertPreview = content.credentials.some(
   </div>
   <HeroSection profile={content.profile} portraitAsset={portraitAsset} />
   {vis.about && <AboutSection profile={content.profile} />}
-  {vis.experience && <ExperienceSection experiences={content.experiences} assets={content.assets} />}
+  {vis.experience && <ExperienceSection experiences={content.experiences} assets={content.assets} registryAssets={content.registryAssets} />}
   {vis.selectedWork && <SelectedWorkSection projects={content.featuredProjects} assets={content.assets} />}
-  {vis.expertise && <ExpertiseSection groups={content.expertise} projects={content.projects} />}
+  {vis.expertise && <ExpertiseSection groups={content.expertise} projects={content.projects} registryAssets={content.registryAssets} />}
   {vis.awards && <AwardsSection innovations={content.innovations} assets={content.assets} />}
   {(vis.education || vis.credentials) && (
     <EducationCredentialsSection
       profile={content.profile}
       credentials={content.credentials}
       assets={content.assets}
+      registryAssets={content.registryAssets}
     />
   )}
   {vis.contact && <ContactSection profile={content.profile} publicCvUrl={content.publicCvUrl} />}

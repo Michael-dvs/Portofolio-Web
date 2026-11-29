@@ -6,7 +6,8 @@ import { buildStoragePublicUrl } from '@/lib/supabase/server';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import { assemblePublicSiteContent } from '@/lib/content/loader';
 import type { RawContentDataset } from '@/lib/content/fixture';
-import type { PublicAsset, PublicSiteContent } from '@/lib/content/schema';
+import type { PublicAsset, PublicSiteContent, RegistryAsset } from '@/lib/content/schema';
+import { listMediaAssets, promoteMediaToPublic } from './mediaRepository';
 import {
   getTestStore,
   type AdminAuditRecord,
@@ -28,6 +29,7 @@ import {
   InnovationPayloadSchema,
   ProfileUpdateSchema,
   ProjectPayloadSchema,
+  REGISTRY_ASSET_KINDS,
   ReorderPayloadSchema,
   generateSourceKey,
 } from './validation';
@@ -2210,6 +2212,21 @@ export async function publishPendingChanges(
     }
   }
 
+  // Promote any private registry assets (custom icons & logos) referenced by published content
+  const allRegistryAssets = await listMediaAssets(ctx, {
+    kinds: [...REGISTRY_ASSET_KINDS],
+    includeArchived: false,
+  });
+  for (const asset of allRegistryAssets) {
+    if (asset.storage_visibility !== 'private') continue;
+    const hasPublishedRef = (asset.references ?? []).some(
+      (ref) => ref.editorial_state === 'published'
+    );
+    if (hasPublishedRef) {
+      await promoteMediaToPublic(ctx, asset.id);
+    }
+  }
+
   // Increment release revision number atomically
   let nextRevision = 2;
   const now = new Date().toISOString();
@@ -2491,6 +2508,23 @@ export async function buildPrivatePreviewContent(
       .map((a) => [a.entitySourceKey, a.sourceKey])
   );
 
+  // Also include all non-archived custom icons & logos (including private staging uploads) for private preview
+  const previewRegistryRaw = await listMediaAssets(ctx, {
+    kinds: [...REGISTRY_ASSET_KINDS],
+    includeArchived: false,
+  });
+  const previewRegistryAssets: RegistryAsset[] = previewRegistryRaw.map((a) => ({
+    sourceKey: a.source_key,
+    displayName: a.display_name ?? null,
+    category: a.category,
+    kind: a.kind as RegistryAsset['kind'],
+    mimeType: a.mime_type,
+    altText: a.alt_text,
+    publicUrl: a.preview_url ?? null,
+    width: a.width,
+    height: a.height,
+  }));
+
   const rawDataset: RawContentDataset = {
     revisionNumber: ctx.admin.isTestMode ? getTestStore().releaseRevision : 1,
     contentBaseline: 'Private Preview',
@@ -2631,6 +2665,7 @@ export async function buildPrivatePreviewContent(
       editorialState: 'published',
     })),
     assets: previewAssets,
+    registryAssets: previewRegistryAssets,
   };
 
   const pendingDraftCount =

@@ -138,17 +138,76 @@ test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Reg
     await expect(page.locator('#profile-feedback')).toContainText(/draft saved/i);
     await page.screenshot({ path: `${SHOT_DIR}/04-profile-desktop.png`, fullPage: false });
 
-    // Experience editor & Linked photos panel (Course Instructor shows pre-linked photo)
+    // Experience editor: organization grouping indicator, pre-filled institution logos, and Linked photos panel
     await page.goto('/admin/experience', { waitUntil: 'networkidle' });
     await expect(page.locator('h1')).toHaveText('Experience');
+    await expect(page.locator('#exp-table tbody tr', { hasText: 'Course Instructor' })).toContainText(
+      'Grouped on homepage (2 roles)'
+    );
     const instructorPhotoBtn = page.locator('.link-exp-photo-btn[data-source-key="EXP-INSTRUCTOR"]');
     await expect(instructorPhotoBtn).toContainText('Photos (1)');
     await instructorPhotoBtn.click();
     await expect(page.locator('#exp-photos-panel')).toBeVisible();
     await expect(page.locator('#exp-photos-grid .adm-media-card--selected')).toHaveCount(1);
-    await page.click('.edit-exp-btn >> nth=0');
+
+    // Edit Course Instructor -> verify logo is pre-populated as gunadarma and grouping hint shows Laboratory Assistant
+    await page.locator('#exp-table tbody tr', { hasText: 'Course Instructor' }).locator('.edit-exp-btn').click();
     await expect(page.locator('#exp-editor-panel')).toBeVisible();
+    await expect(page.locator('#exp-logo')).toHaveValue('gunadarma');
+    await expect(page.locator('#exp-group-hint')).toContainText('Laboratory Assistant');
+
+    // Edit BNI -> verify logo is pre-populated as bni, test clearing to 'none' via dynamic logo picker -> verify hidden on /admin/preview
+    const bniRow = page.locator('#exp-table tbody tr', { hasText: 'Application Support Engineer Intern' });
+    await bniRow.locator('.edit-exp-btn').click();
+    await expect(page.locator('#exp-logo')).toHaveValue('bni');
     await page.screenshot({ path: `${SHOT_DIR}/05-experience-desktop.png`, fullPage: true });
+
+    await page.click('#exp-clear-logo-btn');
+    await expect(page.locator('#exp-logo')).toHaveValue('none');
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.click('#save-exp-btn'),
+    ]);
+    await page.waitForLoadState('networkidle');
+    await page.goto('/admin/preview', { waitUntil: 'networkidle' });
+    await expect(page.locator('#experience .exp-org').first().locator('.brand-mark')).toHaveCount(0);
+
+    // Open Dynamic Visual Logo Picker -> choose 'ibm' -> verify IBM brand mark renders on /admin/preview
+    await page.goto('/admin/experience', { waitUntil: 'networkidle' });
+    await page.locator('#exp-table tbody tr', { hasText: 'Application Support Engineer Intern' }).locator('.edit-exp-btn').click();
+    await page.click('#exp-pick-logo-btn');
+    await expect(page.locator('#cms-asset-picker')).toBeVisible();
+    await page.screenshot({ path: `${SHOT_DIR}/24-logo-picker-desktop.png`, fullPage: false });
+    await page.click('#cms-asset-picker [data-ap-builtin-logo="ibm"]');
+    await expect(page.locator('#exp-logo')).toHaveValue('ibm');
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.click('#save-exp-btn'),
+    ]);
+    await page.waitForLoadState('networkidle');
+    await page.goto('/admin/preview', { waitUntil: 'networkidle' });
+    await expect(page.locator('#experience .exp-org').first().locator('.brand-mark--ibm')).toHaveCount(1);
+    await page.evaluate(() => {
+      const el = document.querySelector('#experience .exp-org');
+      if (el) {
+        const y = el.getBoundingClientRect().top + window.scrollY - 96;
+        window.scrollTo(0, Math.max(0, y));
+      }
+    });
+    await page.screenshot({ path: `${SHOT_DIR}/22-preview-experience-logo-changed.png`, fullPage: false });
+
+    // Restore BNI logo back to 'bni' via visual logo picker
+    await page.goto('/admin/experience', { waitUntil: 'networkidle' });
+    await page.locator('#exp-table tbody tr', { hasText: 'Application Support Engineer Intern' }).locator('.edit-exp-btn').click();
+    await page.click('#exp-pick-logo-btn');
+    await expect(page.locator('#cms-asset-picker')).toBeVisible();
+    await page.click('#cms-asset-picker [data-ap-builtin-logo="bni"]');
+    await expect(page.locator('#exp-logo')).toHaveValue('bni');
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.click('#save-exp-btn'),
+    ]);
+    await page.waitForLoadState('networkidle');
 
     // Projects list + Project Case Study editor + Media Picker
     await page.goto('/admin/projects', { waitUntil: 'networkidle' });
@@ -167,11 +226,58 @@ test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Reg
     await page.keyboard.press('Escape');
     await expect(page.locator('#cms-media-picker')).not.toBeVisible();
 
-    // Technical Skills editor
+    // Technical Skills editor + Dynamic Visual Icon Picker + Custom SVG upload (Scenario A & E)
     await page.goto('/admin/skills', { waitUntil: 'networkidle' });
     await page.click('.edit-skill-btn >> nth=0');
     await expect(page.locator('#skill-editor-panel')).toBeVisible();
     await page.screenshot({ path: `${SHOT_DIR}/09-skills-desktop.png`, fullPage: true });
+
+    // Add a custom technology and upload a sanitized SVG icon directly from the visual icon picker
+    const currentTechs = await page.inputValue('#sk-technologies');
+    await page.fill('#sk-technologies', `${currentTechs}, Kubernetes`);
+    await page.locator('.pick-skill-icon-btn[data-skill="Kubernetes"]').click();
+    await expect(page.locator('#cms-asset-picker')).toBeVisible();
+    await page.screenshot({ path: `${SHOT_DIR}/25-icon-picker-desktop.png`, fullPage: false });
+
+    // Open inline upload inside picker & verify unsafe SVG is rejected first
+    await page.click('#ap-toggle-upload');
+    await expect(page.locator('#ap-upload-panel')).toBeVisible();
+    await page.fill('#ap-up-name', 'Unsafe Icon');
+    await page.setInputFiles('#ap-up-file', {
+      name: 'evil.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+    });
+    await page.click('#ap-up-submit');
+    await expect(page.locator('#ap-up-status')).toContainText(/Unsafe SVG/i);
+    // Remove the expected intentional 400 rejection of malicious SVG from failedUrls & consoleErrors trackers
+    const expectedBadSvgIdx = failedUrls.findIndex((u) => u.startsWith('400 ') && u.includes('/api/admin/media'));
+    if (expectedBadSvgIdx !== -1) failedUrls.splice(expectedBadSvgIdx, 1);
+    const expectedBadSvgConsoleIdx = consoleErrors.findIndex((m) => m.includes('400') && m.includes('/api/admin/media'));
+    if (expectedBadSvgConsoleIdx !== -1) consoleErrors.splice(expectedBadSvgConsoleIdx, 1);
+
+    // Upload clean SVG icon for Kubernetes -> auto-selects & closes picker
+    await page.fill('#ap-up-name', 'Kubernetes');
+    await page.setInputFiles('#ap-up-file', {
+      name: 'kubernetes.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#326CE5"/></svg>'),
+    });
+    await page.click('#ap-up-submit');
+    await expect(page.locator('#cms-asset-picker')).not.toBeVisible();
+
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.click('#save-skill-btn'),
+    ]);
+    await page.waitForLoadState('networkidle');
+
+    // Verify custom uploaded SVG icon renders in /admin/preview #expertise
+    await page.goto('/admin/preview', { waitUntil: 'networkidle' });
+    await expect(page.locator('#expertise')).toContainText('Kubernetes');
+    await expect(page.locator('#expertise .tech-item__custom-img')).toHaveCount(1);
+    await page.locator('#expertise').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOT_DIR}/26-preview-custom-skill-icon.png`, fullPage: false });
 
     // Research & Awards + Education + Credentials
     await page.goto('/admin/innovation', { waitUntil: 'networkidle' });
@@ -283,10 +389,10 @@ test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Reg
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `${SHOT_DIR}/13-private-preview-desktop.png`, fullPage: false });
 
-    // Publishing Center: verify pending draft is listed, publish it, verify revision history appears
+    // Publishing Center: verify pending drafts are listed (Profile + Experience + Skills), publish them, verify revision history appears
     await page.goto('/admin/publishing', { waitUntil: 'networkidle' });
     await expect(page.locator('h1')).toHaveText('Publishing');
-    await expect(page.locator('#pending-drafts-heading')).toContainText('1');
+    await expect(page.locator('#pending-drafts-heading')).toContainText('3');
     await page.screenshot({ path: `${SHOT_DIR}/14-publishing-desktop.png`, fullPage: true });
 
     page.on('dialog', (d) => d.accept());
@@ -319,6 +425,11 @@ test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Reg
 
     await page.goto('/admin/media', { waitUntil: 'networkidle' });
     await page.screenshot({ path: `${SHOT_DIR}/19-media-mobile-390.png`, fullPage: true });
+
+    await page.goto('/admin/experience', { waitUntil: 'networkidle' });
+    const expOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(expOverflow).toBe(false);
+    await page.screenshot({ path: `${SHOT_DIR}/23-experience-mobile-390.png`, fullPage: true });
 
     // Logout terminates session and re-protects /admin
     const logoutRes = await page.request.post('/api/admin/auth/logout', {

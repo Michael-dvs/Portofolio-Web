@@ -44,6 +44,7 @@ export const EducationSchema = z.object({
   gpa: z.string().min(1),
   researchTitle: z.string().min(1),
   researchProjectSlug: SlugSchema.nullable(),
+  logoKey: z.string().min(1).nullable().optional(),
 });
 
 export const PathwaySummarySchema = z.object({
@@ -52,6 +53,7 @@ export const PathwaySummarySchema = z.object({
   issuer: z.string().min(1),
   completion: z.string().min(1),
   summary: z.string().min(1),
+  logoKey: z.string().min(1).nullable().optional(),
 });
 
 export const ContactSchema = z.object({
@@ -236,6 +238,7 @@ export const ExpertiseGroupSchema = z.object({
 
 export const PublicAssetSchema = z.object({
   sourceKey: z.string().min(1),
+  displayName: z.string().min(1).nullable().optional(),
   bucket: z.string().min(1),
   objectPath: z.string().min(1),
   publicUrl: z.string().min(1).nullable().optional(),
@@ -249,6 +252,11 @@ export const PublicAssetSchema = z.object({
     'innovation_photo',
     'institution_logo',
     'og_image',
+    'tech_icon',
+    'functional_icon',
+    'company_logo',
+    'issuer_logo',
+    'brand_asset',
   ]),
   mimeType: z.string().min(1),
   altText: z.string().min(1),
@@ -257,7 +265,7 @@ export const PublicAssetSchema = z.object({
   height: z.number().int().positive().nullable(),
   approvalState: z.literal('approved'),
   editorialState: z.literal('published'),
-  entityType: z.enum(['profile', 'experience', 'project', 'innovation', 'credential']),
+  entityType: z.enum(['profile', 'experience', 'project', 'innovation', 'credential', 'expertise']),
   entitySourceKey: z.string().min(1),
   purpose: z.enum([
     'hero_portrait',
@@ -269,8 +277,31 @@ export const PublicAssetSchema = z.object({
     'certificate_preview',
     'certificate_pdf',
     'institution_logo',
+    'skill_icon',
+    'education_logo',
+    'pathway_logo',
+    'issuer_logo',
   ]),
   sortOrder: z.number().int().nonnegative().optional(),
+});
+
+export const RegistryAssetSchema = z.object({
+  sourceKey: z.string().min(1),
+  displayName: z.string().min(1).nullable().optional(),
+  category: z.string().min(1),
+  kind: z.enum([
+    'tech_icon',
+    'functional_icon',
+    'institution_logo',
+    'company_logo',
+    'issuer_logo',
+    'brand_asset',
+  ]),
+  mimeType: z.string().min(1),
+  altText: z.string().min(1),
+  publicUrl: z.string().min(1).nullable(),
+  width: z.number().int().positive().nullable(),
+  height: z.number().int().positive().nullable(),
 });
 
 export const ReleaseSchema = z.object({
@@ -290,6 +321,7 @@ export const PublicSiteContentSchema = z
     credentials: z.array(CredentialSchema).min(1),
     expertise: z.array(ExpertiseGroupSchema).min(1),
     assets: z.array(PublicAssetSchema),
+    registryAssets: z.array(RegistryAssetSchema).default([]),
     publicCvUrl: z.string().min(1).nullable(),
   })
   .superRefine((data, ctx) => {
@@ -351,4 +383,5 @@ export type Credential = z.infer<typeof CredentialSchema>;
 export type CredentialGroupKey = z.infer<typeof CredentialGroupSchema>;
 export type ExpertiseGroup = z.infer<typeof ExpertiseGroupSchema>;
 export type PublicAsset = z.infer<typeof PublicAssetSchema>;
+export type RegistryAsset = z.infer<typeof RegistryAssetSchema>;
 export type PublicSiteContent = z.infer<typeof PublicSiteContentSchema>;

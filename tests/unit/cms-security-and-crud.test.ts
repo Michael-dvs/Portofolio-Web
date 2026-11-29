@@ -9,6 +9,7 @@ import {
 import {
   detectMimeFromMagicBytes,
   validateAndProcessUpload,
+  validateAndSanitizeSvg,
 } from '@/lib/admin/fileValidation';
 import {
   buildPrivatePreviewContent,
@@ -22,6 +23,7 @@ import {
   publishPendingChanges,
   restoreRevision,
   saveExperience,
+  saveExpertise,
   saveProfile,
   saveProject,
   type RepoContext,
@@ -30,11 +32,18 @@ import {
   archiveOrDeleteMediaAsset,
   linkMediaAsset,
   listLinkedMediaForEntity,
+  listMediaAssets,
   promoteMediaToPublic,
   reorderMediaLinks,
   unlinkMediaAsset,
   uploadPrivateMedia,
 } from '@/lib/admin/mediaRepository';
+import {
+  groupPrimaryExperiences,
+  normalizeOrganizationKey,
+  resolveGroupInstitutionLogo,
+} from '@/lib/content/experienceGrouping';
+import type { Experience, PublicAsset } from '@/lib/content/schema';
 import { getTestStore, resetTestStore, TEST_ADMIN_USER_ID } from '@/lib/admin/testStore';
 
 const testCtx: RepoContext = {
@@ -430,5 +439,316 @@ describe('CMS draft isolation, concurrency, media integrity, and publishing', ()
 
     const afterReorder = await listLinkedMediaForEntity(testCtx, 'innovation', 'I-CONNEXTS');
     expect(afterReorder.map((i) => i.assetId)).toEqual([assetB.id, assetA.id]);
+  });
+
+  it('groups experience roles by normalized organization and resolves built-in, custom, or none logos strictly from CMS state', () => {
+    const baseRole: Experience = {
+      sourceKey: 'EXP-BNI',
+      organization: 'PT Bank Negara Indonesia (Persero) Tbk. (BNI)',
+      role: 'Application Support Engineer Intern',
+      periodLabel: 'October 2026 – Present',
+      isSupplementary: false,
+      summary: 'Application support.',
+      additionalNote: null,
+      focusAreas: ['Monitoring'],
+      relatedProjectSlug: null,
+      institutionLogoKey: null,
+      sortOrder: 1,
+      editorialState: 'published',
+    };
+
+    const grouped = groupPrimaryExperiences([
+      baseRole,
+      {
+        ...baseRole,
+        sourceKey: 'EXP-LEPKOM-1',
+        organization: 'LePKom, Universitas Gunadarma',
+        role: 'Course Instructor',
+        institutionLogoKey: 'gunadarma',
+        sortOrder: 2,
+      },
+      {
+        ...baseRole,
+        sourceKey: 'EXP-OTHER',
+        organization: 'Another Organization',
+        role: 'Engineer',
+        institutionLogoKey: 'ibm',
+        sortOrder: 3,
+      },
+      {
+        ...baseRole,
+        sourceKey: 'EXP-LEPKOM-2',
+        organization: '  lepkom,   universitas gunadarma ',
+        role: 'Laboratory Assistant',
+        institutionLogoKey: 'gunadarma',
+        sortOrder: 4,
+      },
+      {
+        ...baseRole,
+        sourceKey: 'EXP-SUPP',
+        organization: 'Freelance',
+        role: 'Consultant',
+        isSupplementary: true,
+        sortOrder: 5,
+      },
+    ]);
+
+    expect(grouped).toHaveLength(3);
+    expect(normalizeOrganizationKey(grouped[1]!.organization)).toBe('lepkom, universitas gunadarma');
+    expect(grouped[1]!.roles.map((r) => r.sourceKey)).toEqual(['EXP-LEPKOM-1', 'EXP-LEPKOM-2']);
+
+    // Explicitly 'none' or null hides logo even when organization name says BNI
+    expect(resolveGroupInstitutionLogo(grouped[0]!, [])).toEqual({ kind: 'none' });
+    expect(
+      resolveGroupInstitutionLogo(
+        {
+          ...grouped[0]!,
+          roles: [{ ...baseRole, institutionLogoKey: 'none' }],
+        },
+        []
+      )
+    ).toEqual({ kind: 'none' });
+
+    // Built-in brands resolve accurately
+    expect(resolveGroupInstitutionLogo(grouped[1]!, [])).toEqual({
+      kind: 'builtin',
+      brand: 'gunadarma',
+    });
+    expect(resolveGroupInstitutionLogo(grouped[2]!, [])).toEqual({
+      kind: 'builtin',
+      brand: 'ibm',
+    });
+
+    // Custom CMS uploaded logo overrides built-in key
+    const customLogoAsset: PublicAsset = {
+      sourceKey: 'A-CUSTOM-LOGO',
+      bucket: 'portfolio-public',
+      objectPath: 'logos/custom.webp',
+      publicUrl: 'https://fjzwxziydzloptrdhfwa.supabase.co/storage/v1/object/public/portfolio-public/logos/custom.webp',
+      kind: 'institution_logo',
+      mimeType: 'image/webp',
+      altText: 'Custom BNI Partner Logo',
+      caption: null,
+      width: 200,
+      height: 60,
+      approvalState: 'approved',
+      editorialState: 'published',
+      entityType: 'experience',
+      entitySourceKey: 'EXP-BNI',
+      purpose: 'institution_logo',
+      sortOrder: 0,
+    };
+    expect(resolveGroupInstitutionLogo(grouped[0]!, [customLogoAsset])).toEqual({
+      kind: 'custom',
+      asset: customLogoAsset,
+    });
+  });
+
+  it('sanitizes valid SVGs, rejects malicious SVGs, and enforces dynamic icon & logo lifecycle + reuse + deletion protection', async () => {
+    const cleanSvg = Buffer.from(
+      '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#326CE5" /></svg>'
+    );
+    const sanitized = validateAndSanitizeSvg(cleanSvg);
+    expect(sanitized.width).toBe(24);
+    expect(sanitized.height).toBe(24);
+    expect(sanitized.buffer.toString('utf8')).toContain('xmlns="http://www.w3.org/2000/svg"');
+
+    // Reject malicious SVG constructs
+    const maliciousSvgs = [
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect width="10" height="10"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><body>hi</body></foreignObject></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript:alert(1)"><rect width="10" height="10"/></a></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/a.png"/></svg>',
+      '<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><svg>&xxe;</svg>',
+    ];
+    for (const bad of maliciousSvgs) {
+      expect(() => validateAndSanitizeSvg(Buffer.from(bad))).toThrow(/Unsafe SVG|Invalid SVG/i);
+    }
+
+    // Reject SVG uploaded to a non-icon/logo category
+    await expect(
+      uploadPrivateMedia(testCtx, {
+        fileBuffer: cleanSvg,
+        originalFilename: 'photo.svg',
+        claimedMime: 'image/svg+xml',
+        category: 'projects',
+        kind: 'project_image',
+        altText: 'Not allowed as project screenshot',
+      })
+    ).rejects.toThrow(/only permitted for icon and logo/i);
+
+    // Scenario A: Upload custom technology SVG icon -> private staging -> assign to skill -> preview -> publish
+    const k8sIcon = await uploadPrivateMedia(testCtx, {
+      fileBuffer: cleanSvg,
+      originalFilename: 'kubernetes.svg',
+      claimedMime: 'image/svg+xml',
+      category: 'icons',
+      kind: 'tech_icon',
+      displayName: 'Kubernetes',
+      altText: 'Kubernetes icon',
+    });
+    expect(k8sIcon.storage_visibility).toBe('private');
+    expect(k8sIcon.mime_type).toBe('image/svg+xml');
+    expect(k8sIcon.display_name).toBe('Kubernetes');
+
+    const skillGroup = getTestStore().expertise[0]!;
+    await saveExpertise(testCtx, {
+      id: skillGroup.id,
+      label: skillGroup.label,
+      technologies: [...skillGroup.technologies, 'Kubernetes'],
+      skillIcons: { ...skillGroup.skill_icons, Kubernetes: `asset:${k8sIcon.source_key}` },
+      evidenceNote: skillGroup.evidence_note,
+      evidenceProjectSlugs: skillGroup.evidence_project_slugs,
+      sortOrder: skillGroup.sort_order,
+      editorialState: 'published',
+      expectedVersion: skillGroup.version,
+      saveMode: 'draft',
+    });
+
+    // Private preview includes the private custom icon immediately
+    const previewBefore = await buildPrivatePreviewContent(testCtx);
+    expect(
+      previewBefore.content.registryAssets.some((a) => a.sourceKey === k8sIcon.source_key && Boolean(a.publicUrl))
+    ).toBe(true);
+
+    // Deletion & archiving blocked while referenced by draft/published skill
+    await expect(archiveOrDeleteMediaAsset(testCtx, k8sIcon.id, 'delete')).rejects.toThrow(/referenced by/i);
+    await expect(archiveOrDeleteMediaAsset(testCtx, k8sIcon.id, 'archive')).rejects.toThrow(/referenced by/i);
+
+    // Upload an unreferenced private photo to ensure publishing does NOT expose unrelated private media
+    const privatePng = await sharp({
+      create: { width: 40, height: 40, channels: 4, background: { r: 20, g: 30, b: 40, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+    const unrefPhoto = await uploadPrivateMedia(testCtx, {
+      fileBuffer: privatePng,
+      originalFilename: 'private-note.png',
+      claimedMime: 'image/png',
+      category: 'certificates',
+      kind: 'certificate',
+      altText: 'Private unapproved certificate',
+    });
+
+    // Publish -> referenced custom icon promotes to public; unreferenced private photo stays private!
+    await publishPendingChanges(testCtx, { summary: 'Publish dynamic icon test' });
+    const afterPublish = await listMediaAssets(testCtx, { includeArchived: false });
+    const publishedIcon = afterPublish.find((a) => a.id === k8sIcon.id)!;
+    const stillPrivatePhoto = afterPublish.find((a) => a.id === unrefPhoto.id)!;
+    expect(publishedIcon.storage_visibility).toBe('public');
+    expect(stillPrivatePhoto.storage_visibility).toBe('private');
+
+    // Scenario B, C & D: Custom organization logo reused across Experience + Education, replaced safely, protected until unlinked
+    const orgLogo = await uploadPrivateMedia(testCtx, {
+      fileBuffer: privatePng,
+      originalFilename: 'acme-logo.png',
+      claimedMime: 'image/png',
+      category: 'logos',
+      kind: 'company_logo',
+      displayName: 'Acme Labs',
+      altText: 'Acme Labs logo',
+    });
+
+    const exp = getTestStore().experiences[0]!;
+    await saveExperience(testCtx, {
+      id: exp.id,
+      organization: exp.organization,
+      role: exp.role,
+      periodLabel: exp.period_label,
+      isCurrent: exp.is_current,
+      isSupplementary: exp.is_supplementary,
+      summary: exp.summary,
+      additionalNote: exp.additional_note,
+      focusAreas: exp.focus_areas,
+      relatedProjectSlug: exp.related_project_slug,
+      institutionLogoKey: `asset:${orgLogo.source_key}`,
+      sortOrder: exp.sort_order,
+      editorialState: 'published',
+      expectedVersion: exp.version,
+      saveMode: 'live',
+    });
+
+    const { live: profileLive } = await getProfile(testCtx);
+    await saveProfile(testCtx, {
+      fullName: profileLive.full_name,
+      wordmark: profileLive.wordmark,
+      headline: profileLive.headline,
+      heroEyebrow: profileLive.hero_eyebrow,
+      heroBio: profileLive.hero_bio,
+      aboutHeading: profileLive.about_heading,
+      aboutParagraphs: profileLive.about_paragraphs,
+      education: { ...profileLive.education, logoKey: `asset:${orgLogo.source_key}` },
+      pathwaySummary: profileLive.pathway_summary,
+      contact: profileLive.contact,
+      verifiedSocialLinks: profileLive.verified_social_links,
+      seo: profileLive.seo,
+      sectionVisibility: profileLive.section_visibility,
+      expectedVersion: profileLive.version,
+      saveMode: 'live',
+    });
+
+    // Verify reuse tracking shows 2 references without duplicating asset
+    const assetsWithRefs = await listMediaAssets(testCtx, { kinds: ['company_logo'] });
+    const trackedLogo = assetsWithRefs.find((a) => a.id === orgLogo.id)!;
+    expect(trackedLogo.references?.length).toBe(2);
+
+    // Replace asset file safely -> preserves ID and source_key
+    const replacement = await uploadPrivateMedia(testCtx, {
+      fileBuffer: cleanSvg,
+      originalFilename: 'acme-logo-v2.svg',
+      claimedMime: 'image/svg+xml',
+      category: 'logos',
+      kind: 'company_logo',
+      displayName: 'Acme Labs v2',
+      altText: 'Acme Labs updated logo',
+      replaceAssetId: orgLogo.id,
+    });
+    expect(replacement.id).toBe(orgLogo.id);
+    expect(replacement.source_key).toBe(orgLogo.source_key);
+    expect(replacement.version).toBe(2);
+
+    // Still protected from deletion while referenced
+    await expect(archiveOrDeleteMediaAsset(testCtx, orgLogo.id, 'delete')).rejects.toThrow(/referenced by/i);
+
+    // Remove both references -> now safe to delete
+    await saveExperience(testCtx, {
+      id: exp.id,
+      organization: exp.organization,
+      role: exp.role,
+      periodLabel: exp.period_label,
+      isCurrent: exp.is_current,
+      isSupplementary: exp.is_supplementary,
+      summary: exp.summary,
+      additionalNote: exp.additional_note,
+      focusAreas: exp.focus_areas,
+      relatedProjectSlug: exp.related_project_slug,
+      institutionLogoKey: 'bni',
+      sortOrder: exp.sort_order,
+      editorialState: 'published',
+      expectedVersion: exp.version,
+      saveMode: 'live',
+    });
+    const { live: profileV2 } = await getProfile(testCtx);
+    await saveProfile(testCtx, {
+      fullName: profileV2.full_name,
+      wordmark: profileV2.wordmark,
+      headline: profileV2.headline,
+      heroEyebrow: profileV2.hero_eyebrow,
+      heroBio: profileV2.hero_bio,
+      aboutHeading: profileV2.about_heading,
+      aboutParagraphs: profileV2.about_paragraphs,
+      education: { ...profileV2.education, logoKey: 'gunadarma' },
+      pathwaySummary: profileV2.pathway_summary,
+      contact: profileV2.contact,
+      verifiedSocialLinks: profileV2.verified_social_links,
+      seo: profileV2.seo,
+      sectionVisibility: profileV2.section_visibility,
+      expectedVersion: profileV2.version,
+      saveMode: 'live',
+    });
+
+    const deleted = await archiveOrDeleteMediaAsset(testCtx, orgLogo.id, 'delete');
+    expect(deleted.removed).toBe(true);
   });
 });

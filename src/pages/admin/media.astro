@@ -1,7 +1,10 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminIcon from '@/components/admin/AdminIcon.astro';
+import TechIcon from '@/components/shared/TechIcon.astro';
+import BrandLogo from '@/components/shared/BrandLogo.astro';
 import { listMediaAssets } from '@/lib/admin/mediaRepository';
+import { BUILT_IN_INSTITUTION_LOGOS, BUILT_IN_TECH_ICONS } from '@/lib/content/assetRegistry';
 
 export const prerender = false;
 
@@ -19,11 +22,15 @@ function formatBytes(bytes: number | null | undefined): string {
 ---
 
 <AdminLayout
-  title="Media Library"
+  title="Media Library & Asset Registry"
   activeNav="media"
-  description="Upload photographs, screenshots, and redacted PDFs into private staging storage. Promote approved assets to public delivery only when ready."
+  description="Upload and manage custom technology icons, institution logos, photographs, screenshots, and redacted PDFs in private staging storage. Promote approved assets to public delivery when ready."
 >
   <Fragment slot="actions">
+    <button type="button" id="open-upload-icon-btn" class="adm-btn adm-btn--secondary">
+      <AdminIcon name="plus" size={16} />
+      <span>Add icon / logo</span>
+    </button>
     <button type="button" id="open-upload-dialog" class="adm-btn adm-btn--primary">
       <AdminIcon name="upload" size={16} />
       <span>Upload files</span>
@@ -39,18 +46,19 @@ function formatBytes(bytes: number | null | undefined): string {
           type="search"
           id="media-search"
           class="adm-input"
-          placeholder="Search by key, alt text, or filename"
+          placeholder="Search by name, key, alt text, or filename"
           style="flex:1 1 220px;"
         />
-        <select id="media-cat-filter" class="adm-select" style="width:auto;min-width:170px;" aria-label="Filter media by category">
+        <select id="media-cat-filter" class="adm-select" style="width:auto;min-width:190px;" aria-label="Filter media by category">
           <option value="all">All categories</option>
-          <option value="profile">Profile</option>
-          <option value="experience">Experience</option>
+          <option value="icons">Icons (Tech & functional)</option>
+          <option value="logos">Institution & brand logos</option>
           <option value="projects">Projects</option>
+          <option value="experience">Experience</option>
           <option value="research">Research & awards</option>
           <option value="certificates">Certificates</option>
+          <option value="profile">Profile</option>
           <option value="documents">CV & documents</option>
-          <option value="logos">Institution logos</option>
         </select>
       </div>
       <span class="adm-hint" id="media-count-label">{assets.length} active file(s)</span>
@@ -75,7 +83,7 @@ function formatBytes(bytes: number | null | undefined): string {
             class="adm-media-card"
             data-id={asset.id}
             data-category={asset.category}
-            data-search={`${asset.source_key} ${asset.alt_text} ${asset.caption ?? ''} ${asset.original_filename ?? ''}`.toLowerCase()}
+            data-search={`${asset.display_name ?? ''} ${asset.source_key} ${asset.alt_text} ${asset.caption ?? ''} ${asset.original_filename ?? ''} ${asset.kind}`.toLowerCase()}
             data-asset={JSON.stringify(asset)}
           >
             <div class="adm-media-card__thumb">
@@ -85,7 +93,13 @@ function formatBytes(bytes: number | null | undefined): string {
                   <div class="adm-hint" style="margin-top:4px;">{asset.original_filename || asset.source_key}</div>
                 </div>
               ) : asset.preview_url ? (
-                <img src={asset.preview_url} alt={asset.alt_text} data-kind={asset.kind} loading="lazy" />
+                <img
+                  src={asset.preview_url}
+                  alt={asset.alt_text}
+                  data-kind={asset.kind}
+                  loading="lazy"
+                  style={asset.category === 'icons' || asset.category === 'logos' ? 'object-fit:contain;padding:1rem;max-height:110px;' : undefined}
+                />
               ) : (
                 <span class="adm-hint">Preview unavailable</span>
               )}
@@ -93,18 +107,24 @@ function formatBytes(bytes: number | null | undefined): string {
 
             <div class="adm-media-card__body">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
-                <span class="adm-row-title adm-mono" style="font-size:0.78125rem;overflow:hidden;text-overflow:ellipsis;">{asset.source_key}</span>
+                <span class="adm-row-title" style="font-size:0.84375rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                  {asset.display_name || asset.source_key}
+                </span>
                 <span class={`adm-status ${asset.storage_visibility === 'public' ? 'adm-status--published' : 'adm-status--pending'}`}>
                   {asset.storage_visibility === 'public' ? 'Public' : 'Private'}
                 </span>
               </div>
+
+              {asset.display_name && (
+                <div class="adm-hint adm-mono" style="font-size:0.71875rem;">{asset.source_key}</div>
+              )}
 
               <div class="adm-row-sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
                 {asset.alt_text}
               </div>
 
               <div class="adm-hint">
-                {asset.category} · {formatBytes(asset.file_size_bytes)}
+                {asset.category} · {asset.kind} · {formatBytes(asset.file_size_bytes)}
                 {asset.width && asset.height ? ` · ${asset.width}×${asset.height}` : ''}
               </div>
 
@@ -139,12 +159,40 @@ function formatBytes(bytes: number | null | undefined): string {
     </section>
   )}
 
-  {/* Upload Dialog (Drag-and-drop + multi-file support) */}
+  {/* Built-in Verified Assets Reference */}
+  <section class="admin-panel" style="margin-top:1.5rem;">
+    <details>
+      <summary style="cursor:pointer;font-weight:600;font-size:0.9375rem;">
+        Built-in verified assets ({BUILT_IN_TECH_ICONS.length} icons · {BUILT_IN_INSTITUTION_LOGOS.length} institution logos)
+      </summary>
+      <p class="adm-hint" style="margin:0.5rem 0 0.875rem;">
+        Version-controlled trusted assets always available alongside your custom uploaded icons and logos.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:0.75rem 1.25rem;margin-bottom:1rem;">
+        {BUILT_IN_INSTITUTION_LOGOS.map((logo) => (
+          <div style="display:inline-flex;align-items:center;gap:0.5rem;padding:0.4rem 0.65rem;border:1px solid var(--color-border-subtle);border-radius:6px;background:#fff;">
+            <BrandLogo brand={logo.key} size="sm" />
+            <span style="font-size:0.8125rem;font-weight:500;">{logo.label}</span>
+          </div>
+        ))}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.625rem 1.125rem;">
+        {BUILT_IN_TECH_ICONS.map((icon) => (
+          <div style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.8125rem;color:var(--color-text-secondary);">
+            <TechIcon tech={icon.key} size={18} />
+            <span>{icon.label}</span>
+          </div>
+        ))}
+      </div>
+    </details>
+  </section>
+
+  {/* Upload Dialog (Drag-and-drop + multi-file + sanitized SVG icon/logo support) */}
   <dialog id="upload-dialog" class="adm-dialog" aria-labelledby="upload-dialog-title">
     <div class="adm-dialog__head">
       <div>
-        <h2 id="upload-dialog-title" class="admin-panel__title">Upload to private storage</h2>
-        <p class="admin-panel__sub">Accepted: JPEG, PNG, WebP, AVIF, PDF (max 15 MB). SVG and executables are blocked.</p>
+        <h2 id="upload-dialog-title" class="admin-panel__title">Upload to private staging storage</h2>
+        <p class="admin-panel__sub">Accepted: JPEG, PNG, WebP, AVIF, PDF (max 15 MB), and sanitized SVG (max 512 KB for Icons &amp; Logos).</p>
       </div>
       <button type="button" class="admin-icon-btn" data-close-upload aria-label="Close upload dialog">
         <AdminIcon name="close" size={18} />
@@ -155,53 +203,70 @@ function formatBytes(bytes: number | null | undefined): string {
       <div class="adm-dialog__body">
         <div id="upload-dropzone" class="adm-dropzone">
           <p style="margin:0 0 0.5rem;font-weight:560;">Drag and drop files here, or browse your device</p>
-          <p class="adm-hint" style="margin-bottom:0.875rem;">EXIF/GPS metadata is automatically stripped from uploaded images.</p>
+          <p class="adm-hint" style="margin-bottom:0.875rem;">EXIF/GPS metadata is stripped from raster images; SVGs are strictly sanitized server-side.</p>
           <input
             id="upload-files-input"
             name="files"
             type="file"
             multiple
-            accept="image/jpeg,image/png,image/webp,image/avif,application/pdf"
+            accept="image/jpeg,image/png,image/webp,image/avif,image/svg+xml,application/pdf,.svg"
             class="adm-input"
             style="max-width:340px;margin-inline:auto;"
             required
           />
           <div id="selected-files-list" class="adm-hint" style="margin-top:0.625rem;"></div>
+          <div id="upload-live-preview" hidden style="margin-top:0.75rem;">
+            <img id="upload-live-preview-img" src="" alt="Selected file preview" style="max-height:72px;max-width:180px;object-fit:contain;border:1px solid var(--color-border);border-radius:6px;background:#fff;padding:0.25rem;" />
+          </div>
         </div>
 
         <div class="adm-form-grid" style="margin-top:1rem;">
           <div class="adm-field">
-            <label class="adm-label" for="up-category">Media category<span class="adm-label__req">*</span></label>
+            <label class="adm-label" for="up-category">Asset category<span class="adm-label__req">*</span></label>
             <select id="up-category" name="category" class="adm-select">
               <option value="projects">Projects</option>
-              <option value="profile">Profile</option>
+              <option value="icons">Icons (Tech &amp; functional)</option>
+              <option value="logos">Institution &amp; brand logos</option>
               <option value="experience">Experience</option>
-              <option value="research">Research & awards</option>
+              <option value="research">Research &amp; awards</option>
               <option value="certificates">Certificates</option>
-              <option value="documents">CV & documents</option>
-              <option value="logos">Institution logos</option>
+              <option value="profile">Profile</option>
+              <option value="documents">CV &amp; documents</option>
             </select>
           </div>
           <div class="adm-field">
             <label class="adm-label" for="up-kind">Asset kind<span class="adm-label__req">*</span></label>
             <select id="up-kind" name="kind" class="adm-select">
               <option value="project_image">Project screenshot</option>
+              <option value="tech_icon">Technology icon</option>
+              <option value="functional_icon">Functional icon</option>
+              <option value="institution_logo">Institution logo</option>
+              <option value="company_logo">Company logo</option>
+              <option value="issuer_logo">Certificate issuer logo</option>
+              <option value="brand_asset">Other brand asset</option>
               <option value="portrait">Profile portrait</option>
               <option value="experience_photo">Experience photograph</option>
               <option value="innovation_photo">Research / competition photo</option>
               <option value="certificate">Certificate image</option>
               <option value="certificate_pdf">Certificate PDF</option>
               <option value="cv_pdf">Public CV PDF</option>
-              <option value="institution_logo">Institution logo</option>
             </select>
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="up-displayName">Display name (recommended for icons &amp; logos)</label>
+            <input id="up-displayName" name="displayName" class="adm-input" placeholder="e.g. Kubernetes, Rust, or Acme Corp" />
           </div>
           <div class="adm-field adm-field--full">
             <label class="adm-label" for="up-altText">Accessible alt text / description<span class="adm-label__req">*</span></label>
             <input id="up-altText" name="altText" class="adm-input" placeholder="Describe the visual content accurately for screen readers" required />
           </div>
-          <div class="adm-field adm-field--full">
+          <div class="adm-field">
             <label class="adm-label" for="up-caption">Caption (optional)</label>
-            <input id="up-caption" name="caption" class="adm-input" placeholder="Optional caption displayed under the image" />
+            <input id="up-caption" name="caption" class="adm-input" placeholder="Optional caption" />
+          </div>
+          <div class="adm-field">
+            <label class="adm-label" for="up-attribution">Source / attribution URL (optional)</label>
+            <input id="up-attribution" name="attributionUrl" type="url" class="adm-input" placeholder="https://..." />
           </div>
         </div>
 
@@ -234,36 +299,50 @@ function formatBytes(bytes: number | null | undefined): string {
         <input type="hidden" id="ins-id" />
         <input type="hidden" id="ins-version" />
         <div class="adm-field adm-field--full">
+          <label class="adm-label" for="ins-displayName">Display name</label>
+          <input id="ins-displayName" class="adm-input" placeholder="Human-friendly name for Asset Registry & pickers" />
+        </div>
+        <div class="adm-field adm-field--full">
           <label class="adm-label" for="ins-alt">Alt text<span class="adm-label__req">*</span></label>
           <input id="ins-alt" class="adm-input" required />
         </div>
-        <div class="adm-field adm-field--full">
+        <div class="adm-field">
           <label class="adm-label" for="ins-caption">Caption</label>
           <input id="ins-caption" class="adm-input" />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ins-attribution">Source / attribution URL</label>
+          <input id="ins-attribution" type="url" class="adm-input" placeholder="https://..." />
         </div>
         <div class="adm-field">
           <label class="adm-label" for="ins-cat">Category</label>
           <select id="ins-cat" class="adm-select">
             <option value="projects">Projects</option>
-            <option value="profile">Profile</option>
+            <option value="icons">Icons (Tech &amp; functional)</option>
+            <option value="logos">Institution &amp; brand logos</option>
             <option value="experience">Experience</option>
-            <option value="research">Research & awards</option>
+            <option value="research">Research &amp; awards</option>
             <option value="certificates">Certificates</option>
-            <option value="documents">CV & documents</option>
-            <option value="logos">Institution logos</option>
+            <option value="profile">Profile</option>
+            <option value="documents">CV &amp; documents</option>
           </select>
         </div>
         <div class="adm-field">
           <label class="adm-label" for="ins-kind">Kind</label>
           <select id="ins-kind" class="adm-select">
             <option value="project_image">Project screenshot</option>
+            <option value="tech_icon">Technology icon</option>
+            <option value="functional_icon">Functional icon</option>
+            <option value="institution_logo">Institution logo</option>
+            <option value="company_logo">Company logo</option>
+            <option value="issuer_logo">Certificate issuer logo</option>
+            <option value="brand_asset">Other brand asset</option>
             <option value="portrait">Profile portrait</option>
             <option value="experience_photo">Experience photograph</option>
             <option value="innovation_photo">Research / competition photo</option>
             <option value="certificate">Certificate image</option>
             <option value="certificate_pdf">Certificate PDF</option>
             <option value="cv_pdf">Public CV PDF</option>
-            <option value="institution_logo">Institution logo</option>
           </select>
         </div>
         <div class="adm-field adm-field--full">
@@ -274,7 +353,7 @@ function formatBytes(bytes: number | null | undefined): string {
       <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--color-border-subtle);">
         <h3 class="adm-label" style="margin:0 0 0.4rem;">Replace file (preserves content links with versioned path)</h3>
         <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
-          <input type="file" id="ins-replace-file" class="adm-input" accept="image/jpeg,image/png,image/webp,image/avif,application/pdf" style="flex:1 1 220px;" />
+          <input type="file" id="ins-replace-file" class="adm-input" accept="image/jpeg,image/png,image/webp,image/avif,image/svg+xml,application/pdf,.svg" style="flex:1 1 220px;" />
           <button type="button" id="ins-replace-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Replace asset</button>
         </div>
       </div>
@@ -327,6 +406,11 @@ function formatBytes(bytes: number | null | undefined): string {
     catFilter?.addEventListener('change', applyFilter);
 
     document.getElementById('open-upload-dialog')?.addEventListener('click', () => uploadDialog?.showModal());
+    document.getElementById('open-upload-icon-btn')?.addEventListener('click', () => {
+      (document.getElementById('up-category') as HTMLSelectElement).value = 'icons';
+      (document.getElementById('up-kind') as HTMLSelectElement).value = 'tech_icon';
+      uploadDialog?.showModal();
+    });
     uploadDialog?.querySelectorAll('[data-close-upload]').forEach((b) => b.addEventListener('click', () => uploadDialog.close()));
     inspectDialog?.querySelectorAll('[data-close-inspect]').forEach((b) => b.addEventListener('click', () => inspectDialog.close()));
 
@@ -345,10 +429,25 @@ function formatBytes(bytes: number | null | undefined): string {
       }
     });
 
+    let livePreviewUrl: string | null = null;
     function updateSelectedFiles() {
       if (!filesInput || !selectedList) return;
-      const names = Array.from(filesInput.files ?? []).map((f) => `${f.name} (${(f.size / 1024).toFixed(0)} KB)`);
+      if (livePreviewUrl) {
+        URL.revokeObjectURL(livePreviewUrl);
+        livePreviewUrl = null;
+      }
+      const files = Array.from(filesInput.files ?? []);
+      const names = files.map((f) => `${f.name} (${(f.size / 1024).toFixed(1)} KB)`);
       selectedList.textContent = names.length ? `Selected: ${names.join(', ')}` : '';
+      const prevWrap = document.getElementById('upload-live-preview');
+      const prevImg = document.getElementById('upload-live-preview-img') as HTMLImageElement | null;
+      if (files.length === 1 && files[0]!.type.startsWith('image/') && prevWrap && prevImg) {
+        livePreviewUrl = URL.createObjectURL(files[0]!);
+        prevImg.src = livePreviewUrl;
+        prevWrap.hidden = false;
+      } else if (prevWrap) {
+        prevWrap.hidden = true;
+      }
     }
     filesInput?.addEventListener('change', updateSelectedFiles);
 
@@ -362,8 +461,10 @@ function formatBytes(bytes: number | null | undefined): string {
 
       const category = (document.getElementById('up-category') as HTMLSelectElement).value;
       const kind = (document.getElementById('up-kind') as HTMLSelectElement).value;
+      const displayName = (document.getElementById('up-displayName') as HTMLInputElement).value.trim();
       const altBase = (document.getElementById('up-altText') as HTMLInputElement).value.trim();
       const caption = (document.getElementById('up-caption') as HTMLInputElement).value.trim();
+      const attributionUrl = (document.getElementById('up-attribution') as HTMLInputElement).value.trim();
 
       let uploadedCount = 0;
       const errors: string[] = [];
@@ -375,8 +476,10 @@ function formatBytes(bytes: number | null | undefined): string {
         fd.append('file', file);
         fd.append('category', category);
         fd.append('kind', kind);
+        if (displayName) fd.append('displayName', files.length > 1 ? `${displayName} (${i + 1})` : displayName);
         fd.append('altText', files.length > 1 ? `${altBase} (${i + 1})` : altBase);
         if (caption) fd.append('caption', caption);
+        if (attributionUrl) fd.append('attributionUrl', attributionUrl);
 
         try {
           const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
@@ -438,12 +541,14 @@ function formatBytes(bytes: number | null | undefined): string {
         const card = btn.closest('article');
         const asset = JSON.parse(card?.dataset.asset || '{}');
         currentInspected = asset;
-        (document.getElementById('inspect-title') as HTMLElement).textContent = asset.source_key;
-        (document.getElementById('inspect-sub') as HTMLElement).textContent = `${asset.mime_type} · ${asset.storage_visibility} (${asset.bucket}/${asset.object_path})`;
+        (document.getElementById('inspect-title') as HTMLElement).textContent = asset.display_name || asset.source_key;
+        (document.getElementById('inspect-sub') as HTMLElement).textContent = `${asset.source_key} · ${asset.mime_type} · ${asset.storage_visibility}`;
         (document.getElementById('ins-id') as HTMLInputElement).value = asset.id;
         (document.getElementById('ins-version') as HTMLInputElement).value = String(asset.version ?? 1);
+        (document.getElementById('ins-displayName') as HTMLInputElement).value = asset.display_name ?? '';
         (document.getElementById('ins-alt') as HTMLInputElement).value = asset.alt_text ?? '';
         (document.getElementById('ins-caption') as HTMLInputElement).value = asset.caption ?? '';
+        (document.getElementById('ins-attribution') as HTMLInputElement).value = asset.attribution_url ?? '';
         (document.getElementById('ins-cat') as HTMLSelectElement).value = asset.category ?? 'projects';
         (document.getElementById('ins-kind') as HTMLSelectElement).value = asset.kind ?? 'project_image';
 
@@ -481,8 +586,10 @@ function formatBytes(bytes: number | null | undefined): string {
         body: JSON.stringify({
           id: (document.getElementById('ins-id') as HTMLInputElement).value,
           action: 'update',
+          displayName: (document.getElementById('ins-displayName') as HTMLInputElement).value.trim() || null,
           altText: (document.getElementById('ins-alt') as HTMLInputElement).value.trim(),
           caption: (document.getElementById('ins-caption') as HTMLInputElement).value.trim() || null,
+          attributionUrl: (document.getElementById('ins-attribution') as HTMLInputElement).value.trim() || null,
           category: (document.getElementById('ins-cat') as HTMLSelectElement).value,
           kind: (document.getElementById('ins-kind') as HTMLSelectElement).value,
           expectedVersion: Number((document.getElementById('ins-version') as HTMLInputElement).value || '1'),
@@ -504,8 +611,12 @@ function formatBytes(bytes: number | null | undefined): string {
       fd.append('replaceAssetId', String(currentInspected.id));
       fd.append('category', (document.getElementById('ins-cat') as HTMLSelectElement).value);
       fd.append('kind', (document.getElementById('ins-kind') as HTMLSelectElement).value);
+      const disp = (document.getElementById('ins-displayName') as HTMLInputElement).value.trim();
+      if (disp) fd.append('displayName', disp);
       fd.append('altText', (document.getElementById('ins-alt') as HTMLInputElement).value.trim());
       fd.append('caption', (document.getElementById('ins-caption') as HTMLInputElement).value.trim());
+      const attr = (document.getElementById('ins-attribution') as HTMLInputElement).value.trim();
+      if (attr) fd.append('attributionUrl', attr);
       const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) {

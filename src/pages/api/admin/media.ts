@@ -14,9 +14,16 @@ export const GET: APIRoute = async (context) => {
   try {
     const ctx = requireRepoContext(context);
     const category = context.url.searchParams.get('category') ?? undefined;
+    const kindsParam = context.url.searchParams.get('kinds') ?? undefined;
+    const kinds = kindsParam
+      ? kindsParam
+          .split(',')
+          .map((k) => k.trim())
+          .filter(Boolean)
+      : undefined;
     const search = context.url.searchParams.get('search') ?? undefined;
     const includeArchived = context.url.searchParams.get('archived') === 'true';
-    const items = await listMediaAssets(ctx, { category, search, includeArchived });
+    const items = await listMediaAssets(ctx, { category, kinds, search, includeArchived });
     return jsonResponse({ items });
   } catch (err) {
     return handleApiError(err);
@@ -34,8 +41,10 @@ export const POST: APIRoute = async (context) => {
 
     const category = String(form.get('category') ?? 'projects');
     const kind = String(form.get('kind') ?? 'project_image');
+    const displayName = form.get('displayName') ? String(form.get('displayName')) : null;
     const altText = String(form.get('altText') ?? '');
     const caption = form.get('caption') ? String(form.get('caption')) : null;
+    const attributionUrl = form.get('attributionUrl') ? String(form.get('attributionUrl')) : null;
     const replaceAssetId = form.get('replaceAssetId') ? String(form.get('replaceAssetId')) : null;
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -45,8 +54,10 @@ export const POST: APIRoute = async (context) => {
       claimedMime: file.type || null,
       category,
       kind,
+      displayName,
       altText,
       caption,
+      attributionUrl,
       replaceAssetId,
     });
 
@@ -62,8 +73,10 @@ export const PATCH: APIRoute = async (context) => {
     const body = (await parseJsonBody(context.request)) as {
       id?: string;
       action?: 'promote' | 'update';
+      displayName?: string | null;
       altText?: string;
       caption?: string | null;
+      attributionUrl?: string | null;
       category?: string;
       kind?: string;
       expectedVersion?: number;

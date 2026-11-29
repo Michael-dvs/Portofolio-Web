@@ -1,13 +1,17 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
+import BrandLogo from '@/components/shared/BrandLogo.astro';
 import { getProfile, listProjects } from '@/lib/admin/repository';
+import { listMediaAssets } from '@/lib/admin/mediaRepository';
+import { REGISTRY_LOGO_KINDS } from '@/lib/admin/validation';
 
 export const prerender = false;
 
 const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
-const [{ live, draft }, { items: projects }] = await Promise.all([
+const [{ live, draft }, { items: projects }, customLogos] = await Promise.all([
   getProfile(ctx),
   listProjects(ctx),
+  listMediaAssets(ctx, { kinds: [...REGISTRY_LOGO_KINDS], includeArchived: false }),
 ]);
 
 const active = draft ? { ...live, ...(draft.payload as Record<string, unknown>) } : live;
@@ -18,6 +22,7 @@ const edu = active.education as {
   gpa: string;
   researchTitle: string;
   researchProjectSlug: string | null;
+  logoKey?: string | null;
 };
 const pathway = active.pathway_summary as {
   pathwayKey: string;
@@ -25,7 +30,15 @@ const pathway = active.pathway_summary as {
   issuer: string;
   completion: string;
   summary: string;
+  logoKey?: string | null;
 };
+
+const customLogoCacheForClient = Object.fromEntries(
+  customLogos.map((a) => [
+    `asset:${a.source_key}`,
+    { label: a.display_name || a.alt_text || a.source_key, previewUrl: a.preview_url ?? null },
+  ])
+);
 ---
 
 <AdminLayout
@@ -74,6 +87,14 @@ const pathway = active.pathway_summary as {
             ))}
           </select>
         </div>
+        <div class="adm-field">
+          <span class="adm-label">Institution logo</span>
+          <input type="hidden" id="ed-logoKey" name="eduLogoKey" value={edu.logoKey ?? 'gunadarma'} />
+          <div style="display:flex;align-items:center;gap:0.625rem;padding:0.45rem 0.65rem;border:1px solid var(--color-border-subtle);border-radius:6px;background:var(--color-surface);">
+            <span id="ed-logo-preview" style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.84375rem;flex:1 1 auto;"></span>
+            <button type="button" id="ed-pick-logo-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Choose / upload</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -103,9 +124,23 @@ const pathway = active.pathway_summary as {
           <input id="pw-key" name="pw_key" class="adm-input adm-mono" value={pathway.pathwayKey} required />
         </div>
         <div class="adm-field adm-field--full">
+          <span class="adm-label">Pathway issuer logo</span>
+          <input type="hidden" id="pw-logoKey" name="pwLogoKey" value={pathway.logoKey ?? 'gunadarma'} />
+          <div style="display:flex;align-items:center;gap:0.625rem;padding:0.45rem 0.65rem;border:1px solid var(--color-border-subtle);border-radius:6px;background:var(--color-surface);max-width:440px;">
+            <span id="pw-logo-preview" style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.84375rem;flex:1 1 auto;"></span>
+            <button type="button" id="pw-pick-logo-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Choose / upload</button>
+          </div>
+        </div>
+        <div class="adm-field adm-field--full">
           <label class="adm-label" for="pw-summary">Public summary<span class="adm-label__req">*</span></label>
           <textarea id="pw-summary" name="pw_summary" class="adm-textarea" required>{pathway.summary}</textarea>
         </div>
+      </div>
+
+      <div hidden aria-hidden="true">
+        <span data-edu-brand-tpl="bni"><BrandLogo brand="bni" size="sm" /></span>
+        <span data-edu-brand-tpl="gunadarma"><BrandLogo brand="gunadarma" size="sm" /></span>
+        <span data-edu-brand-tpl="ibm"><BrandLogo brand="ibm" size="sm" /></span>
       </div>
 
       <div class="adm-actions-bar">
@@ -118,9 +153,79 @@ const pathway = active.pathway_summary as {
     </section>
   </form>
 
-  <script>
-    const form = document.getElementById('edu-form') as HTMLFormElement | null;
+  <script define:vars={{ initialCustomLogos: customLogoCacheForClient }}>
+    const form = document.getElementById('edu-form');
     const feedback = document.getElementById('edu-feedback');
+    const logoCache = { ...initialCustomLogos };
+
+    function renderLogoSlot(inputId, previewId) {
+      const val = (document.getElementById(inputId)?.value || '').trim();
+      const el = document.getElementById(previewId);
+      if (!el) return;
+      el.innerHTML = '';
+      if (!val || val === 'none') {
+        el.textContent = 'No logo';
+        return;
+      }
+      if (val.startsWith('asset:')) {
+        const meta = logoCache[val];
+        if (meta?.previewUrl) {
+          const img = document.createElement('img');
+          img.src = meta.previewUrl;
+          img.alt = meta.label || '';
+          img.style.cssText = 'max-height:24px;max-width:72px;object-fit:contain;display:block;';
+          el.appendChild(img);
+        }
+        const lbl = document.createElement('span');
+        lbl.textContent = meta?.label || val.slice(6);
+        el.appendChild(lbl);
+        return;
+      }
+      const tpl = document.querySelector(`[data-edu-brand-tpl="${CSS.escape(val)}"]`);
+      if (tpl) {
+        const wrap = document.createElement('span');
+        wrap.innerHTML = tpl.innerHTML;
+        el.appendChild(wrap);
+      }
+      const lbl = document.createElement('span');
+      lbl.textContent = val === 'gunadarma' ? 'Universitas Gunadarma' : val.toUpperCase();
+      el.appendChild(lbl);
+    }
+
+    renderLogoSlot('ed-logoKey', 'ed-logo-preview');
+    renderLogoSlot('pw-logoKey', 'pw-logo-preview');
+
+    document.getElementById('ed-pick-logo-btn')?.addEventListener('click', () => {
+      const input = document.getElementById('ed-logoKey');
+      window.openCmsAssetPicker?.({
+        mode: 'logo',
+        title: 'Choose university / institution logo',
+        currentValue: input?.value || '',
+        onSelect: (sel) => {
+          if (input) input.value = sel.value || 'none';
+          if (!sel.isBuiltin && sel.value.startsWith('asset:')) {
+            logoCache[sel.value] = { label: sel.label, previewUrl: sel.previewUrl };
+          }
+          renderLogoSlot('ed-logoKey', 'ed-logo-preview');
+        },
+      });
+    });
+
+    document.getElementById('pw-pick-logo-btn')?.addEventListener('click', () => {
+      const input = document.getElementById('pw-logoKey');
+      window.openCmsAssetPicker?.({
+        mode: 'logo',
+        title: 'Choose training pathway issuer logo',
+        currentValue: input?.value || '',
+        onSelect: (sel) => {
+          if (input) input.value = sel.value || 'none';
+          if (!sel.isBuiltin && sel.value.startsWith('asset:')) {
+            logoCache[sel.value] = { label: sel.label, previewUrl: sel.previewUrl };
+          }
+          renderLogoSlot('pw-logoKey', 'pw-logo-preview');
+        },
+      });
+    });
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -150,6 +255,7 @@ const pathway = active.pathway_summary as {
           gpa: String(fd.get('gpa') || '').trim(),
           researchTitle: String(fd.get('researchTitle') || '').trim(),
           researchProjectSlug: String(fd.get('researchProjectSlug') || '').trim() || null,
+          logoKey: String(fd.get('eduLogoKey') || '').trim() || null,
         },
         pathwaySummary: {
           pathwayKey: String(fd.get('pw_key') || '').trim(),
@@ -157,6 +263,7 @@ const pathway = active.pathway_summary as {
           issuer: String(fd.get('pw_issuer') || '').trim(),
           completion: String(fd.get('pw_completion') || '').trim(),
           summary: String(fd.get('pw_summary') || '').trim(),
+          logoKey: String(fd.get('pwLogoKey') || '').trim() || null,
         },
         expectedVersion: Number(form.dataset.version || '1'),
         saveMode: 'draft',

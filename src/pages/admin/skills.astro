@@ -3,14 +3,17 @@ import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminIcon from '@/components/admin/AdminIcon.astro';
 import TechIcon from '@/components/shared/TechIcon.astro';
 import { listExpertise, listProjects } from '@/lib/admin/repository';
-import { ALLOWED_TECH_ICON_KEYS } from '@/lib/admin/validation';
+import { listMediaAssets } from '@/lib/admin/mediaRepository';
+import { BUILT_IN_TECH_ICONS } from '@/lib/content/assetRegistry';
+import { REGISTRY_ICON_KINDS } from '@/lib/admin/validation';
 
 export const prerender = false;
 
 const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
-const [{ items, drafts }, { items: projects }] = await Promise.all([
+const [{ items, drafts }, { items: projects }, customIcons] = await Promise.all([
   listExpertise(ctx),
   listProjects(ctx),
+  listMediaAssets(ctx, { kinds: [...REGISTRY_ICON_KINDS], includeArchived: false }),
 ]);
 const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
 const rows = items.map((group) => {
@@ -20,14 +23,29 @@ const rows = items.map((group) => {
     : group;
   return { group, hasDraft: Boolean(draft), merged };
 });
+
+const customIconMapForClient = Object.fromEntries(
+  customIcons.map((a) => [
+    `asset:${a.source_key}`,
+    {
+      label: a.display_name || a.alt_text || a.source_key,
+      previewUrl: a.preview_url ?? null,
+      sourceKey: a.source_key,
+    },
+  ])
+);
 ---
 
 <AdminLayout
   title="Technical Skills"
   activeNav="skills"
-  description="Manage competency groups, individual technologies, built-in icon mappings, and linked project evidence. Arbitrary SVG markup is disabled for security."
+  description="Manage competency groups, individual technologies, built-in and custom uploaded icons, and linked project evidence."
 >
   <Fragment slot="actions">
+    <a href="/admin/media?category=icons" class="adm-btn adm-btn--secondary">
+      <AdminIcon name="image" size={16} />
+      <span>Manage icons</span>
+    </a>
     <button type="button" id="new-skill-btn" class="adm-btn adm-btn--primary">
       <AdminIcon name="plus" size={16} />
       <span>Add skill group</span>
@@ -96,7 +114,7 @@ const rows = items.map((group) => {
     <div class="admin-panel__head">
       <div>
         <h2 id="skill-editor-heading" class="admin-panel__title">Edit skill group</h2>
-        <p class="admin-panel__sub">Assign built-in icons from the verified icon registry below.</p>
+        <p class="admin-panel__sub">Assign built-in icons or upload new custom SVG/PNG/WebP icons for any technology.</p>
       </div>
       <button type="button" id="close-skill-editor" class="adm-btn adm-btn--ghost adm-btn--sm">Close</button>
     </div>
@@ -121,11 +139,11 @@ const rows = items.map((group) => {
       </div>
       <div class="adm-field adm-field--full">
         <label class="adm-label" for="sk-technologies">Technologies / skills (comma-separated)<span class="adm-label__req">*</span></label>
-        <input id="sk-technologies" name="technologies" class="adm-input" placeholder="Go, Python, Java, REST APIs, TypeScript" required />
+        <input id="sk-technologies" name="technologies" class="adm-input" placeholder="Go, Python, Java, REST APIs, Kubernetes" required />
       </div>
       <div class="adm-field adm-field--full">
-        <span class="adm-label">Icon mapping per skill (built-in registry only)</span>
-        <div id="skill-icon-rows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.5rem;margin-top:0.35rem;"></div>
+        <span class="adm-label">Icon mapping per skill (built-in + custom uploaded icons)</span>
+        <div id="skill-icon-rows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.5rem;margin-top:0.35rem;"></div>
       </div>
       <div class="adm-field adm-field--full">
         <label class="adm-label" for="sk-evidenceNote">Evidence / context note<span class="adm-label__req">*</span></label>
@@ -148,7 +166,7 @@ const rows = items.map((group) => {
           <button type="button" id="delete-skill-perm" class="adm-btn adm-btn--danger adm-btn--sm" hidden>Delete permanently</button>
           <div class="adm-actions-group">
             <button type="button" id="cancel-skill-btn" class="adm-btn adm-btn--secondary">Cancel</button>
-            <button type="submit" class="adm-btn adm-btn--primary">Save draft</button>
+            <button type="submit" id="save-skill-btn" class="adm-btn adm-btn--primary">Save draft</button>
           </div>
         </div>
       </div>
@@ -158,21 +176,53 @@ const rows = items.map((group) => {
   <section class="admin-panel" aria-labelledby="icon-registry-title">
     <div class="admin-panel__head">
       <div>
-        <h2 id="icon-registry-title" class="admin-panel__title">Controlled icon registry ({ALLOWED_TECH_ICON_KEYS.length} built-in icons)</h2>
-        <p class="admin-panel__sub">Verified brand SVGs and functional outline icons available for skill items.</p>
+        <h2 id="icon-registry-title" class="admin-panel__title">
+          Dynamic Icon Registry ({BUILT_IN_TECH_ICONS.length} built-in · {customIcons.length} custom)
+        </h2>
+        <p class="admin-panel__sub">
+          Verified built-in icons plus your custom uploaded SVG/PNG/WebP icons. Upload new icons anytime without changing code.
+        </p>
       </div>
+      <button type="button" id="quick-upload-icon-btn" class="adm-btn adm-btn--secondary adm-btn--sm">
+        <AdminIcon name="upload" size={14} />
+        <span>Upload custom icon</span>
+      </button>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:0.75rem 1.25rem;">
-      {ALLOWED_TECH_ICON_KEYS.map((key) => (
-        <div style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.8125rem;color:var(--color-text-secondary);">
-          <TechIcon tech={key} size={20} />
-          <span class="adm-mono">{key}</span>
+
+    {customIcons.length > 0 && (
+      <div style="margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--color-border-subtle);">
+        <div class="adm-label" style="margin-bottom:0.5rem;">Custom uploaded icons ({customIcons.length})</div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.625rem 1rem;">
+          {customIcons.map((asset) => (
+            <div style="display:inline-flex;align-items:center;gap:0.45rem;padding:0.35rem 0.6rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;font-size:0.8125rem;">
+              {asset.preview_url && (
+                <img src={asset.preview_url} alt={asset.alt_text} style="width:18px;height:18px;object-fit:contain;display:block;" />
+              )}
+              <span style="font-weight:500;">{asset.display_name || asset.source_key}</span>
+              <span class={`adm-status ${asset.storage_visibility === 'public' ? 'adm-status--published' : 'adm-status--pending'}`} style="font-size:0.6875rem;padding:1px 5px;">
+                {asset.storage_visibility}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+
+    <div class="adm-label" style="margin-bottom:0.5rem;">Built-in verified icons ({BUILT_IN_TECH_ICONS.length})</div>
+    <div id="builtin-icon-templates" style="display:flex;flex-wrap:wrap;gap:0.75rem 1.25rem;">
+      {BUILT_IN_TECH_ICONS.map((icon) => (
+        <div
+          data-builtin-template={icon.key}
+          style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.8125rem;color:var(--color-text-secondary);"
+        >
+          <span class="sk-tpl-svg"><TechIcon tech={icon.key} size={20} /></span>
+          <span>{icon.label}</span>
         </div>
       ))}
     </div>
   </section>
 
-  <script define:vars={{ allowedIcons: ALLOWED_TECH_ICON_KEYS }}>
+  <script define:vars={{ builtInIcons: BUILT_IN_TECH_ICONS, initialCustomIcons: customIconMapForClient }}>
     const panel = document.getElementById('skill-editor-panel');
     const heading = document.getElementById('skill-editor-heading');
     const form = document.getElementById('skill-form');
@@ -181,6 +231,8 @@ const rows = items.map((group) => {
     const feedback = document.getElementById('skills-feedback');
     const delBtn = document.getElementById('delete-skill-perm');
 
+    const builtInLabelByKey = Object.fromEntries(builtInIcons.map((i) => [i.key, i.label]));
+    const customIconCache = { ...initialCustomIcons };
     let currentIconMap = {};
 
     function showFeedback(msg, kind) {
@@ -190,42 +242,122 @@ const rows = items.map((group) => {
       feedback.hidden = false;
     }
 
+    function createPreviewEl(refValue) {
+      const box = document.createElement('span');
+      box.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex-shrink:0;';
+
+      if (!refValue) {
+        box.textContent = '✦';
+        box.style.color = 'var(--color-text-muted)';
+        box.style.fontSize = '0.75rem';
+        return box;
+      }
+      if (refValue === 'none') {
+        box.textContent = '—';
+        box.style.color = 'var(--color-text-muted)';
+        return box;
+      }
+      if (refValue.startsWith('asset:')) {
+        const meta = customIconCache[refValue];
+        if (meta?.previewUrl) {
+          const img = document.createElement('img');
+          img.src = meta.previewUrl;
+          img.alt = meta.label || '';
+          img.style.cssText = 'width:20px;height:20px;object-fit:contain;display:block;';
+          box.appendChild(img);
+          return box;
+        }
+        box.textContent = 'IMG';
+        box.style.fontSize = '0.65rem';
+        return box;
+      }
+      const tpl = document.querySelector(`[data-builtin-template="${CSS.escape(refValue)}"] .sk-tpl-svg`);
+      if (tpl) {
+        box.innerHTML = tpl.innerHTML;
+      }
+      return box;
+    }
+
+    function getDisplayLabel(refValue) {
+      if (!refValue) return 'Auto-match';
+      if (refValue === 'none') return 'No icon';
+      if (refValue.startsWith('asset:')) {
+        return customIconCache[refValue]?.label || refValue.slice(6);
+      }
+      return builtInLabelByKey[refValue] || refValue;
+    }
+
     function renderIconPickers() {
       if (!iconRowsWrap || !techInput) return;
       const skills = techInput.value.split(',').map((s) => s.trim()).filter(Boolean);
       iconRowsWrap.innerHTML = '';
       for (const skill of skills) {
+        const curVal = currentIconMap[skill] || '';
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.4rem 0.6rem;border:1px solid var(--color-border-subtle);border-radius:6px;';
-        const lbl = document.createElement('span');
-        lbl.style.fontSize = '0.84375rem';
-        lbl.textContent = skill;
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.45rem 0.65rem;border:1px solid var(--color-border-subtle);border-radius:8px;background:#fff;';
 
-        const sel = document.createElement('select');
-        sel.className = 'adm-select';
-        sel.style.cssText = 'width:155px;min-height:34px;font-size:0.8125rem;';
-        sel.dataset.skill = skill;
-        const autoOpt = document.createElement('option');
-        autoOpt.value = '';
-        autoOpt.textContent = 'Auto-match';
-        sel.appendChild(autoOpt);
-        for (const key of allowedIcons) {
-          const opt = document.createElement('option');
-          opt.value = key;
-          opt.textContent = key;
-          if (currentIconMap[skill] === key) opt.selected = true;
-          sel.appendChild(opt);
-        }
-        sel.addEventListener('change', () => {
-          if (sel.value) currentIconMap[skill] = sel.value;
-          else delete currentIconMap[skill];
+        const left = document.createElement('div');
+        left.style.cssText = 'display:flex;align-items:center;gap:0.5rem;min-width:0;';
+        const prev = createPreviewEl(curVal);
+        const textWrap = document.createElement('div');
+        textWrap.style.minWidth = '0';
+        const lbl = document.createElement('div');
+        lbl.style.cssText = 'font-size:0.84375rem;font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        lbl.textContent = skill;
+        const sub = document.createElement('div');
+        sub.className = 'adm-hint';
+        sub.style.fontSize = '0.75rem';
+        sub.textContent = getDisplayLabel(curVal);
+        textWrap.append(lbl, sub);
+        left.append(prev, textWrap);
+
+        const pickBtn = document.createElement('button');
+        pickBtn.type = 'button';
+        pickBtn.className = 'adm-btn adm-btn--secondary adm-btn--sm pick-skill-icon-btn';
+        pickBtn.dataset.skill = skill;
+        pickBtn.textContent = 'Choose icon';
+        pickBtn.addEventListener('click', () => {
+          window.openCmsAssetPicker?.({
+            mode: 'icon',
+            title: `Choose icon for "${skill}"`,
+            currentValue: currentIconMap[skill] || '',
+            allowAuto: true,
+            onSelect: (sel) => {
+              if (!sel.value) {
+                delete currentIconMap[skill];
+              } else {
+                currentIconMap[skill] = sel.value;
+                if (!sel.isBuiltin && sel.value.startsWith('asset:')) {
+                  customIconCache[sel.value] = {
+                    label: sel.label,
+                    previewUrl: sel.previewUrl,
+                    sourceKey: sel.sourceKey || sel.value.slice(6),
+                  };
+                }
+              }
+              renderIconPickers();
+            },
+          });
         });
-        row.append(lbl, sel);
+
+        row.append(left, pickBtn);
         iconRowsWrap.appendChild(row);
       }
     }
 
     techInput?.addEventListener('input', renderIconPickers);
+
+    document.getElementById('quick-upload-icon-btn')?.addEventListener('click', () => {
+      window.openCmsAssetPicker?.({
+        mode: 'icon',
+        title: 'Dynamic Icon Registry — Browse or upload icon',
+        currentValue: '',
+        allowAuto: false,
+        onSelect: () => {
+          window.location.reload();
+        },
+      });
+    });
 
     function openEditor(rec) {
       if (!panel || !form) return;

@@ -1,14 +1,16 @@
 ---
 import TechIcon from '@/components/shared/TechIcon.astro';
 import type { TechIconKey } from '@/lib/ui/icons';
-import type { ExpertiseGroup, Project } from '@/lib/content/schema';
+import type { ExpertiseGroup, Project, RegistryAsset } from '@/lib/content/schema';
+import { isBuiltInTechIcon, resolveRegistryAssetByRef } from '@/lib/content/assetRegistry';
 
 interface Props {
   groups: ExpertiseGroup[];
   projects: Project[];
+  registryAssets?: RegistryAsset[];
 }
 
-const { groups, projects } = Astro.props;
+const { groups, projects, registryAssets = [] } = Astro.props;
 const projectTitleBySlug = new Map(projects.map((p) => [p.slug, p.title]));
 
 const SKILL_ICON_MAP: Record<string, TechIconKey> = {
@@ -44,11 +46,35 @@ function getSkillIconKey(label: string): TechIconKey {
   return SKILL_ICON_MAP[label.trim().toLowerCase()] ?? 'workflow-integration';
 }
 
+type ResolvedSkillIcon =
+  | { kind: 'builtin'; key: TechIconKey }
+  | { kind: 'custom'; url: string; alt: string }
+  | { kind: 'none' };
+
+function resolveSkillIcon(label: string, explicitRef?: string): ResolvedSkillIcon {
+  const ref = explicitRef?.trim();
+  if (ref === 'none') {
+    return { kind: 'none' };
+  }
+  if (ref) {
+    const custom = resolveRegistryAssetByRef(ref, registryAssets);
+    if (custom && custom.publicUrl) {
+      return { kind: 'custom', url: custom.publicUrl, alt: '' };
+    }
+    if (isBuiltInTechIcon(ref)) {
+      return { kind: 'builtin', key: ref };
+    }
+    // Safe fallback if a custom asset is missing/unavailable: never render a broken <img>
+    return { kind: 'builtin', key: getSkillIconKey(label) };
+  }
+  return { kind: 'builtin', key: getSkillIconKey(label) };
+}
+
 const enrichedGroups = groups.map((group) => ({
   ...group,
   items: group.technologies.map((tech) => ({
     label: tech,
-    icon: (group.skillIcons?.[tech] as TechIconKey | undefined) ?? getSkillIconKey(tech),
+    icon: resolveSkillIcon(tech, group.skillIcons?.[tech]),
   })),
 }));
 ---
@@ -71,7 +97,21 @@ const enrichedGroups = groups.map((group) => ({
             <ul class="tech-icon-list" aria-label={`${group.label} skills`}>
               {group.items.map((item) => (
                 <li class="tech-item">
-                  <TechIcon tech={item.icon} size={24} class="tech-item__icon" />
+                  {item.icon.kind === 'builtin' && (
+                    <TechIcon tech={item.icon.key} size={24} class="tech-item__icon" />
+                  )}
+                  {item.icon.kind === 'custom' && (
+                    <img
+                      src={item.icon.url}
+                      alt=""
+                      width={24}
+                      height={24}
+                      class="tech-item__icon tech-item__custom-img"
+                      loading="lazy"
+                      decoding="async"
+                      aria-hidden="true"
+                    />
+                  )}
                   <span class="tech-item__name">{item.label}</span>
                 </li>
               ))}
@@ -142,6 +182,12 @@ const enrichedGroups = groups.map((group) => ({
   .tech-item__icon {
     width: 24px;
     height: 24px;
+    flex-shrink: 0;
+  }
+
+  .tech-item__custom-img {
+    display: block;
+    object-fit: contain;
   }
 
   .tech-item__name {

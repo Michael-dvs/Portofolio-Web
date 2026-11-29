@@ -1,4 +1,4 @@
-import type { PublicAsset, PublicSiteContent } from './schema';
+import type { PublicAsset, PublicSiteContent, RegistryAsset } from './schema';
 
 /**
  * Explicit sanitized fixture mirroring content.md v1.0 and supabase/seed/seed_portfolio_v3.sql.
@@ -15,6 +15,7 @@ export interface RawContentDataset {
   credentials: PublicSiteContent['credentials'];
   expertise: PublicSiteContent['expertise'];
   assets: PublicAsset[];
+  registryAssets?: RegistryAsset[];
 }
 
 export function getSanitizedFixtureDataset(): RawContentDataset {
@@ -104,6 +105,7 @@ export function getSanitizedFixtureDataset(): RawContentDataset {
           'Troubleshooting',
         ],
         relatedProjectSlug: 'ai-agentic-sre',
+        institutionLogoKey: 'bni',
         sortOrder: 1,
         editorialState: 'published',
       },
@@ -126,6 +128,7 @@ export function getSanitizedFixtureDataset(): RawContentDataset {
           'Technical instruction',
         ],
         relatedProjectSlug: null,
+        institutionLogoKey: 'gunadarma',
         sortOrder: 2,
         editorialState: 'published',
       },
@@ -145,6 +148,7 @@ export function getSanitizedFixtureDataset(): RawContentDataset {
           'Student mentoring',
         ],
         relatedProjectSlug: null,
+        institutionLogoKey: 'gunadarma',
         sortOrder: 3,
         editorialState: 'published',
       },
@@ -163,6 +167,7 @@ export function getSanitizedFixtureDataset(): RawContentDataset {
           'Practical business workflows',
         ],
         relatedProjectSlug: null,
+        institutionLogoKey: null,
         sortOrder: 4,
         editorialState: 'published',
       },

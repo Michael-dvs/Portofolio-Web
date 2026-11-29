@@ -16,7 +16,7 @@ const [{ items, drafts }, { items: projects }, allAssets] = await Promise.all([
 const photoCountByKey = new Map<string, number>();
 for (const asset of allAssets) {
   for (const ref of asset.references ?? []) {
-    if (ref.entity_type === 'innovation') {
+    if (ref.entity_type === 'innovation' && ref.purpose === 'award_photo') {
       photoCountByKey.set(
         ref.entity_source_key,
         (photoCountByKey.get(ref.entity_source_key) ?? 0) + 1
@@ -104,6 +104,9 @@ const rows = items.map((item) => {
                     <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm edit-inn-btn">Edit</button>
                     <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm link-inn-photo-btn" data-source-key={item.source_key} data-title={merged.title}>
                       {photoCount > 0 ? `Photos (${photoCount})` : 'Photos'}
+                    </button>
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm link-inn-logo-btn" data-source-key={item.source_key}>
+                      Org logo
                     </button>
                     <button type="button" class="adm-btn adm-btn--danger adm-btn--sm archive-inn-btn">Archive</button>
                   </div>
@@ -577,6 +580,53 @@ const rows = items.map((item) => {
         if (!tbody || !tr || !tr.nextElementSibling) return;
         tbody.insertBefore(tr.nextElementSibling, tr);
         void persistOrder();
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.link-inn-logo-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.sourceKey;
+        if (!key) return;
+        const openPicker = (
+          window as unknown as {
+            openCmsAssetPicker?: (opts: {
+              mode: 'logo';
+              title?: string;
+              onSelect: (sel: { value: string; assetId?: string; isBuiltin: boolean }) => void;
+            }) => void;
+          }
+        ).openCmsAssetPicker;
+
+        openPicker?.({
+          mode: 'logo',
+          title: 'Choose or upload organization / competition logo',
+          onSelect: async (sel) => {
+            const existingRes = await fetch(
+              `/api/admin/media-links?entityType=innovation&entitySourceKey=${encodeURIComponent(key)}&purpose=institution_logo`
+            );
+            const existingData = await existingRes.json().catch(() => ({}));
+            for (const item of existingData.items ?? []) {
+              await fetch(`/api/admin/media-links?id=${encodeURIComponent(item.linkId)}`, { method: 'DELETE' }).catch(() => {});
+            }
+            if (!sel.isBuiltin && sel.assetId) {
+              const linkRes = await fetch('/api/admin/media-links', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  assetId: sel.assetId,
+                  entityType: 'innovation',
+                  entitySourceKey: key,
+                  purpose: 'institution_logo',
+                }),
+              });
+              if (linkRes.ok) {
+                (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Organization logo linked.');
+              }
+            } else {
+              (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Custom organization logo cleared.');
+            }
+          },
+        });
       });
     });
 

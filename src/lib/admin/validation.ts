@@ -44,7 +44,40 @@ export const ALLOWED_TECH_ICON_KEYS = [
 
 export const TechIconKeySchema = z.enum(ALLOWED_TECH_ICON_KEYS);
 
+export const CUSTOM_ASSET_REF_REGEX = /^asset:[A-Z0-9_-]{2,80}$/;
+
+/**
+ * Accepts a built-in tech/functional icon key, 'none', or a custom uploaded asset reference ('asset:<SOURCE_KEY>').
+ */
+export const DynamicSkillIconRefSchema = z
+  .string()
+  .trim()
+  .refine(
+    (v) =>
+      v === 'none' ||
+      (ALLOWED_TECH_ICON_KEYS as readonly string[]).includes(v) ||
+      CUSTOM_ASSET_REF_REGEX.test(v),
+    'Icon must be a built-in icon key, "none", or a valid custom asset reference (asset:<KEY>).'
+  );
+
 export const ALLOWED_LOGO_KEYS = ['bni', 'gunadarma', 'ibm', 'none'] as const;
+
+/**
+ * Accepts a built-in institution logo key, 'none', or a custom uploaded logo asset reference ('asset:<SOURCE_KEY>').
+ */
+export const DynamicLogoRefSchema = z
+  .string()
+  .trim()
+  .refine(
+    (v) =>
+      v === '' ||
+      (ALLOWED_LOGO_KEYS as readonly string[]).includes(v) ||
+      CUSTOM_ASSET_REF_REGEX.test(v),
+    'Logo must be a built-in institution logo, "none", or a valid custom asset reference (asset:<KEY>).'
+  )
+  .nullable()
+  .optional()
+  .transform((v) => (!v || v === 'none' ? null : v));
 
 export const MEDIA_CATEGORIES = [
   'profile',
@@ -54,6 +87,7 @@ export const MEDIA_CATEGORIES = [
   'certificates',
   'documents',
   'logos',
+  'icons',
 ] as const;
 
 export const MediaCategorySchema = z.enum(MEDIA_CATEGORIES);
@@ -68,7 +102,21 @@ export const ASSET_KINDS = [
   'innovation_photo',
   'institution_logo',
   'og_image',
+  'tech_icon',
+  'functional_icon',
+  'company_logo',
+  'issuer_logo',
+  'brand_asset',
 ] as const;
+
+export const REGISTRY_ICON_KINDS = ['tech_icon', 'functional_icon'] as const;
+export const REGISTRY_LOGO_KINDS = [
+  'institution_logo',
+  'company_logo',
+  'issuer_logo',
+  'brand_asset',
+] as const;
+export const REGISTRY_ASSET_KINDS = [...REGISTRY_ICON_KINDS, ...REGISTRY_LOGO_KINDS] as const;
 
 export const ASSET_ENTITY_TYPES = [
   'profile',
@@ -76,6 +124,7 @@ export const ASSET_ENTITY_TYPES = [
   'project',
   'innovation',
   'credential',
+  'expertise',
 ] as const;
 
 export const ASSET_PURPOSES = [
@@ -88,6 +137,10 @@ export const ASSET_PURPOSES = [
   'certificate_preview',
   'certificate_pdf',
   'institution_logo',
+  'skill_icon',
+  'education_logo',
+  'pathway_logo',
+  'issuer_logo',
 ] as const;
 
 /**
@@ -240,7 +293,7 @@ export const ExperiencePayloadSchema = z.object({
   additionalNote: SafeOptionalText(1000),
   focusAreas: z.array(SafeText(80)).max(20).default([]),
   relatedProjectSlug: SlugSchema.nullable().optional().transform((v) => v || null),
-  institutionLogoKey: z.enum(ALLOWED_LOGO_KEYS).nullable().optional().transform((v) => (v === 'none' ? null : v ?? null)),
+  institutionLogoKey: DynamicLogoRefSchema,
   sortOrder: z.number().int().nonnegative().default(0),
   editorialState: EditorialStateSchema.default('draft'),
   expectedVersion: z.number().int().positive().optional(),
@@ -304,7 +357,7 @@ export const ExpertisePayloadSchema = z.object({
     .optional(),
   label: SafeText(100),
   technologies: z.array(SafeText(60)).min(1).max(24),
-  skillIcons: z.record(z.string().min(1), TechIconKeySchema).default({}),
+  skillIcons: z.record(z.string().min(1), DynamicSkillIconRefSchema).default({}),
   evidenceNote: SafeText(300),
   evidenceProjectSlugs: z.array(SlugSchema).max(10).default([]),
   sortOrder: z.number().int().nonnegative().default(0),
@@ -401,8 +454,10 @@ export const OtpVerifySchema = z.object({
 });
 
 export const AssetUpdateSchema = z.object({
+  displayName: SafeOptionalText(120),
   altText: SafeText(300),
   caption: SafeOptionalText(400),
+  attributionUrl: SafeHttpsUrlSchema.nullable().optional().transform((v) => v || null),
   category: MediaCategorySchema,
   kind: z.enum(ASSET_KINDS),
   expectedVersion: z.number().int().positive().optional(),

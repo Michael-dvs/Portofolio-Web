@@ -3,44 +3,25 @@ import { Image } from 'astro:assets';
 import BrandLogo from '@/components/shared/BrandLogo.astro';
 import Icon from '@/components/shared/Icon.astro';
 import { getLocalImageAsset, LEPKOM_AUTHENTIC_PHOTOS } from '@/lib/assets/localAssets';
-import type { Experience, PublicAsset } from '@/lib/content/schema';
+import {
+  groupPrimaryExperiences,
+  normalizeOrganizationKey,
+  resolveGroupContextSubtitle,
+  resolveGroupInstitutionLogo,
+  type ExperienceOrgGroup,
+} from '@/lib/content/experienceGrouping';
+import type { Experience, PublicAsset, RegistryAsset } from '@/lib/content/schema';
 
 interface Props {
   experiences: Experience[];
   assets?: PublicAsset[];
+  registryAssets?: RegistryAsset[];
 }
 
-const { experiences, assets = [] } = Astro.props;
+const { experiences, assets = [], registryAssets = [] } = Astro.props;
 
-const primaryExperiences = experiences.filter((exp) => !exp.isSupplementary);
+const groupedPrimary = groupPrimaryExperiences(experiences);
 const supplementaryExperiences = experiences.filter((exp) => exp.isSupplementary);
-
-interface OrgGroup {
-  key: 'bni' | 'lepkom' | 'other';
-  organization: string;
-  roles: Experience[];
-}
-
-function resolveOrgKey(org: string): OrgGroup['key'] {
-  const lower = org.toLowerCase();
-  if (lower.includes('bank negara indonesia') || lower.includes('(bni)')) return 'bni';
-  if (lower.includes('lepkom') || lower.includes('gunadarma')) return 'lepkom';
-  return 'other';
-}
-
-const groupedPrimary: OrgGroup[] = [];
-for (const exp of primaryExperiences) {
-  const previous = groupedPrimary[groupedPrimary.length - 1];
-  if (previous && previous.organization === exp.organization) {
-    previous.roles.push(exp);
-  } else {
-    groupedPrimary.push({
-      key: resolveOrgKey(exp.organization),
-      organization: exp.organization,
-      roles: [exp],
-    });
-  }
-}
 
 interface ResolvedExpPhoto {
   local: ReturnType<typeof getLocalImageAsset>;
@@ -52,7 +33,7 @@ interface ResolvedExpPhoto {
   role: 'primary' | 'supporting';
 }
 
-function getGroupPhotos(group: OrgGroup): ResolvedExpPhoto[] {
+function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
   const roleOrder = new Map(group.roles.map((r, i) => [r.sourceKey, i]));
   const cmsPhotos = assets
     .filter(
@@ -84,7 +65,7 @@ function getGroupPhotos(group: OrgGroup): ResolvedExpPhoto[] {
 
   if (cmsPhotos.length > 0) return cmsPhotos;
 
-  if (group.key === 'lepkom') {
+  if (normalizeOrganizationKey(group.organization).includes('lepkom')) {
     return LEPKOM_AUTHENTIC_PHOTOS.map((p) => ({
       local: p.image,
       remoteUrl: null,
@@ -108,25 +89,81 @@ function getGroupPhotos(group: OrgGroup): ResolvedExpPhoto[] {
 
     <div class="exp-list">
       {
-        groupedPrimary.map((group) => (
-          <article class:list={['exp-org', `exp-org--${group.key}`]}>
-            <div class="exp-org__identity">
-              {group.key === 'bni' && <BrandLogo brand="bni" size="md" class="exp-org__logo" />}
-              {group.key === 'lepkom' && (
-                <BrandLogo brand="gunadarma" size="md" class="exp-org__logo" />
-              )}
-              <div class="exp-org__heading">
-                <h3 class="exp-org__name">{group.organization}</h3>
-                {group.key === 'bni' && (
-                  <p class="exp-org__context">Enterprise Banking Systems</p>
-                )}
-                {group.key === 'lepkom' && (
-                  <p class="exp-org__context">Informatics Laboratory &amp; Technical Courses</p>
-                )}
-              </div>
-            </div>
+        groupedPrimary.map((group) => {
+          const resolvedLogo = resolveGroupInstitutionLogo(group, assets, registryAssets);
+          const customLocalLogo =
+            resolvedLogo.kind === 'custom'
+              ? getLocalImageAsset(resolvedLogo.asset.sourceKey)
+              : null;
+          const customRemoteLogoUrl =
+            resolvedLogo.kind === 'registry'
+              ? resolvedLogo.asset.publicUrl ?? null
+              : resolvedLogo.kind === 'custom' && !customLocalLogo
+                ? resolvedLogo.asset.publicUrl ?? null
+                : null;
+          const customLogoAlt =
+            resolvedLogo.kind === 'registry'
+              ? resolvedLogo.asset.altText || `${group.organization} logo`
+              : resolvedLogo.kind === 'custom'
+                ? resolvedLogo.asset.altText || `${group.organization} logo`
+                : '';
+          const customLogoWidth =
+            resolvedLogo.kind === 'registry'
+              ? resolvedLogo.asset.width ?? undefined
+              : resolvedLogo.kind === 'custom'
+                ? resolvedLogo.asset.width ?? undefined
+                : undefined;
+          const customLogoHeight =
+            resolvedLogo.kind === 'registry'
+              ? resolvedLogo.asset.height ?? undefined
+              : resolvedLogo.kind === 'custom'
+                ? resolvedLogo.asset.height ?? undefined
+                : undefined;
+          const contextSubtitle = resolveGroupContextSubtitle(group.organization);
+          const groupKeyAttr =
+            resolvedLogo.kind === 'builtin'
+              ? resolvedLogo.brand
+              : group.normalizedOrgKey.includes('lepkom')
+                ? 'lepkom'
+                : 'other';
 
-            <div class="exp-org__main">
+          return (
+            <article class:list={['exp-org', `exp-org--${groupKeyAttr}`]}>
+              <div class="exp-org__identity">
+                {resolvedLogo.kind === 'custom' && customLocalLogo && (
+                  <Image
+                    src={customLocalLogo}
+                    alt={customLogoAlt}
+                    widths={[64, 160]}
+                    sizes="160px"
+                    format="webp"
+                    quality={92}
+                    loading="lazy"
+                    decoding="async"
+                    class="exp-org__logo exp-org__custom-logo"
+                  />
+                )}
+                {(resolvedLogo.kind === 'registry' || (resolvedLogo.kind === 'custom' && !customLocalLogo)) && customRemoteLogoUrl && (
+                  <img
+                    src={customRemoteLogoUrl}
+                    alt={customLogoAlt}
+                    width={customLogoWidth}
+                    height={customLogoHeight}
+                    loading="lazy"
+                    decoding="async"
+                    class="exp-org__logo exp-org__custom-logo"
+                  />
+                )}
+                {resolvedLogo.kind === 'builtin' && (
+                  <BrandLogo brand={resolvedLogo.brand} size="md" class="exp-org__logo" />
+                )}
+                <div class="exp-org__heading">
+                  <h3 class="exp-org__name">{group.organization}</h3>
+                  {contextSubtitle && <p class="exp-org__context">{contextSubtitle}</p>}
+                </div>
+              </div>
+
+              <div class="exp-org__main">
               <div class="exp-org__roles">
                 {group.roles.map((role) => (
                   <div class="exp-role">
@@ -168,7 +205,7 @@ function getGroupPhotos(group: OrgGroup): ResolvedExpPhoto[] {
                           type="button"
                           class="exp-photo__trigger"
                           data-lightbox-trigger
-                          data-lightbox-group={`experience-${group.key}`}
+                          data-lightbox-group={`experience-${groupKeyAttr}`}
                           data-lightbox-title={group.organization}
                           data-lightbox-caption={photo.caption}
                           data-lightbox-alt={photo.alt}
@@ -215,7 +252,8 @@ function getGroupPhotos(group: OrgGroup): ResolvedExpPhoto[] {
               })()}
             </div>
           </article>
-        ))
+          );
+        })
       }
     </div>
 
@@ -261,6 +299,14 @@ function getGroupPhotos(group: OrgGroup): ResolvedExpPhoto[] {
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-3);
+  }
+
+  .exp-org__custom-logo {
+    display: block;
+    width: auto;
+    height: 28px;
+    max-width: 160px;
+    object-fit: contain;
   }
 
   .exp-org__name {
