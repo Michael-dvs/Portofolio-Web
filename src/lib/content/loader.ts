@@ -172,7 +172,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     client
       .from('portfolio_profile')
       .select(
-        'source_key, full_name, wordmark, headline, hero_eyebrow, hero_bio, about_heading, about_paragraphs, education, pathway_summary, contact, verified_social_links, seo, editorial_state'
+        'source_key, full_name, wordmark, headline, hero_eyebrow, hero_bio, about_heading, about_paragraphs, education, pathway_summary, contact, verified_social_links, seo, section_visibility, editorial_state'
       )
       .eq('source_key', 'primary')
       .eq('editorial_state', 'published')
@@ -180,7 +180,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     client
       .from('portfolio_experiences')
       .select(
-        'source_key, organization, role, period_label, is_supplementary, summary, additional_note, focus_areas, related_project_slug, sort_order, editorial_state'
+        'source_key, organization, role, period_label, is_current, is_supplementary, summary, additional_note, focus_areas, related_project_slug, institution_logo_key, sort_order, editorial_state'
       )
       .eq('editorial_state', 'published')
       .order('sort_order', { ascending: true })
@@ -188,7 +188,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     client
       .from('portfolio_projects')
       .select(
-        'id, source_key, slug, title, headline, short_description, discipline, category_label, ownership, lifecycle_label, stack, repository_url, featured_rank, sort_order, editorial_state'
+        'id, source_key, slug, title, headline, short_description, discipline, category_label, ownership, lifecycle_label, stack, repository_url, demo_url, featured_rank, sort_order, editorial_state'
       )
       .eq('editorial_state', 'published')
       .order('sort_order', { ascending: true })
@@ -196,7 +196,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     client
       .from('portfolio_project_details')
       .select(
-        'project_id, role_label, overview, problem, approach, architecture_summary, architecture_nodes, contribution, limitations, evidence_links, related_innovation_slug, seo, editorial_state'
+        'project_id, role_label, overview, problem, approach, architecture_summary, architecture_nodes, contribution, limitations, verified_results, extra_blocks, evidence_links, related_innovation_slug, seo, editorial_state'
       )
       .eq('editorial_state', 'published')
       .limit(30),
@@ -226,7 +226,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     client
       .from('portfolio_expertise')
       .select(
-        'source_key, label, technologies, evidence_note, evidence_project_slugs, sort_order, editorial_state'
+        'source_key, label, technologies, skill_icons, evidence_note, evidence_project_slugs, sort_order, editorial_state'
       )
       .eq('editorial_state', 'published')
       .order('sort_order', { ascending: true })
@@ -234,7 +234,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     client
       .from('portfolio_asset_links')
       .select(
-        'entity_type, entity_source_key, purpose, sort_order, editorial_state, portfolio_assets!inner(source_key, bucket, object_path, kind, mime_type, alt_text, width, height, approval_state, editorial_state)'
+        'entity_type, entity_source_key, purpose, sort_order, editorial_state, portfolio_assets!inner(source_key, bucket, object_path, public_bucket, public_object_path, kind, mime_type, alt_text, caption, width, height, approval_state, editorial_state)'
       )
       .eq('editorial_state', 'published')
       .order('sort_order', { ascending: true })
@@ -294,14 +294,25 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     if (!rawAsset || rawAsset.approval_state !== 'approved' || rawAsset.editorial_state !== 'published') {
       continue;
     }
+    const effectiveBucket = rawAsset.public_bucket ?? rawAsset.bucket;
+    const effectivePath = rawAsset.public_object_path ?? rawAsset.object_path;
+    const supabaseBase = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
+    const publicUrl = supabaseBase
+      ? `${supabaseBase}/storage/v1/object/public/${encodeURIComponent(effectiveBucket)}/${effectivePath
+          .split('/')
+          .map((seg: string) => encodeURIComponent(seg))
+          .join('/')}`
+      : null;
+
     mappedAssets.push({
       sourceKey: rawAsset.source_key,
-      bucket: rawAsset.bucket,
-      objectPath: rawAsset.object_path,
+      bucket: effectiveBucket,
+      objectPath: effectivePath,
+      publicUrl,
       kind: rawAsset.kind as PublicAsset['kind'],
       mimeType: rawAsset.mime_type,
       altText: rawAsset.alt_text,
-      caption: null,
+      caption: rawAsset.caption ?? null,
       width: rawAsset.width,
       height: rawAsset.height,
       approvalState: 'approved',
@@ -343,6 +354,9 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       verifiedSocialLinks:
         profileRes.data.verified_social_links as RawContentDataset['profile']['verifiedSocialLinks'],
       seo: profileRes.data.seo as RawContentDataset['profile']['seo'],
+      sectionVisibility:
+        (profileRes.data.section_visibility as RawContentDataset['profile']['sectionVisibility']) ??
+        undefined,
       editorialState: profileRes.data.editorial_state as RawContentDataset['profile']['editorialState'],
     },
     experiences: (experiencesRes.data ?? []).map((row) => ({
@@ -350,11 +364,13 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       organization: row.organization,
       role: row.role,
       periodLabel: row.period_label,
+      isCurrent: row.is_current,
       isSupplementary: row.is_supplementary,
       summary: row.summary,
       additionalNote: row.additional_note,
       focusAreas: row.focus_areas ?? [],
       relatedProjectSlug: row.related_project_slug,
+      institutionLogoKey: row.institution_logo_key,
       sortOrder: row.sort_order,
       editorialState: row.editorial_state as RawContentDataset['experiences'][number]['editorialState'],
     })),
@@ -373,6 +389,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
         lifecycleLabel: row.lifecycle_label,
         stack: row.stack ?? [],
         repositoryUrl: row.repository_url,
+        demoUrl: row.demo_url,
         featuredRank: row.featured_rank,
         sortOrder: row.sort_order,
         editorialState: row.editorial_state as RawContentDataset['projects'][number]['editorialState'],
@@ -386,6 +403,8 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
               architectureNodes: det.architecture_nodes as string[],
               contribution: det.contribution,
               limitations: det.limitations,
+              verifiedResults: det.verified_results,
+              extraBlocks: (det.extra_blocks as Array<Record<string, unknown>>) ?? [],
               evidenceLinks: det.evidence_links as NonNullable<
                 RawContentDataset['projects'][number]['detail']
               >['evidenceLinks'],
@@ -462,6 +481,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       sourceKey: row.source_key,
       label: row.label,
       technologies: row.technologies ?? [],
+      skillIcons: (row.skill_icons as Record<string, string>) ?? {},
       evidenceNote: row.evidence_note,
       evidenceProjectSlugs: row.evidence_project_slugs ?? [],
       sortOrder: row.sort_order,

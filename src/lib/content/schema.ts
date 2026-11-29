@@ -61,6 +61,28 @@ export const ContactSchema = z.object({
   location: z.string().min(1),
 });
 
+export const SectionVisibilitySchema = z
+  .object({
+    about: z.boolean().default(true),
+    experience: z.boolean().default(true),
+    selectedWork: z.boolean().default(true),
+    expertise: z.boolean().default(true),
+    awards: z.boolean().default(true),
+    education: z.boolean().default(true),
+    credentials: z.boolean().default(true),
+    contact: z.boolean().default(true),
+  })
+  .default({
+    about: true,
+    experience: true,
+    selectedWork: true,
+    expertise: true,
+    awards: true,
+    education: true,
+    credentials: true,
+    contact: true,
+  });
+
 export const ProfileSchema = z.object({
   sourceKey: z.literal('primary'),
   fullName: z.string().min(1),
@@ -75,6 +97,7 @@ export const ProfileSchema = z.object({
   contact: ContactSchema,
   verifiedSocialLinks: z.array(SocialLinkSchema).min(1),
   seo: SeoSchema,
+  sectionVisibility: SectionVisibilitySchema.optional(),
   editorialState: EditorialStateSchema,
 });
 
@@ -83,11 +106,13 @@ export const ExperienceSchema = z.object({
   organization: z.string().min(1),
   role: z.string().min(1),
   periodLabel: z.string().min(1).nullable(),
+  isCurrent: z.boolean().optional(),
   isSupplementary: z.boolean(),
   summary: z.string().min(1),
   additionalNote: z.string().min(1).nullable(),
   focusAreas: z.array(z.string().min(1)),
   relatedProjectSlug: SlugSchema.nullable(),
+  institutionLogoKey: z.string().min(1).nullable().optional(),
   sortOrder: z.number().int().nonnegative(),
   editorialState: EditorialStateSchema,
 });
@@ -106,6 +131,8 @@ export const ProjectDetailSchema = z.object({
   architectureNodes: z.array(z.string().min(1)).min(2).max(12),
   contribution: z.string().min(1),
   limitations: z.string().min(1),
+  verifiedResults: z.string().min(1).nullable().optional(),
+  extraBlocks: z.array(z.record(z.unknown())).optional(),
   evidenceLinks: z.array(EvidenceLinkSchema),
   relatedInnovationSlug: SlugSchema.nullable(),
   seo: SeoSchema,
@@ -125,6 +152,7 @@ export const ProjectSchema = z.object({
   lifecycleLabel: z.string().min(1).nullable(),
   stack: z.array(z.string().min(1)).min(1),
   repositoryUrl: SafeHttpsUrlSchema.nullable(),
+  demoUrl: SafeHttpsUrlSchema.nullable().optional(),
   featuredRank: z.number().int().positive().nullable(),
   sortOrder: z.number().int().nonnegative(),
   editorialState: EditorialStateSchema,
@@ -199,6 +227,7 @@ export const ExpertiseGroupSchema = z.object({
   sourceKey: z.string().min(1),
   label: z.string().min(1),
   technologies: z.array(z.string().min(1)).min(1),
+  skillIcons: z.record(z.string()).optional(),
   evidenceNote: z.string().min(1),
   evidenceProjectSlugs: z.array(SlugSchema),
   sortOrder: z.number().int().nonnegative(),
@@ -209,6 +238,7 @@ export const PublicAssetSchema = z.object({
   sourceKey: z.string().min(1),
   bucket: z.string().min(1),
   objectPath: z.string().min(1),
+  publicUrl: z.string().min(1).nullable().optional(),
   kind: z.enum([
     'portrait',
     'project_image',
@@ -217,6 +247,7 @@ export const PublicAssetSchema = z.object({
     'certificate_pdf',
     'experience_photo',
     'innovation_photo',
+    'institution_logo',
     'og_image',
   ]),
   mimeType: z.string().min(1),
@@ -237,6 +268,7 @@ export const PublicAssetSchema = z.object({
     'award_photo',
     'certificate_preview',
     'certificate_pdf',
+    'institution_logo',
   ]),
   sortOrder: z.number().int().nonnegative().optional(),
 });

@@ -1,9 +1,18 @@
 import { defineConfig } from 'astro/config';
+import vercel from '@astrojs/vercel';
+import node from '@astrojs/node';
 
 const siteUrl = process.env.SITE_URL?.trim();
+const adapterMode = (process.env.ASTRO_ADAPTER?.trim() || 'vercel').toLowerCase();
 
 export default defineConfig({
   output: 'static',
+  adapter:
+    adapterMode === 'node'
+      ? node({ mode: 'standalone' })
+      : vercel({
+          imageService: false,
+        }),
   trailingSlash: 'never',
   ...(siteUrl ? { site: siteUrl } : {}),
   build: {
