@@ -24,7 +24,16 @@ function getProjectMedia(project: Project) {
   );
   if (!asset) return null;
   const local = getLocalImageAsset(asset.sourceKey);
-  return local ? { image: local, alt: asset.altText } : null;
+  const remoteUrl = !local && asset.publicUrl ? asset.publicUrl : null;
+  return local || remoteUrl
+    ? {
+        image: local,
+        remoteUrl,
+        alt: asset.altText,
+        width: asset.width ?? undefined,
+        height: asset.height ?? undefined,
+      }
+    : null;
 }
 
 const leadMedia = leadProject ? getProjectMedia(leadProject) : null;
@@ -144,16 +153,29 @@ const isWindexerLead = leadProject?.slug === 'windexer';
               ) : (
                 leadMedia && (
                   <div class="media-stage archive-lead__media">
-                    <Image
-                      src={leadMedia.image}
-                      alt={leadMedia.alt}
-                      widths={[560, 920]}
-                      sizes="(max-width: 899px) 100vw, 600px"
-                      format="webp"
-                      quality={86}
-                      loading="eager"
-                      decoding="async"
-                    />
+                    {leadMedia.image ? (
+                      <Image
+                        src={leadMedia.image}
+                        alt={leadMedia.alt}
+                        widths={[560, 920]}
+                        sizes="(max-width: 899px) 100vw, 600px"
+                        format="webp"
+                        quality={86}
+                        loading="eager"
+                        decoding="async"
+                      />
+                    ) : (
+                      leadMedia.remoteUrl && (
+                        <img
+                          src={leadMedia.remoteUrl}
+                          alt={leadMedia.alt}
+                          width={leadMedia.width}
+                          height={leadMedia.height}
+                          loading="eager"
+                          decoding="async"
+                        />
+                      )
+                    )}
                   </div>
                 )
               )}
@@ -172,16 +194,29 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                   <div class="archive-entry__visual">
                     {media ? (
                       <div class="archive-entry__frame">
-                        <Image
-                          src={media.image}
-                          alt={media.alt}
-                          widths={[420, 680]}
-                          sizes="(max-width: 959px) 100vw, 360px"
-                          format="webp"
-                          quality={86}
-                          loading="lazy"
-                          decoding="async"
-                        />
+                        {media.image ? (
+                          <Image
+                            src={media.image}
+                            alt={media.alt}
+                            widths={[420, 680]}
+                            sizes="(max-width: 959px) 100vw, 360px"
+                            format="webp"
+                            quality={86}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          media.remoteUrl && (
+                            <img
+                              src={media.remoteUrl}
+                              alt={media.alt}
+                              width={media.width}
+                              height={media.height}
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          )
+                        )}
                       </div>
                     ) : (
                       project.detail && (

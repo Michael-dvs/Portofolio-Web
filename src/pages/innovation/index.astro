@@ -13,7 +13,11 @@ const content = await getSiteContent();
 const leadInnovation = content.innovations[0] ?? null;
 const supportingInnovations = content.innovations.slice(1);
 
-function getInnovationGallery(sourceKey: string): Array<{ asset: PublicAsset; local: NonNullable<ReturnType<typeof getLocalImageAsset>> }> {
+function getInnovationGallery(sourceKey: string): Array<{
+  asset: PublicAsset;
+  local: ReturnType<typeof getLocalImageAsset>;
+  remoteUrl: string | null;
+}> {
   return content.assets
     .filter(
       (a) =>
@@ -24,7 +28,8 @@ function getInnovationGallery(sourceKey: string): Array<{ asset: PublicAsset; lo
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     .map((asset) => {
       const local = getLocalImageAsset(asset.sourceKey);
-      return local ? { asset, local } : null;
+      const remoteUrl = !local && asset.publicUrl ? asset.publicUrl : null;
+      return local || remoteUrl ? { asset, local, remoteUrl } : null;
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 }
@@ -103,7 +108,7 @@ const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceK
                 class:list={['inn-gallery', { 'inn-gallery--single': leadGallery.length === 1 }]}
                 aria-label={`${leadInnovation.title} competition documentation`}
               >
-                {leadGallery.map(({ asset, local }, idx) => (
+                {leadGallery.map(({ asset, local, remoteUrl }, idx) => (
                   <figure class:list={['inn-gallery__item', { 'inn-gallery__item--lead': idx === 0 }]}>
                     <button
                       type="button"
@@ -115,16 +120,29 @@ const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceK
                       data-lightbox-alt={asset.altText}
                       aria-label={`View full-size documentation: ${asset.altText}`}
                     >
-                      <Image
-                        src={local}
-                        alt={asset.altText}
-                        widths={idx === 0 ? [560, 960] : [360, 640]}
-                        sizes={idx === 0 ? '(max-width: 899px) 100vw, 680px' : '(max-width: 899px) 100vw, 380px'}
-                        format="webp"
-                        quality={88}
-                        loading={idx === 0 ? 'eager' : 'lazy'}
-                        decoding="async"
-                      />
+                      {local ? (
+                        <Image
+                          src={local}
+                          alt={asset.altText}
+                          widths={idx === 0 ? [560, 960] : [360, 640]}
+                          sizes={idx === 0 ? '(max-width: 899px) 100vw, 680px' : '(max-width: 899px) 100vw, 380px'}
+                          format="webp"
+                          quality={88}
+                          loading={idx === 0 ? 'eager' : 'lazy'}
+                          decoding="async"
+                        />
+                      ) : (
+                        remoteUrl && (
+                          <img
+                            src={remoteUrl}
+                            alt={asset.altText}
+                            width={asset.width ?? undefined}
+                            height={asset.height ?? undefined}
+                            loading={idx === 0 ? 'eager' : 'lazy'}
+                            decoding="async"
+                          />
+                        )
+                      )}
                       <span class="inn-gallery__hint" aria-hidden="true">
                         <Icon name="expand" size={14} />
                       </span>

@@ -43,6 +43,8 @@ const heroAsset = content.assets.find(
     asset.purpose === 'hero_media'
 );
 const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
+const remoteHeroUrl = !localHero && heroAsset?.publicUrl ? heroAsset.publicUrl : null;
+const hasHeroMedia = Boolean(localHero || remoteHeroUrl);
 
 const isWindexer = project.slug === 'windexer';
 const isBotseri = project.slug === 'botseri';
@@ -237,8 +239,8 @@ const finextractSyntheticRows = [
 
     {
       isBotseri && (
-        <section class="container case-visual" aria-label={localHero ? 'Botseri dashboard screenshot' : 'Botseri documented system architecture'}>
-          {localHero && heroAsset ? (
+        <section class="container case-visual" aria-label={hasHeroMedia ? 'Botseri dashboard screenshot' : 'Botseri documented system architecture'}>
+          {hasHeroMedia && heroAsset ? (
             <figure>
               <button
                 type="button"
@@ -249,17 +251,31 @@ const finextractSyntheticRows = [
                 data-lightbox-alt={heroAsset.altText}
                 aria-label="Inspect full-size screenshot: Botseri dashboard"
               >
-                <Image
-                  src={localHero}
-                  alt={heroAsset.altText}
-                  widths={[720, 1120]}
-                  sizes="(max-width: 959px) 100vw, 1120px"
-                  format="webp"
-                  quality={88}
-                  loading="eager"
-                  decoding="async"
-                  fetchpriority="high"
-                />
+                {localHero ? (
+                  <Image
+                    src={localHero}
+                    alt={heroAsset.altText}
+                    widths={[720, 1120]}
+                    sizes="(max-width: 959px) 100vw, 1120px"
+                    format="webp"
+                    quality={88}
+                    loading="eager"
+                    decoding="async"
+                    fetchpriority="high"
+                  />
+                ) : (
+                  remoteHeroUrl && (
+                    <img
+                      src={remoteHeroUrl}
+                      alt={heroAsset.altText}
+                      width={heroAsset.width ?? undefined}
+                      height={heroAsset.height ?? undefined}
+                      loading="eager"
+                      decoding="async"
+                      fetchpriority="high"
+                    />
+                  )
+                )}
                 <span class="case-zoom-hint" aria-hidden="true">
                   <Icon name="expand" size={14} />
                 </span>
@@ -280,7 +296,7 @@ const finextractSyntheticRows = [
     }
 
     {
-      isMusicWails && localHero && heroAsset && (
+      isMusicWails && hasHeroMedia && heroAsset && (
         <section class="container case-visual" aria-label="Music-Wails desktop interface">
           <figure>
             <button
@@ -292,17 +308,31 @@ const finextractSyntheticRows = [
               data-lightbox-alt={heroAsset.altText}
               aria-label="Inspect full-size screenshot: Music-Wails desktop interface"
             >
-              <Image
-                src={localHero}
-                alt={heroAsset.altText}
-                widths={[720, 1120, 1262]}
-                sizes="(max-width: 959px) 100vw, 1120px"
-                format="webp"
-                quality={90}
-                loading="eager"
-                decoding="async"
-                fetchpriority="high"
-              />
+              {localHero ? (
+                <Image
+                  src={localHero}
+                  alt={heroAsset.altText}
+                  widths={[720, 1120, 1262]}
+                  sizes="(max-width: 959px) 100vw, 1120px"
+                  format="webp"
+                  quality={90}
+                  loading="eager"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+              ) : (
+                remoteHeroUrl && (
+                  <img
+                    src={remoteHeroUrl}
+                    alt={heroAsset.altText}
+                    width={heroAsset.width ?? undefined}
+                    height={heroAsset.height ?? undefined}
+                    loading="eager"
+                    decoding="async"
+                    fetchpriority="high"
+                  />
+                )
+              )}
               <span class="case-zoom-hint" aria-hidden="true">
                 <Icon name="expand" size={14} />
               </span>
@@ -316,7 +346,55 @@ const finextractSyntheticRows = [
     }
 
     {
-      isFinExtract && localHero && heroAsset && (
+      !isWindexer && !isBotseri && !isMusicWails && !isFinExtract && hasHeroMedia && heroAsset && (
+        <section class="container case-visual" aria-label={`${project.title} preview media`}>
+          <figure>
+            <button
+              type="button"
+              class="case-media-frame case-media-frame--wide case-zoom-trigger"
+              data-lightbox-trigger
+              data-lightbox-title={project.title}
+              data-lightbox-caption={heroAsset.caption ?? heroAsset.altText}
+              data-lightbox-alt={heroAsset.altText}
+              aria-label={`Inspect full-size screenshot: ${project.title}`}
+            >
+              {localHero ? (
+                <Image
+                  src={localHero}
+                  alt={heroAsset.altText}
+                  widths={[720, 1120]}
+                  sizes="(max-width: 959px) 100vw, 1120px"
+                  format="webp"
+                  quality={88}
+                  loading="eager"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+              ) : (
+                remoteHeroUrl && (
+                  <img
+                    src={remoteHeroUrl}
+                    alt={heroAsset.altText}
+                    width={heroAsset.width ?? undefined}
+                    height={heroAsset.height ?? undefined}
+                    loading="eager"
+                    decoding="async"
+                    fetchpriority="high"
+                  />
+                )
+              )}
+              <span class="case-zoom-hint" aria-hidden="true">
+                <Icon name="expand" size={14} />
+              </span>
+            </button>
+            {heroAsset.caption && <figcaption class="case-figcaption">{heroAsset.caption}</figcaption>}
+          </figure>
+        </section>
+      )
+    }
+
+    {
+      isFinExtract && hasHeroMedia && heroAsset && (
         <section class="container case-visual" aria-label="FinExtract interface and synthetic workflow example">
           <div class="finextract-showcase">
             <figure class="finextract-showcase__gui">
@@ -329,17 +407,31 @@ const finextractSyntheticRows = [
                 data-lightbox-alt={heroAsset.altText}
                 aria-label="Inspect full-size screenshot: FinExtract desktop GUI"
               >
-                <Image
-                  src={localHero}
-                  alt={heroAsset.altText}
-                  widths={[640, 1080]}
-                  sizes="(max-width: 959px) 100vw, 660px"
-                  format="webp"
-                  quality={90}
-                  loading="eager"
-                  decoding="async"
-                  fetchpriority="high"
-                />
+                {localHero ? (
+                  <Image
+                    src={localHero}
+                    alt={heroAsset.altText}
+                    widths={[640, 1080]}
+                    sizes="(max-width: 959px) 100vw, 660px"
+                    format="webp"
+                    quality={90}
+                    loading="eager"
+                    decoding="async"
+                    fetchpriority="high"
+                  />
+                ) : (
+                  remoteHeroUrl && (
+                    <img
+                      src={remoteHeroUrl}
+                      alt={heroAsset.altText}
+                      width={heroAsset.width ?? undefined}
+                      height={heroAsset.height ?? undefined}
+                      loading="eager"
+                      decoding="async"
+                      fetchpriority="high"
+                    />
+                  )
+                )}
                 <span class="case-zoom-hint" aria-hidden="true">
                   <Icon name="expand" size={14} />
                 </span>

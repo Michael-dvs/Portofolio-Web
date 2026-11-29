@@ -25,7 +25,16 @@ function getProjectHeroAsset(project: Project) {
   );
   if (!record) return null;
   const local = getLocalImageAsset(record.sourceKey);
-  return local ? { image: local, alt: record.altText } : null;
+  const remoteUrl = !local && record.publicUrl ? record.publicUrl : null;
+  return local || remoteUrl
+    ? {
+        image: local,
+        remoteUrl,
+        alt: record.altText,
+        width: record.width ?? undefined,
+        height: record.height ?? undefined,
+      }
+    : null;
 }
 
 const leadProject = projects[0] ?? null;
@@ -192,16 +201,29 @@ const isWindexerLead = leadProject?.slug === 'windexer';
             ) : (
               leadMedia && (
                 <div class="media-stage work-lead__fallback-media">
-                  <Image
-                    src={leadMedia.image}
-                    alt={leadMedia.alt}
-                    widths={[640, 960, 1280]}
-                    sizes="(max-width: 959px) 100vw, 1120px"
-                    format="webp"
-                    quality={88}
-                    loading="lazy"
-                    decoding="async"
-                  />
+                  {leadMedia.image ? (
+                    <Image
+                      src={leadMedia.image}
+                      alt={leadMedia.alt}
+                      widths={[640, 960, 1280]}
+                      sizes="(max-width: 959px) 100vw, 1120px"
+                      format="webp"
+                      quality={88}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    leadMedia.remoteUrl && (
+                      <img
+                        src={leadMedia.remoteUrl}
+                        alt={leadMedia.alt}
+                        width={leadMedia.width}
+                        height={leadMedia.height}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )
+                  )}
                 </div>
               )
             )}
@@ -215,16 +237,29 @@ const isWindexerLead = leadProject?.slug === 'windexer';
             <div class="work-split__visual">
               {secondMedia ? (
                 <div class="media-stage">
-                  <Image
-                    src={secondMedia.image}
-                    alt={secondMedia.alt}
-                    widths={[600, 960]}
-                    sizes="(max-width: 959px) 100vw, 620px"
-                    format="webp"
-                    quality={88}
-                    loading="lazy"
-                    decoding="async"
-                  />
+                  {secondMedia.image ? (
+                    <Image
+                      src={secondMedia.image}
+                      alt={secondMedia.alt}
+                      widths={[600, 960]}
+                      sizes="(max-width: 959px) 100vw, 620px"
+                      format="webp"
+                      quality={88}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    secondMedia.remoteUrl && (
+                      <img
+                        src={secondMedia.remoteUrl}
+                        alt={secondMedia.alt}
+                        width={secondMedia.width}
+                        height={secondMedia.height}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )
+                  )}
                 </div>
               ) : (
                 secondProject.detail && (
@@ -308,16 +343,29 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                       data-lightbox-alt={media.alt}
                       aria-label={`Inspect full-size screenshot: ${project.title}`}
                     >
-                      <Image
-                        src={media.image}
-                        alt={media.alt}
-                        widths={[520, 840]}
-                        sizes="(max-width: 899px) 100vw, 560px"
-                        format="webp"
-                        quality={88}
-                        loading="lazy"
-                        decoding="async"
-                      />
+                      {media.image ? (
+                        <Image
+                          src={media.image}
+                          alt={media.alt}
+                          widths={[520, 840]}
+                          sizes="(max-width: 899px) 100vw, 560px"
+                          format="webp"
+                          quality={88}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : (
+                        media.remoteUrl && (
+                          <img
+                            src={media.remoteUrl}
+                            alt={media.alt}
+                            width={media.width}
+                            height={media.height}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        )
+                      )}
                       <span class="work-zoom-hint" aria-hidden="true">
                         <Icon name="expand" size={14} />
                       </span>

@@ -11,6 +11,7 @@ interface Props {
 
 const { profile, portraitAsset } = Astro.props;
 const localPortrait = portraitAsset ? getLocalImageAsset(portraitAsset.sourceKey) : null;
+const remotePortraitUrl = !localPortrait && portraitAsset?.publicUrl ? portraitAsset.publicUrl : null;
 const nameParts = profile.fullName.split(' ');
 ---
 
@@ -57,20 +58,35 @@ const nameParts = profile.fullName.split(' ');
 
     <div class="hero__media">
       {
-        localPortrait && portraitAsset && (
+        (localPortrait || remotePortraitUrl) && portraitAsset && (
           <div class="hero__portrait-frame">
-            <Image
-              src={localPortrait}
-              alt={portraitAsset.altText}
-              widths={[300, 404]}
-              sizes="(max-width: 959px) 300px, 404px"
-              format="webp"
-              quality={92}
-              loading="eager"
-              decoding="async"
-              fetchpriority="high"
-              class="hero__portrait"
-            />
+            {localPortrait ? (
+              <Image
+                src={localPortrait}
+                alt={portraitAsset.altText}
+                widths={[300, 404]}
+                sizes="(max-width: 959px) 300px, 404px"
+                format="webp"
+                quality={92}
+                loading="eager"
+                decoding="async"
+                fetchpriority="high"
+                class="hero__portrait"
+              />
+            ) : (
+              remotePortraitUrl && (
+                <img
+                  src={remotePortraitUrl}
+                  alt={portraitAsset.altText}
+                  width={portraitAsset.width ?? undefined}
+                  height={portraitAsset.height ?? undefined}
+                  loading="eager"
+                  decoding="async"
+                  fetchpriority="high"
+                  class="hero__portrait"
+                />
+              )
+            )}
           </div>
         )
       }

@@ -204,10 +204,36 @@ test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Reg
     await page.waitForLoadState('networkidle');
     await expect(page.locator('#media-library-grid')).toContainText('Automated test screenshot capture');
 
-    // Private Preview renders pending profile draft using actual public components
+    // Link the newly uploaded CMS photo to KOMPRES 16 (I-KOMPRES16) and verify it renders in #awards preview
+    const uploadedAssetId = await page
+      .locator('#media-library-grid .adm-media-card', { hasText: 'Automated test screenshot capture' })
+      .first()
+      .getAttribute('data-id');
+    expect(uploadedAssetId).toBeTruthy();
+
+    const linkRes = await page.request.post('/api/admin/media-links', {
+      data: {
+        assetId: uploadedAssetId,
+        entityType: 'innovation',
+        entitySourceKey: 'I-CONNEXTS',
+        purpose: 'award_photo',
+        sortOrder: 0,
+      },
+      headers: { Origin: baseURL! },
+    });
+    expect(linkRes.status()).toBe(201);
+
+    // Private Preview renders pending profile draft AND CMS-uploaded KOMPRES award photo
     await page.goto('/admin/preview', { waitUntil: 'networkidle' });
     await expect(page.locator('.cms-preview-bar')).toContainText('Private Preview');
     await expect(page.locator('#about')).toContainText('Engineering with quiet precision.');
+    const awardPhoto = page.locator('#awards .award-feature--with-media .award-feature__photo-btn img');
+    await expect(awardPhoto).toBeVisible();
+    const awardPhotoNaturalWidth = await awardPhoto.evaluate((img: HTMLImageElement) => img.naturalWidth);
+    expect(awardPhotoNaturalWidth).toBeGreaterThan(0);
+    await page.locator('#awards').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOT_DIR}/20-preview-kompres-photo.png`, fullPage: false });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `${SHOT_DIR}/13-private-preview-desktop.png`, fullPage: false });
 
     // Publishing Center: verify pending draft is listed, publish it, verify revision history appears

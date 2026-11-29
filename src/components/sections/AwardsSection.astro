@@ -25,6 +25,8 @@ const leadPhotoAsset = leadAward
   : null;
 
 const leadLocalPhoto = leadPhotoAsset ? getLocalImageAsset(leadPhotoAsset.sourceKey) : null;
+const leadRemotePhotoUrl = !leadLocalPhoto && leadPhotoAsset?.publicUrl ? leadPhotoAsset.publicUrl : null;
+const hasLeadPhoto = Boolean(leadLocalPhoto || leadRemotePhotoUrl);
 
 function formatDelegateDetail(entry: Innovation): string {
   if (entry.sourceKey === 'I-GEMASTIK') {
@@ -56,7 +58,7 @@ function formatDelegateHeading(entry: Innovation): string {
 
     {
       leadAward && (
-        <article class:list={['award-feature', { 'award-feature--with-media': Boolean(leadLocalPhoto) }]}>
+        <article class:list={['award-feature', { 'award-feature--with-media': hasLeadPhoto }]}>
           <div class="award-feature__content">
             <div class="award-feature__rank-bar">
               <div class="award-feature__rank">
@@ -105,7 +107,7 @@ function formatDelegateHeading(entry: Innovation): string {
             </div>
           </div>
 
-          {leadLocalPhoto && leadPhotoAsset && (
+          {hasLeadPhoto && leadPhotoAsset && (
             <figure class="award-feature__media">
               <button
                 type="button"
@@ -116,16 +118,29 @@ function formatDelegateHeading(entry: Innovation): string {
                 data-lightbox-alt={leadPhotoAsset.altText}
                 aria-label={`View full-size competition photograph: ${leadPhotoAsset.altText}`}
               >
-                <Image
-                  src={leadLocalPhoto}
-                  alt={leadPhotoAsset.altText}
-                  widths={[520, 880]}
-                  sizes="(max-width: 959px) 100vw, 520px"
-                  format="webp"
-                  quality={88}
-                  loading="lazy"
-                  decoding="async"
-                />
+                {leadLocalPhoto ? (
+                  <Image
+                    src={leadLocalPhoto}
+                    alt={leadPhotoAsset.altText}
+                    widths={[520, 880]}
+                    sizes="(max-width: 959px) 100vw, 520px"
+                    format="webp"
+                    quality={88}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  leadRemotePhotoUrl && (
+                    <img
+                      src={leadRemotePhotoUrl}
+                      alt={leadPhotoAsset.altText}
+                      width={leadPhotoAsset.width ?? undefined}
+                      height={leadPhotoAsset.height ?? undefined}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  )
+                )}
                 <span class="award-feature__zoom-hint" aria-hidden="true">
                   <Icon name="expand" size={14} />
                 </span>
