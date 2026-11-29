@@ -175,9 +175,38 @@ test.describe('Navigation, keyboard, and interactive behaviors', () => {
     expect(hfPath).toBeTruthy();
     expect(hfPath).not.toBe(githubPath);
 
-    // Technical skills render official SVG brand icons with visible names
+    // Technical skills render unified SVG icons (brand + functional) with evidence below
     const techItems = page.locator('#expertise .tech-item');
-    expect(await techItems.count()).toBeGreaterThanOrEqual(12);
+    expect(await techItems.count()).toBe(27);
+    const missingSvgs = await page
+      .locator('#expertise .tech-item')
+      .evaluateAll((els) => els.filter((el) => !el.querySelector('svg.tech-svg')).length);
+    expect(missingSvgs).toBe(0);
+    await expect(page.locator('#expertise .skill-concepts')).toHaveCount(0);
+
+    const backendEvidenceText = await page
+      .locator('#expertise .skill-group')
+      .first()
+      .locator('.skill-group__evidence')
+      .innerText();
+    expect(backendEvidenceText).toBe('Used in Music-Wails, Windexer, Botseri');
+
+    // Windexer lead intro has shared metadata row above top-aligned title & description
+    const windexerAlignment = await page.evaluate(() => {
+      const meta = document.querySelector('.work-lead__meta')?.getBoundingClientRect();
+      const title = document.querySelector('.work-lead__title')?.getBoundingClientRect();
+      const desc = document.querySelector('.work-lead__details .work-desc')?.getBoundingClientRect();
+      return meta && title && desc
+        ? {
+            metaAboveTitle: meta.bottom <= title.top,
+            titleDescTopDelta: Math.abs(title.top - desc.top),
+          }
+        : null;
+    });
+    expect(windexerAlignment).not.toBeNull();
+    expect(windexerAlignment?.metaAboveTitle).toBe(true);
+    expect(windexerAlignment?.titleDescTopDelta ?? 99).toBeLessThanOrEqual(8);
+
     await expect(page.locator('#about h2')).toHaveText('About me');
     await expect(page.locator('#contact h2')).toHaveText('Get in touch');
   });

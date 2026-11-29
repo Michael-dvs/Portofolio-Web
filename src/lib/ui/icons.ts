@@ -27,7 +27,7 @@ export type IconName =
   | 'x'
   | 'huggingface';
 
-export type TechIconKey =
+export type BrandTechIconKey =
   | 'go'
   | 'python'
   | 'java'
@@ -41,3 +41,21 @@ export type TechIconKey =
   | 'docker'
   | 'git'
   | 'n8n';
+
+export type FunctionalSkillIconKey =
+  | 'rest-apis'
+  | 'slm'
+  | 'qlora'
+  | 'gguf'
+  | 'llm-integration'
+  | 'microservices'
+  | 'monitoring'
+  | 'log-analysis'
+  | 'troubleshooting'
+  | 'javafx'
+  | 'sql'
+  | 'pdf-parsing'
+  | 'regex'
+  | 'workflow-integration';
+
+export type TechIconKey = BrandTechIconKey | FunctionalSkillIconKey;

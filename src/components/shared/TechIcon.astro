@@ -7,7 +7,7 @@ interface Props {
   class?: string;
 }
 
-const { tech, size = 30, class: className } = Astro.props;
+const { tech, size = 24, class: className } = Astro.props;
 ---
 
 {
@@ -121,9 +121,168 @@ const { tech, size = 30, class: className } = Astro.props;
   )
 }
 
+{/* Neutral functional icons for conceptual competencies (not brand logos) */}
+{
+  tech === 'rest-apis' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <circle cx="5" cy="12" r="2.25" />
+      <circle cx="19" cy="6" r="2.25" />
+      <circle cx="19" cy="18" r="2.25" />
+      <path d="M7.2 11.2 16.8 6.8" />
+      <path d="M7.2 12.8 16.8 17.2" />
+    </svg>
+  )
+}
+
+{
+  tech === 'slm' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <path d="M9.5 4.5a3.5 3.5 0 0 0-3.4 4.3A3 3 0 0 0 4 11.7a3 3 0 0 0 1.4 2.5A3.2 3.2 0 0 0 8.5 19H12V4.5Z" />
+      <path d="M12 4.5h2.5a3.5 3.5 0 0 1 3.4 4.3A3 3 0 0 1 20 11.7a3 3 0 0 1-1.4 2.5A3.2 3.2 0 0 1 15.5 19H12" />
+      <circle cx="8.75" cy="11.5" r="1.15" />
+      <circle cx="15.25" cy="11.5" r="1.15" />
+    </svg>
+  )
+}
+
+{
+  tech === 'qlora' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <line x1="6" y1="4" x2="6" y2="20" />
+      <line x1="12" y1="4" x2="12" y2="20" />
+      <line x1="18" y1="4" x2="18" y2="20" />
+      <circle cx="6" cy="9" r="2" fill="currentColor" fill-opacity="0.12" />
+      <circle cx="12" cy="15" r="2" fill="currentColor" fill-opacity="0.12" />
+      <circle cx="18" cy="10" r="2" fill="currentColor" fill-opacity="0.12" />
+    </svg>
+  )
+}
+
+{
+  tech === 'gguf' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <path d="M14.5 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5Z" />
+      <path d="M14 3v5.5h5.5" />
+      <path d="m10 13-2 2 2 2" />
+      <path d="m14 13 2 2-2 2" />
+    </svg>
+  )
+}
+
+{
+  tech === 'llm-integration' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <rect x="3" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="14.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+      <path d="M9.5 7.25H13a2 2 0 0 1 2 2v4.25" />
+      <path d="M6.25 10.5V15a2 2 0 0 0 2 2h6.25" />
+    </svg>
+  )
+}
+
+{
+  tech === 'microservices' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <rect x="9" y="3" width="6" height="5" rx="1.2" />
+      <rect x="3" y="16" width="6" height="5" rx="1.2" />
+      <rect x="15" y="16" width="6" height="5" rx="1.2" />
+      <path d="M12 8v4" />
+      <path d="M6 16v-2.5a1.5 1.5 0 0 1 1.5-1.5h9a1.5 1.5 0 0 1 1.5 1.5V16" />
+    </svg>
+  )
+}
+
+{
+  tech === 'monitoring' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <path d="M21 12h-3l-2.4 7L9.6 5 7 12H3" />
+    </svg>
+  )
+}
+
+{
+  tech === 'log-analysis' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5.5" />
+      <path d="M8 9h5" />
+      <path d="M8 13h3" />
+      <circle cx="16.5" cy="16.5" r="3" />
+      <path d="m19 19 2 2" />
+    </svg>
+  )
+}
+
+{
+  tech === 'troubleshooting' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" />
+    </svg>
+  )
+}
+
+{
+  tech === 'javafx' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18" />
+      <path d="M9 9v11" />
+    </svg>
+  )
+}
+
+{
+  tech === 'sql' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="2.5" />
+      <path d="M4.5 5.5v13c0 1.38 3.36 2.5 7.5 2.5s7.5-1.12 7.5-2.5v-13" />
+      <path d="M4.5 12c0 1.38 3.36 2.5 7.5 2.5s7.5-1.12 7.5-2.5" />
+    </svg>
+  )
+}
+
+{
+  tech === 'pdf-parsing' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <path d="M14.5 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5Z" />
+      <path d="M14 3v5.5h5.5" />
+      <path d="M8 13h8" />
+      <path d="M8 17h5" />
+    </svg>
+  )
+}
+
+{
+  tech === 'regex' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <path d="M7 5H5v14h2" />
+      <path d="M17 5h2v14h-2" />
+      <circle cx="9.5" cy="15.5" r="1" fill="currentColor" stroke="none" />
+      <path d="M14.5 8.5v5" />
+      <path d="m12.3 9.75 4.4 2.5" />
+      <path d="m16.7 9.75-4.4 2.5" />
+    </svg>
+  )
+}
+
+{
+  tech === 'workflow-integration' && (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class:list={['tech-svg tech-svg--functional', className]} aria-hidden="true">
+      <circle cx="5.5" cy="6.5" r="2.25" />
+      <circle cx="5.5" cy="17.5" r="2.25" />
+      <circle cx="18.5" cy="12" r="2.25" />
+      <path d="M7.75 6.5h3.25a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7.75" />
+      <path d="M13 12h3.25" />
+    </svg>
+  )
+}
+
 <style>
   .tech-svg {
     display: block;
     flex-shrink: 0;
+  }
+
+  .tech-svg--functional {
+    color: var(--color-text-secondary);
   }
 </style>

@@ -51,56 +51,59 @@ const isWindexerLead = leadProject?.slug === 'windexer';
       {
         leadProject && (
           <article class="work-lead">
-            <div class="work-lead__copy">
-              <div class="work-lead__identity">
-                <p class="work-meta">
-                  <span>{leadProject.categoryLabel}</span>
-                  {leadProject.lifecycleLabel && (
-                    <>
-                      <span aria-hidden="true"> · </span>
-                      <span class="work-meta__status">{leadProject.lifecycleLabel}</span>
-                    </>
-                  )}
-                </p>
-                <h3 class="work-lead__title">{leadProject.title}</h3>
-                <p class="work-lead__headline">{refineProjectHeadline(leadProject.headline)}</p>
-              </div>
+            <div class="work-lead__intro">
+              <p class="work-meta work-lead__meta">
+                <span>{leadProject.categoryLabel}</span>
+                {leadProject.lifecycleLabel && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span class="work-meta__status">{leadProject.lifecycleLabel}</span>
+                  </>
+                )}
+              </p>
 
-              <div class="work-lead__details">
-                <p class="work-desc">{leadProject.shortDescription}</p>
-                <p class="work-stack">{leadProject.stack.slice(0, 6).join(', ')}</p>
+              <div class="work-lead__copy">
+                <div class="work-lead__identity">
+                  <h3 class="work-lead__title">{leadProject.title}</h3>
+                  <p class="work-lead__headline">{refineProjectHeadline(leadProject.headline)}</p>
+                </div>
 
-                <div class="work-actions">
-                  {leadProject.detail ? (
-                    <a href={`/projects/${leadProject.slug}`} class="action-link">
-                      <span>Read case study<span class="sr-only">: {leadProject.title}</span></span>
-                      <Icon name="arrow-right" size={15} />
-                    </a>
-                  ) : (
-                    leadProject.repositoryUrl && (
+                <div class="work-lead__details">
+                  <p class="work-desc">{leadProject.shortDescription}</p>
+                  <p class="work-stack">{leadProject.stack.slice(0, 6).join(', ')}</p>
+
+                  <div class="work-actions">
+                    {leadProject.detail ? (
+                      <a href={`/projects/${leadProject.slug}`} class="action-link">
+                        <span>Read case study<span class="sr-only">: {leadProject.title}</span></span>
+                        <Icon name="arrow-right" size={15} />
+                      </a>
+                    ) : (
+                      leadProject.repositoryUrl && (
+                        <a
+                          href={leadProject.repositoryUrl}
+                          class="action-link"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span>GitHub<span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span></span>
+                          <Icon name="arrow-up-right" size={15} />
+                        </a>
+                      )
+                    )}
+
+                    {leadProject.detail && leadProject.repositoryUrl && (
                       <a
                         href={leadProject.repositoryUrl}
-                        class="action-link"
+                        class="work-repo-link"
                         target="_blank"
                         rel="noopener noreferrer"
                       >
                         <span>GitHub<span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span></span>
-                        <Icon name="arrow-up-right" size={15} />
+                        <Icon name="arrow-up-right" size={14} />
                       </a>
-                    )
-                  )}
-
-                  {leadProject.detail && leadProject.repositoryUrl && (
-                    <a
-                      href={leadProject.repositoryUrl}
-                      class="work-repo-link"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span>GitHub<span class="sr-only"> repository for {leadProject.title} (opens in new tab)</span></span>
-                      <Icon name="arrow-up-right" size={14} />
-                    </a>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -407,16 +410,23 @@ const isWindexerLead = leadProject?.slug === 'windexer';
     font-weight: 560;
   }
 
-  .work-lead__copy {
-    display: grid;
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    gap: var(--space-5) clamp(2rem, 5vw, 4.5rem);
-    align-items: end;
+  .work-lead__intro {
     margin-bottom: var(--space-6);
   }
 
+  .work-lead__meta {
+    margin-bottom: var(--space-3);
+  }
+
+  .work-lead__copy {
+    display: grid;
+    grid-template-columns: minmax(0, 355px) minmax(0, 1fr);
+    gap: var(--space-4) clamp(2rem, 4vw, 3.25rem);
+    align-items: start;
+  }
+
   .work-lead__title {
-    margin-top: var(--space-2);
+    margin-top: 0;
     font-size: var(--text-project-flagship);
     font-weight: 660;
     line-height: 1.12;
@@ -432,11 +442,15 @@ const isWindexerLead = leadProject?.slug === 'windexer';
     color: var(--color-text-secondary);
   }
 
+  .work-lead__details {
+    padding-top: 0.25rem;
+  }
+
   .work-desc {
     font-size: var(--text-body);
     line-height: 1.66;
     color: var(--color-text-secondary);
-    max-width: 52ch;
+    max-width: 54ch;
   }
 
   .work-stack {
@@ -447,7 +461,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
   }
 
   .work-actions {
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -583,6 +597,17 @@ const isWindexerLead = leadProject?.slug === 'windexer';
     gap: var(--space-5);
   }
 
+  .work-secondary-item__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .work-secondary-item__body .work-actions {
+    margin-top: auto;
+    padding-top: var(--space-3);
+  }
+
   .work-window-frame {
     display: flex;
     align-items: center;
@@ -603,9 +628,21 @@ const isWindexerLead = leadProject?.slug === 'windexer';
   }
 
   @media (max-width: 959px) {
+    .work-lead__intro {
+      margin-bottom: var(--space-5);
+    }
+
+    .work-lead__meta {
+      margin-bottom: var(--space-2);
+    }
+
     .work-lead__copy {
       grid-template-columns: 1fr;
-      gap: var(--space-4);
+      gap: var(--space-3);
+    }
+
+    .work-lead__details {
+      padding-top: 0;
     }
 
     .work-split {
