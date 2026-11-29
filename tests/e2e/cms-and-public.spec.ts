@@ -138,9 +138,14 @@ test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Reg
     await expect(page.locator('#profile-feedback')).toContainText(/draft saved/i);
     await page.screenshot({ path: `${SHOT_DIR}/04-profile-desktop.png`, fullPage: false });
 
-    // Experience editor
+    // Experience editor & Linked photos panel (Course Instructor shows pre-linked photo)
     await page.goto('/admin/experience', { waitUntil: 'networkidle' });
     await expect(page.locator('h1')).toHaveText('Experience');
+    const instructorPhotoBtn = page.locator('.link-exp-photo-btn[data-source-key="EXP-INSTRUCTOR"]');
+    await expect(instructorPhotoBtn).toContainText('Photos (1)');
+    await instructorPhotoBtn.click();
+    await expect(page.locator('#exp-photos-panel')).toBeVisible();
+    await expect(page.locator('#exp-photos-grid .adm-media-card--selected')).toHaveCount(1);
     await page.click('.edit-exp-btn >> nth=0');
     await expect(page.locator('#exp-editor-panel')).toBeVisible();
     await page.screenshot({ path: `${SHOT_DIR}/05-experience-desktop.png`, fullPage: true });

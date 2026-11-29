@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import BrandLogo from '@/components/shared/BrandLogo.astro';
 import Icon from '@/components/shared/Icon.astro';
-import { LEPKOM_AUTHENTIC_PHOTOS } from '@/lib/assets/localAssets';
+import { getLocalImageAsset, LEPKOM_AUTHENTIC_PHOTOS } from '@/lib/assets/localAssets';
 import type { Experience, PublicAsset } from '@/lib/content/schema';
 
 interface Props {
@@ -10,7 +10,7 @@ interface Props {
   assets?: PublicAsset[];
 }
 
-const { experiences } = Astro.props;
+const { experiences, assets = [] } = Astro.props;
 
 const primaryExperiences = experiences.filter((exp) => !exp.isSupplementary);
 const supplementaryExperiences = experiences.filter((exp) => exp.isSupplementary);
@@ -40,6 +40,60 @@ for (const exp of primaryExperiences) {
       roles: [exp],
     });
   }
+}
+
+interface ResolvedExpPhoto {
+  local: ReturnType<typeof getLocalImageAsset>;
+  remoteUrl: string | null;
+  alt: string;
+  caption: string;
+  width?: number;
+  height?: number;
+  role: 'primary' | 'supporting';
+}
+
+function getGroupPhotos(group: OrgGroup): ResolvedExpPhoto[] {
+  const roleOrder = new Map(group.roles.map((r, i) => [r.sourceKey, i]));
+  const cmsPhotos = assets
+    .filter(
+      (a) =>
+        a.entityType === 'experience' &&
+        roleOrder.has(a.entitySourceKey) &&
+        a.purpose === 'experience_photo'
+    )
+    .sort((a, b) => {
+      const rDiff = (roleOrder.get(a.entitySourceKey) ?? 0) - (roleOrder.get(b.entitySourceKey) ?? 0);
+      if (rDiff !== 0) return rDiff;
+      return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+    })
+    .map((asset, idx): ResolvedExpPhoto | null => {
+      const local = getLocalImageAsset(asset.sourceKey);
+      const remoteUrl = !local && asset.publicUrl ? asset.publicUrl : null;
+      if (!local && !remoteUrl) return null;
+      return {
+        local,
+        remoteUrl,
+        alt: asset.altText,
+        caption: asset.caption ?? asset.altText,
+        width: asset.width ?? undefined,
+        height: asset.height ?? undefined,
+        role: idx === 0 ? 'primary' : 'supporting',
+      };
+    })
+    .filter((item): item is ResolvedExpPhoto => item !== null);
+
+  if (cmsPhotos.length > 0) return cmsPhotos;
+
+  if (group.key === 'lepkom') {
+    return LEPKOM_AUTHENTIC_PHOTOS.map((p) => ({
+      local: p.image,
+      remoteUrl: null,
+      alt: p.alt,
+      caption: p.caption,
+      role: p.role,
+    }));
+  }
+  return [];
 }
 ---
 
@@ -104,44 +158,61 @@ for (const exp of primaryExperiences) {
                 ))}
               </div>
 
-              {group.key === 'lepkom' && LEPKOM_AUTHENTIC_PHOTOS.length > 0 && (
-                <div class="exp-gallery" aria-label="LePKom teaching and laboratory photography">
-                  {LEPKOM_AUTHENTIC_PHOTOS.map((photo) => (
-                    <figure class:list={['exp-photo', `exp-photo--${photo.role}`]}>
-                      <button
-                        type="button"
-                        class="exp-photo__trigger"
-                        data-lightbox-trigger
-                        data-lightbox-group="experience-lepkom"
-                        data-lightbox-title="LePKom, Universitas Gunadarma"
-                        data-lightbox-caption={photo.caption}
-                        data-lightbox-alt={photo.alt}
-                        aria-label={`View full-size photograph: ${photo.caption}`}
-                      >
-                        <Image
-                          src={photo.image}
-                          alt={photo.alt}
-                          widths={photo.role === 'primary' ? [480, 760, 960] : [360, 580, 760]}
-                          sizes={
-                            photo.role === 'primary'
-                              ? '(max-width: 767px) 100vw, 480px'
-                              : '(max-width: 767px) 100vw, 320px'
-                          }
-                          format="webp"
-                          quality={80}
-                          loading="lazy"
-                          decoding="async"
-                          class="exp-photo__img"
-                        />
-                        <span class="exp-photo__hint" aria-hidden="true">
-                          <Icon name="expand" size={14} />
-                        </span>
-                      </button>
-                      <figcaption class="exp-photo__caption">{photo.caption}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-              )}
+              {(() => {
+                const groupPhotos = getGroupPhotos(group);
+                return groupPhotos.length > 0 ? (
+                  <div class="exp-gallery" aria-label={`${group.organization} photography`}>
+                    {groupPhotos.map((photo) => (
+                      <figure class:list={['exp-photo', `exp-photo--${photo.role}`]}>
+                        <button
+                          type="button"
+                          class="exp-photo__trigger"
+                          data-lightbox-trigger
+                          data-lightbox-group={`experience-${group.key}`}
+                          data-lightbox-title={group.organization}
+                          data-lightbox-caption={photo.caption}
+                          data-lightbox-alt={photo.alt}
+                          aria-label={`View full-size photograph: ${photo.caption}`}
+                        >
+                          {photo.local ? (
+                            <Image
+                              src={photo.local}
+                              alt={photo.alt}
+                              widths={photo.role === 'primary' ? [480, 760, 960] : [360, 580, 760]}
+                              sizes={
+                                photo.role === 'primary'
+                                  ? '(max-width: 767px) 100vw, 480px'
+                                  : '(max-width: 767px) 100vw, 320px'
+                              }
+                              format="webp"
+                              quality={80}
+                              loading="lazy"
+                              decoding="async"
+                              class="exp-photo__img"
+                            />
+                          ) : (
+                            photo.remoteUrl && (
+                              <img
+                                src={photo.remoteUrl}
+                                alt={photo.alt}
+                                width={photo.width}
+                                height={photo.height}
+                                loading="lazy"
+                                decoding="async"
+                                class="exp-photo__img"
+                              />
+                            )
+                          )}
+                          <span class="exp-photo__hint" aria-hidden="true">
+                            <Icon name="expand" size={14} />
+                          </span>
+                        </button>
+                        <figcaption class="exp-photo__caption">{photo.caption}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                ) : null;
+              })()}
             </div>
           </article>
         ))

@@ -2,21 +2,41 @@
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminIcon from '@/components/admin/AdminIcon.astro';
 import { listExperiences, listProjects } from '@/lib/admin/repository';
+import { listMediaAssets } from '@/lib/admin/mediaRepository';
 
 export const prerender = false;
 
 const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
-const [{ items, drafts }, { items: projects }] = await Promise.all([
+const [{ items, drafts }, { items: projects }, allAssets] = await Promise.all([
   listExperiences(ctx),
   listProjects(ctx),
+  listMediaAssets(ctx, { includeArchived: false }),
 ]);
+
+const photoCountByKey = new Map<string, number>();
+for (const asset of allAssets) {
+  for (const ref of asset.references ?? []) {
+    if (ref.entity_type === 'experience') {
+      photoCountByKey.set(
+        ref.entity_source_key,
+        (photoCountByKey.get(ref.entity_source_key) ?? 0) + 1
+      );
+    }
+  }
+}
+
 const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
 const rows = items.map((item) => {
   const draft = draftMap.get(item.id);
   const merged = draft
     ? { ...item, ...(draft.payload as Record<string, unknown>) }
     : item;
-  return { item, hasDraft: Boolean(draft), merged };
+  return {
+    item,
+    hasDraft: Boolean(draft),
+    merged,
+    photoCount: photoCountByKey.get(item.source_key) ?? 0,
+  };
 });
 ---
 
@@ -59,8 +79,8 @@ const rows = items.map((item) => {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ item, hasDraft, merged }, idx) => (
-                <tr data-id={item.id} data-record={JSON.stringify({ ...merged, id: item.id, source_key: item.source_key, version: item.version })}>
+            {rows.map(({ item, hasDraft, merged, photoCount }, idx) => (
+                <tr data-id={item.id} data-source-key={item.source_key} data-title={merged.role} data-record={JSON.stringify({ ...merged, id: item.id, source_key: item.source_key, version: item.version })}>
                   <td>
                     <div class="adm-row-title">{merged.role}</div>
                     <div class="adm-row-sub">
@@ -88,7 +108,9 @@ const rows = items.map((item) => {
                   <td>
                     <div style="display:flex;flex-wrap:wrap;gap:0.375rem;">
                       <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm edit-exp-btn">Edit</button>
-                      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm link-exp-photo-btn" data-source-key={item.source_key}>Photo</button>
+                      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm link-exp-photo-btn" data-source-key={item.source_key} data-title={merged.role}>
+                        {photoCount > 0 ? `Photos (${photoCount})` : 'Photos'}
+                      </button>
                       <button type="button" class="adm-btn adm-btn--danger adm-btn--sm archive-exp-btn">Archive</button>
                     </div>
                   </td>
@@ -98,6 +120,24 @@ const rows = items.map((item) => {
         </table>
       </div>
     )}
+  </section>
+
+  <section id="exp-photos-panel" class="admin-panel" hidden>
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="exp-photos-heading" class="admin-panel__title">Linked photos</h2>
+        <p class="admin-panel__sub">View selected photos, reorder display sequence, unlink, or attach additional photos from the Media Library.</p>
+      </div>
+      <div class="adm-actions-group">
+        <button type="button" id="exp-add-photo-btn" class="adm-btn adm-btn--primary adm-btn--sm">
+          <AdminIcon name="plus" size={15} />
+          <span>Add / manage photos</span>
+        </button>
+        <button type="button" id="close-exp-photos" class="adm-btn adm-btn--ghost adm-btn--sm">Close</button>
+      </div>
+    </div>
+    <div id="exp-photos-status" class="adm-hint" style="margin-bottom:0.75rem;"></div>
+    <div id="exp-photos-grid" class="adm-media-grid"></div>
   </section>
 
   <section id="exp-editor-panel" class="admin-panel" hidden aria-labelledby="exp-editor-heading">
@@ -243,20 +283,206 @@ const rows = items.map((item) => {
       });
     });
 
+    const photosPanel = document.getElementById('exp-photos-panel');
+    const photosHeading = document.getElementById('exp-photos-heading');
+    const photosStatus = document.getElementById('exp-photos-status');
+    const photosGrid = document.getElementById('exp-photos-grid');
+    let activePhotoKey = '';
+    let activePhotoTitle = '';
+
+    interface LinkedExpPhoto {
+      linkId: string;
+      assetId: string;
+      sourceKey: string;
+      altText: string;
+      caption: string | null;
+      storageVisibility: string;
+      purpose: string;
+      sortOrder: number;
+      previewUrl: string | null;
+    }
+
+    let activeLinkedPhotos: LinkedExpPhoto[] = [];
+
+    function updateRowPhotoCount(sourceKey: string, count: number) {
+      const btn = document.querySelector<HTMLButtonElement>(`.link-exp-photo-btn[data-source-key="${sourceKey}"]`);
+      if (btn) btn.textContent = count > 0 ? `Photos (${count})` : 'Photos';
+    }
+
+    async function persistPhotoOrder(orderedLinkIds: string[]) {
+      const res = await fetch('/api/admin/media-links', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entityType: 'experience',
+          entitySourceKey: activePhotoKey,
+          orderedLinkIds,
+        }),
+      });
+      if (res.ok) {
+        (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Photo order updated.');
+        await loadLinkedPhotos(activePhotoKey, activePhotoTitle);
+      }
+    }
+
+    function renderLinkedPhotos() {
+      if (!photosGrid || !photosStatus) return;
+      photosGrid.innerHTML = '';
+      updateRowPhotoCount(activePhotoKey, activeLinkedPhotos.length);
+
+      if (activeLinkedPhotos.length === 0) {
+        photosStatus.textContent = 'No photos linked to this role yet. Click "Add / manage photos" to select or upload.';
+        return;
+      }
+
+      photosStatus.textContent = `${activeLinkedPhotos.length} photo${activeLinkedPhotos.length === 1 ? '' : 's'} selected for this role.`;
+
+      activeLinkedPhotos.forEach((photo, idx) => {
+        const card = document.createElement('article');
+        card.className = 'adm-media-card adm-media-card--selected';
+        card.dataset.linkId = photo.linkId;
+
+        const thumb = document.createElement('div');
+        thumb.className = 'adm-media-card__thumb';
+        if (photo.previewUrl) {
+          const img = document.createElement('img');
+          img.src = photo.previewUrl;
+          img.alt = photo.altText;
+          img.loading = 'lazy';
+          thumb.appendChild(img);
+        } else {
+          thumb.innerHTML = '<span class="adm-hint">Preview unavailable</span>';
+        }
+
+        const body = document.createElement('div');
+        body.className = 'adm-media-card__body';
+
+        const header = document.createElement('div');
+        header.style.display = 'flex';
+        header.style.justifyContent = 'space-between';
+        header.style.alignItems = 'center';
+        header.style.gap = '0.35rem';
+
+        const orderBadge = document.createElement('span');
+        orderBadge.className = 'adm-status adm-status--review';
+        orderBadge.textContent = idx === 0 ? '#1 Lead' : `#${idx + 1}`;
+
+        const visBadge = document.createElement('span');
+        visBadge.className = `adm-status ${photo.storageVisibility === 'public' ? 'adm-status--published' : 'adm-status--pending'}`;
+        visBadge.textContent = photo.storageVisibility === 'public' ? 'Public' : 'Private draft';
+        header.append(orderBadge, visBadge);
+
+        const keyEl = document.createElement('div');
+        keyEl.className = 'adm-row-title adm-mono';
+        keyEl.style.fontSize = '0.78125rem';
+        keyEl.textContent = photo.sourceKey;
+
+        const altEl = document.createElement('div');
+        altEl.className = 'adm-row-sub';
+        altEl.textContent = photo.altText;
+
+        const actions = document.createElement('div');
+        actions.className = 'adm-media-card__actions';
+
+        const leftBtn = document.createElement('button');
+        leftBtn.type = 'button';
+        leftBtn.className = 'adm-btn adm-btn--secondary adm-btn--sm';
+        leftBtn.textContent = '←';
+        leftBtn.setAttribute('aria-label', `Move ${photo.sourceKey} earlier`);
+        leftBtn.disabled = idx === 0;
+        leftBtn.addEventListener('click', () => {
+          const ids = activeLinkedPhotos.map((p) => p.linkId);
+          [ids[idx - 1], ids[idx]] = [ids[idx]!, ids[idx - 1]!];
+          void persistPhotoOrder(ids);
+        });
+
+        const rightBtn = document.createElement('button');
+        rightBtn.type = 'button';
+        rightBtn.className = 'adm-btn adm-btn--secondary adm-btn--sm';
+        rightBtn.textContent = '→';
+        rightBtn.setAttribute('aria-label', `Move ${photo.sourceKey} later`);
+        rightBtn.disabled = idx === activeLinkedPhotos.length - 1;
+        rightBtn.addEventListener('click', () => {
+          const ids = activeLinkedPhotos.map((p) => p.linkId);
+          [ids[idx], ids[idx + 1]] = [ids[idx + 1]!, ids[idx]!];
+          void persistPhotoOrder(ids);
+        });
+
+        const unlinkBtn = document.createElement('button');
+        unlinkBtn.type = 'button';
+        unlinkBtn.className = 'adm-btn adm-btn--danger adm-btn--sm';
+        unlinkBtn.textContent = 'Unlink';
+        unlinkBtn.addEventListener('click', async () => {
+          unlinkBtn.disabled = true;
+          const res = await fetch(`/api/admin/media-links?id=${encodeURIComponent(photo.linkId)}`, {
+            method: 'DELETE',
+          });
+          if (res.ok) {
+            (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Photo unlinked.');
+            await loadLinkedPhotos(activePhotoKey, activePhotoTitle);
+          } else {
+            unlinkBtn.disabled = false;
+          }
+        });
+
+        actions.append(leftBtn, rightBtn, unlinkBtn);
+        body.append(header, keyEl, altEl, actions);
+        card.append(thumb, body);
+        photosGrid.appendChild(card);
+      });
+    }
+
+    async function loadLinkedPhotos(sourceKey: string, title: string) {
+      activePhotoKey = sourceKey;
+      activePhotoTitle = title;
+      if (photosHeading) photosHeading.textContent = `Linked photos: ${title}`;
+      if (photosPanel) {
+        photosPanel.hidden = false;
+        photosPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      if (photosStatus) photosStatus.textContent = 'Loading linked photos...';
+      try {
+        const res = await fetch(
+          `/api/admin/media-links?entityType=experience&entitySourceKey=${encodeURIComponent(sourceKey)}`
+        );
+        const data = await res.json();
+        activeLinkedPhotos = (data.items ?? []) as LinkedExpPhoto[];
+        renderLinkedPhotos();
+      } catch {
+        if (photosStatus) photosStatus.textContent = 'Unable to load linked photos.';
+      }
+    }
+
+    document.getElementById('close-exp-photos')?.addEventListener('click', () => {
+      if (photosPanel) photosPanel.hidden = true;
+    });
+
+    document.getElementById('exp-add-photo-btn')?.addEventListener('click', () => {
+      if (!activePhotoKey) return;
+      const openPicker = (window as unknown as { openCmsMediaPicker?: (opts: Record<string, unknown>) => void }).openCmsMediaPicker;
+      openPicker?.({
+        category: 'experience',
+        kind: 'experience_photo',
+        entityType: 'experience',
+        entitySourceKey: activePhotoKey,
+        purpose: 'experience_photo',
+        multiSelect: true,
+        onSelect: () => {
+          (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Photo linked to experience.');
+        },
+        onChange: () => {
+          void loadLinkedPhotos(activePhotoKey, activePhotoTitle);
+        },
+      });
+    });
+
     document.querySelectorAll('.link-exp-photo-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const key = (btn as HTMLElement).dataset.sourceKey;
-        const openPicker = (window as unknown as { openCmsMediaPicker?: (opts: Record<string, unknown>) => void }).openCmsMediaPicker;
-        openPicker?.({
-          category: 'experience',
-          kind: 'experience_photo',
-          entityType: 'experience',
-          entitySourceKey: key,
-          purpose: 'experience_photo',
-          onSelect: () => {
-            (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Photo linked to experience.');
-          },
-        });
+        const el = btn as HTMLElement;
+        const key = el.dataset.sourceKey || '';
+        const title = el.dataset.title || key;
+        if (!key) return;
+        void loadLinkedPhotos(key, title);
       });
     });
 
