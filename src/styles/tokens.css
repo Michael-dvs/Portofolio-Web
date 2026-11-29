@@ -73,6 +73,21 @@
   --shadow-overlay: 0 10px 28px rgba(17, 24, 39, 0.09), 0 1px 3px rgba(17, 24, 39, 0.05);
   --shadow-header: 0 1px 4px rgba(17, 24, 39, 0.04);
 
+  /* Restrained Apple-style Pure Light Frosted Glass (elevated overlay chrome only) */
+  --glass-bg-header: rgba(255, 255, 255, 0.86);
+  --glass-bg-overlay: rgba(255, 255, 255, 0.88);
+  --glass-bg-fallback: rgba(255, 255, 255, 0.98);
+  --glass-backdrop: rgba(15, 23, 42, 0.42);
+  --glass-blur-header: 20px;
+  --glass-blur-overlay: 22px;
+  --glass-blur-toolbar: 16px;
+  --glass-blur-backdrop: 8px;
+  --glass-saturate: 180%;
+  --glass-border: rgba(24, 26, 31, 0.08);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow-header: 0 1px 0 rgba(24, 26, 31, 0.06), 0 8px 24px rgba(24, 26, 31, 0.04);
+  --glass-shadow-overlay: 0 16px 40px rgba(17, 24, 39, 0.12), 0 2px 8px rgba(17, 24, 39, 0.05);
+
   /* Motion */
   --duration-fast: 150ms;
   --duration-normal: 220ms;

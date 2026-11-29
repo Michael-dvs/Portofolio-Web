@@ -223,7 +223,9 @@ import Icon from '@/components/shared/Icon.astro';
   }
 
   .media-lightbox::backdrop {
-    background-color: rgba(15, 23, 42, 0.58);
+    background-color: var(--glass-backdrop);
+    -webkit-backdrop-filter: blur(var(--glass-blur-backdrop));
+    backdrop-filter: blur(var(--glass-blur-backdrop));
   }
 
   .media-lightbox__surface {
@@ -239,8 +241,11 @@ import Icon from '@/components/shared/Icon.astro';
     justify-content: space-between;
     gap: var(--space-3) var(--space-5);
     padding: var(--space-4) var(--space-5);
-    border-bottom: 1px solid var(--color-border-subtle);
-    background-color: var(--color-bg);
+    border-bottom: 1px solid var(--glass-border);
+    background-color: var(--glass-bg-overlay);
+    -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-toolbar));
+    backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-toolbar));
+    box-shadow: var(--glass-highlight);
   }
 
   .media-lightbox__meta {
@@ -346,8 +351,10 @@ import Icon from '@/components/shared/Icon.astro';
     justify-content: space-between;
     gap: var(--space-4);
     padding: var(--space-3) var(--space-5);
-    border-top: 1px solid var(--color-border-subtle);
-    background-color: var(--color-bg);
+    border-top: 1px solid var(--glass-border);
+    background-color: var(--glass-bg-overlay);
+    -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-toolbar));
+    backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-toolbar));
   }
 
   .media-lightbox__footer[hidden] {
@@ -377,6 +384,27 @@ import Icon from '@/components/shared/Icon.astro';
 
     .media-lightbox__stage {
       padding: var(--space-3);
+    }
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .media-lightbox__header,
+    .media-lightbox__footer {
+      background-color: var(--glass-bg-fallback);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .media-lightbox::backdrop {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .media-lightbox__header,
+    .media-lightbox__footer {
+      background-color: var(--color-bg);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
   }
 </style>

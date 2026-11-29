@@ -296,14 +296,17 @@ const isShowcaseActive =
     background-color: var(--color-bg);
     border-bottom: 1px solid var(--color-border-subtle);
     transition:
+      background-color var(--duration-fast) var(--ease-standard),
       border-color var(--duration-fast) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard);
   }
 
   .site-header.is-scrolled {
-    background-color: var(--color-bg);
-    border-bottom-color: var(--color-border);
-    box-shadow: var(--shadow-header);
+    background-color: var(--glass-bg-header);
+    -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-header));
+    backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-header));
+    border-bottom-color: var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow-header);
   }
 
   .site-header__inner {
@@ -387,10 +390,12 @@ const isShowcaseActive =
     left: -10px;
     min-width: 224px;
     padding: 0.375rem;
-    background-color: var(--color-bg);
-    border: 1px solid var(--color-border);
+    background-color: var(--glass-bg-overlay);
+    -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-overlay));
+    backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-overlay));
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-media);
-    box-shadow: var(--shadow-overlay);
+    box-shadow: var(--glass-highlight), var(--glass-shadow-overlay);
     z-index: 120;
   }
 
@@ -473,10 +478,12 @@ const isShowcaseActive =
     left: 0;
     right: 0;
     z-index: 110;
-    background-color: var(--color-bg);
-    border-top: 1px solid var(--color-border-subtle);
-    border-bottom: 1px solid var(--color-border);
-    box-shadow: var(--shadow-overlay);
+    background-color: var(--glass-bg-overlay);
+    -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-overlay));
+    backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-overlay));
+    border-top: 1px solid var(--glass-border);
+    border-bottom: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow-overlay);
   }
 
   .mobile-nav__inner {
@@ -523,6 +530,24 @@ const isShowcaseActive =
 
     .mobile-menu-btn {
       display: inline-flex;
+    }
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .site-header.is-scrolled,
+    .disclosure-panel,
+    .mobile-nav {
+      background-color: var(--glass-bg-fallback);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .site-header.is-scrolled,
+    .disclosure-panel,
+    .mobile-nav {
+      background-color: var(--color-bg);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
   }
 </style>

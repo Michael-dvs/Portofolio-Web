@@ -285,7 +285,7 @@ test.describe('Visual self-review screenshot captures', () => {
     }
   });
 
-  test('keeps sticky header opaque with predictable contrast over scrolled dark media', async ({
+  test('applies Pure Light Frosted glass to scrolled sticky header with WCAG AA contrast over dark media', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -294,6 +294,8 @@ test.describe('Visual self-review screenshot captures', () => {
 
     const header = page.locator('.site-header');
     await expect(header).not.toHaveClass(/is-scrolled/);
+    const topBackdrop = await header.evaluate((el) => getComputedStyle(el).backdropFilter);
+    expect(topBackdrop).toBe('none');
 
     // Scroll so sticky header directly overlaps dark Windexer / Music-Wails screenshots
     await page.locator('.work-secondary-grid').scrollIntoViewIfNeeded();
@@ -305,6 +307,7 @@ test.describe('Visual self-review screenshot captures', () => {
       }
     });
     await expect(header).toHaveClass(/is-scrolled/);
+    await page.waitForTimeout(250);
 
     const headerStyles = await header.evaluate((el) => {
       const cs = getComputedStyle(el);
@@ -313,17 +316,48 @@ test.describe('Visual self-review screenshot captures', () => {
         backdropFilter: cs.backdropFilter,
       };
     });
-    expect(headerStyles.backdropFilter).toBe('none');
-    expect(headerStyles.backgroundColor).toMatch(/rgba?\(255,\s*255,\s*255/);
+    expect(headerStyles.backdropFilter).toContain('blur(20px)');
+    expect(headerStyles.backgroundColor).toMatch(/rgba\(255,\s*255,\s*255,\s*0\.86\)/);
 
     await page.screenshot({ path: resolve(ARTIFACT_DIR, 'desktop-1440-header-scrolled.png') });
 
-    // Verify open Showcase dropdown + scrolled header pass WCAG 2.2 AA
+    // Verify open Showcase dropdown + scrolled frosted header pass WCAG 2.2 AA
     await page.locator('[data-disclosure-trigger]').click();
+    const panelBackdrop = await page
+      .locator('#showcase-menu')
+      .evaluate((el) => getComputedStyle(el).backdropFilter);
+    expect(panelBackdrop).toContain('blur(22px)');
+    await page.screenshot({ path: resolve(ARTIFACT_DIR, 'desktop-1440-header-scrolled-dropdown.png') });
+
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test('falls back to solid surface when prefers-reduced-transparency is enabled', async ({
+    page,
+    context,
+  }) => {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
+    const header = page.locator('.site-header');
+    await expect(header).toHaveClass(/is-scrolled/);
+    const reducedStyles = await header.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        backgroundColor: cs.backgroundColor,
+        backdropFilter: cs.backdropFilter,
+      };
+    });
+    expect(reducedStyles.backdropFilter).toBe('none');
+    expect(reducedStyles.backgroundColor).toMatch(/rgb\(255,\s*255,\s*255\)/);
   });
 
   test('supports 200% text zoom without horizontal overflow and honors reduced motion', async ({
