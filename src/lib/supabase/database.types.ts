@@ -290,6 +290,36 @@ export type Database = {
         }
         Relationships: []
       }
+      portfolio_admins: {
+        Row: {
+          created_at: string
+          email: string
+          is_active: boolean
+          revoked_at: string | null
+          role: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          is_active?: boolean
+          revoked_at?: string | null
+          role?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          is_active?: boolean
+          revoked_at?: string | null
+          role?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       portfolio_asset_links: {
         Row: {
           asset_id: string
@@ -338,55 +368,134 @@ export type Database = {
         Row: {
           alt_text: string
           approval_state: string
+          archived_at: string | null
           bucket: string
+          caption: string | null
+          category: string
           checksum: string | null
           created_at: string
           editorial_state: string
+          file_size_bytes: number | null
           height: number | null
           id: string
           kind: string
           mime_type: string
           object_path: string
+          original_filename: string | null
+          page_count: number | null
+          public_bucket: string | null
+          public_object_path: string | null
           source_key: string
+          storage_visibility: string
           updated_at: string
+          version: number
           width: number | null
         }
         Insert: {
           alt_text: string
           approval_state?: string
+          archived_at?: string | null
           bucket: string
+          caption?: string | null
+          category?: string
           checksum?: string | null
           created_at?: string
           editorial_state?: string
+          file_size_bytes?: number | null
           height?: number | null
           id?: string
           kind: string
           mime_type: string
           object_path: string
+          original_filename?: string | null
+          page_count?: number | null
+          public_bucket?: string | null
+          public_object_path?: string | null
           source_key: string
+          storage_visibility?: string
           updated_at?: string
+          version?: number
           width?: number | null
         }
         Update: {
           alt_text?: string
           approval_state?: string
+          archived_at?: string | null
           bucket?: string
+          caption?: string | null
+          category?: string
           checksum?: string | null
           created_at?: string
           editorial_state?: string
+          file_size_bytes?: number | null
           height?: number | null
           id?: string
           kind?: string
           mime_type?: string
           object_path?: string
+          original_filename?: string | null
+          page_count?: number | null
+          public_bucket?: string | null
+          public_object_path?: string | null
           source_key?: string
+          storage_visibility?: string
           updated_at?: string
+          version?: number
           width?: number | null
         }
         Relationships: []
       }
+      portfolio_audit_log: {
+        Row: {
+          actor_email: string | null
+          actor_id: string | null
+          created_at: string
+          details: Json
+          entity_id: string | null
+          entity_type: string
+          id: string
+          operation: string
+          revision_id: string | null
+          source_key: string | null
+        }
+        Insert: {
+          actor_email?: string | null
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+          operation: string
+          revision_id?: string | null
+          source_key?: string | null
+        }
+        Update: {
+          actor_email?: string | null
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          entity_id?: string | null
+          entity_type?: string
+          id?: string
+          operation?: string
+          revision_id?: string | null
+          source_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portfolio_audit_log_revision_id_fkey"
+            columns: ["revision_id"]
+            isOneToOne: false
+            referencedRelation: "portfolio_revisions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       portfolio_credentials: {
         Row: {
+          approved_credential_id: string | null
+          archived_at: string | null
           created_at: string
           credential_type: string
           date_label: string
@@ -404,8 +513,11 @@ export type Database = {
           training_period: string | null
           updated_at: string
           verification_url: string | null
+          version: number
         }
         Insert: {
+          approved_credential_id?: string | null
+          archived_at?: string | null
           created_at?: string
           credential_type: string
           date_label: string
@@ -423,8 +535,11 @@ export type Database = {
           training_period?: string | null
           updated_at?: string
           verification_url?: string | null
+          version?: number
         }
         Update: {
+          approved_credential_id?: string | null
+          archived_at?: string | null
           created_at?: string
           credential_type?: string
           date_label?: string
@@ -442,18 +557,61 @@ export type Database = {
           training_period?: string | null
           updated_at?: string
           verification_url?: string | null
+          version?: number
+        }
+        Relationships: []
+      }
+      portfolio_drafts: {
+        Row: {
+          base_version: number
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          payload: Json
+          source_key: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          base_version?: number
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          payload: Json
+          source_key: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          base_version?: number
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          payload?: Json
+          source_key?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
       portfolio_experiences: {
         Row: {
           additional_note: string | null
+          archived_at: string | null
           created_at: string
           date_precision: string
           editorial_state: string
           end_date: string | null
           focus_areas: string[]
           id: string
+          institution_logo_key: string | null
+          is_current: boolean
           is_supplementary: boolean
           organization: string
           period_label: string | null
@@ -464,15 +622,19 @@ export type Database = {
           start_date: string | null
           summary: string
           updated_at: string
+          version: number
         }
         Insert: {
           additional_note?: string | null
+          archived_at?: string | null
           created_at?: string
           date_precision?: string
           editorial_state?: string
           end_date?: string | null
           focus_areas?: string[]
           id?: string
+          institution_logo_key?: string | null
+          is_current?: boolean
           is_supplementary?: boolean
           organization: string
           period_label?: string | null
@@ -483,15 +645,19 @@ export type Database = {
           start_date?: string | null
           summary: string
           updated_at?: string
+          version?: number
         }
         Update: {
           additional_note?: string | null
+          archived_at?: string | null
           created_at?: string
           date_precision?: string
           editorial_state?: string
           end_date?: string | null
           focus_areas?: string[]
           id?: string
+          institution_logo_key?: string | null
+          is_current?: boolean
           is_supplementary?: boolean
           organization?: string
           period_label?: string | null
@@ -502,45 +668,55 @@ export type Database = {
           start_date?: string | null
           summary?: string
           updated_at?: string
+          version?: number
         }
         Relationships: []
       }
       portfolio_expertise: {
         Row: {
+          archived_at: string | null
           created_at: string
           editorial_state: string
           evidence_note: string
           evidence_project_slugs: string[]
           id: string
           label: string
+          skill_icons: Json
           sort_order: number
           source_key: string
           technologies: string[]
           updated_at: string
+          version: number
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           editorial_state?: string
           evidence_note: string
           evidence_project_slugs?: string[]
           id?: string
           label: string
+          skill_icons?: Json
           sort_order?: number
           source_key: string
           technologies?: string[]
           updated_at?: string
+          version?: number
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           editorial_state?: string
           evidence_note?: string
           evidence_project_slugs?: string[]
           id?: string
           label?: string
+          skill_icons?: Json
           sort_order?: number
           source_key?: string
           technologies?: string[]
           updated_at?: string
+          version?: number
         }
         Relationships: []
       }
@@ -552,6 +728,7 @@ export type Database = {
           editorial_state: string
           evaluation_summary: string | null
           evidence_links: Json
+          extra_blocks: Json
           id: string
           innovation_id: string
           overview: string
@@ -559,6 +736,7 @@ export type Database = {
           recognition: string
           seo: Json
           updated_at: string
+          version: number
         }
         Insert: {
           approved_metrics?: Json | null
@@ -567,6 +745,7 @@ export type Database = {
           editorial_state?: string
           evaluation_summary?: string | null
           evidence_links?: Json
+          extra_blocks?: Json
           id?: string
           innovation_id: string
           overview: string
@@ -574,6 +753,7 @@ export type Database = {
           recognition: string
           seo: Json
           updated_at?: string
+          version?: number
         }
         Update: {
           approved_metrics?: Json | null
@@ -582,6 +762,7 @@ export type Database = {
           editorial_state?: string
           evaluation_summary?: string | null
           evidence_links?: Json
+          extra_blocks?: Json
           id?: string
           innovation_id?: string
           overview?: string
@@ -589,6 +770,7 @@ export type Database = {
           recognition?: string
           seo?: Json
           updated_at?: string
+          version?: number
         }
         Relationships: [
           {
@@ -602,6 +784,7 @@ export type Database = {
       }
       portfolio_innovations: {
         Row: {
+          archived_at: string | null
           category: string
           created_at: string
           date_label: string
@@ -620,8 +803,10 @@ export type Database = {
           team_context: string
           title: string
           updated_at: string
+          version: number
         }
         Insert: {
+          archived_at?: string | null
           category: string
           created_at?: string
           date_label: string
@@ -640,8 +825,10 @@ export type Database = {
           team_context: string
           title: string
           updated_at?: string
+          version?: number
         }
         Update: {
+          archived_at?: string | null
           category?: string
           created_at?: string
           date_label?: string
@@ -660,6 +847,7 @@ export type Database = {
           team_context?: string
           title?: string
           updated_at?: string
+          version?: number
         }
         Relationships: [
           {
@@ -685,10 +873,12 @@ export type Database = {
           hero_eyebrow: string
           id: string
           pathway_summary: Json
+          section_visibility: Json
           seo: Json
           source_key: string
           updated_at: string
           verified_social_links: Json
+          version: number
           wordmark: string
         }
         Insert: {
@@ -704,10 +894,12 @@ export type Database = {
           hero_eyebrow: string
           id?: string
           pathway_summary: Json
+          section_visibility?: Json
           seo: Json
           source_key: string
           updated_at?: string
           verified_social_links?: Json
+          version?: number
           wordmark: string
         }
         Update: {
@@ -723,10 +915,12 @@ export type Database = {
           hero_eyebrow?: string
           id?: string
           pathway_summary?: Json
+          section_visibility?: Json
           seo?: Json
           source_key?: string
           updated_at?: string
           verified_social_links?: Json
+          version?: number
           wordmark?: string
         }
         Relationships: []
@@ -740,6 +934,7 @@ export type Database = {
           created_at: string
           editorial_state: string
           evidence_links: Json
+          extra_blocks: Json
           id: string
           limitations: string
           overview: string
@@ -749,6 +944,8 @@ export type Database = {
           role_label: string
           seo: Json
           updated_at: string
+          verified_results: string | null
+          version: number
         }
         Insert: {
           approach: string
@@ -758,6 +955,7 @@ export type Database = {
           created_at?: string
           editorial_state?: string
           evidence_links?: Json
+          extra_blocks?: Json
           id?: string
           limitations: string
           overview: string
@@ -767,6 +965,8 @@ export type Database = {
           role_label: string
           seo: Json
           updated_at?: string
+          verified_results?: string | null
+          version?: number
         }
         Update: {
           approach?: string
@@ -776,6 +976,7 @@ export type Database = {
           created_at?: string
           editorial_state?: string
           evidence_links?: Json
+          extra_blocks?: Json
           id?: string
           limitations?: string
           overview?: string
@@ -785,6 +986,8 @@ export type Database = {
           role_label?: string
           seo?: Json
           updated_at?: string
+          verified_results?: string | null
+          version?: number
         }
         Relationships: [
           {
@@ -798,8 +1001,10 @@ export type Database = {
       }
       portfolio_projects: {
         Row: {
+          archived_at: string | null
           category_label: string
           created_at: string
+          demo_url: string | null
           discipline: string
           editorial_state: string
           featured_rank: number | null
@@ -815,10 +1020,13 @@ export type Database = {
           stack: string[]
           title: string
           updated_at: string
+          version: number
         }
         Insert: {
+          archived_at?: string | null
           category_label: string
           created_at?: string
+          demo_url?: string | null
           discipline: string
           editorial_state?: string
           featured_rank?: number | null
@@ -834,10 +1042,13 @@ export type Database = {
           stack?: string[]
           title: string
           updated_at?: string
+          version?: number
         }
         Update: {
+          archived_at?: string | null
           category_label?: string
           created_at?: string
+          demo_url?: string | null
           discipline?: string
           editorial_state?: string
           featured_rank?: number | null
@@ -852,6 +1063,55 @@ export type Database = {
           source_key?: string
           stack?: string[]
           title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      portfolio_publish_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          deploy_job_id: string | null
+          error_message: string | null
+          id: string
+          published_items_count: number
+          release_revision: number
+          started_at: string
+          status: string
+          target_mode: string
+          trigger_summary: string | null
+          triggered_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          deploy_job_id?: string | null
+          error_message?: string | null
+          id?: string
+          published_items_count?: number
+          release_revision: number
+          started_at?: string
+          status?: string
+          target_mode?: string
+          trigger_summary?: string | null
+          triggered_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          deploy_job_id?: string | null
+          error_message?: string | null
+          id?: string
+          published_items_count?: number
+          release_revision?: number
+          started_at?: string
+          status?: string
+          target_mode?: string
+          trigger_summary?: string | null
+          triggered_by?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -886,6 +1146,66 @@ export type Database = {
           release_key?: string
           revision_number?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      portfolio_revisions: {
+        Row: {
+          change_summary: string | null
+          created_at: string
+          created_by: string | null
+          entity_id: string
+          entity_type: string
+          id: string
+          revision_number: number
+          snapshot: Json
+          source_key: string
+        }
+        Insert: {
+          change_summary?: string | null
+          created_at?: string
+          created_by?: string | null
+          entity_id: string
+          entity_type: string
+          id?: string
+          revision_number: number
+          snapshot: Json
+          source_key: string
+        }
+        Update: {
+          change_summary?: string | null
+          created_at?: string
+          created_by?: string | null
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          revision_number?: number
+          snapshot?: Json
+          source_key?: string
+        }
+        Relationships: []
+      }
+      portfolio_slug_redirects: {
+        Row: {
+          created_at: string
+          entity_type: string
+          new_path: string
+          old_path: string
+          status_code: number
+        }
+        Insert: {
+          created_at?: string
+          entity_type: string
+          new_path: string
+          old_path: string
+          status_code?: number
+        }
+        Update: {
+          created_at?: string
+          entity_type?: string
+          new_path?: string
+          old_path?: string
+          status_code?: number
         }
         Relationships: []
       }
@@ -1106,6 +1426,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      portfolio_is_admin: { Args: never; Returns: boolean }
       reorder_site_sections: { Args: { ordered_keys: string[] }; Returns: Json }
     }
     Enums: {

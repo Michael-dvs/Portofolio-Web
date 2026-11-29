@@ -1,5 +1,5 @@
--- DRAFT LOCAL MIGRATION: 202611290001_media_enrichment_support.sql
--- Status: PREPARED LOCALLY ONLY — DO NOT APPLY REMOTELY WITHOUT EXPLICIT OWNER APPROVAL.
+-- Migration: 202611290001_media_enrichment_support.sql
+-- Status: Owner-approved remote migration.
 -- Target: fjzwxziydzloptrdhfwa
 -- Purpose: Extend public.portfolio_assets and public.portfolio_asset_links to support
 --          experience photography, captions, multi-page credential previews, and approved PDF references.
