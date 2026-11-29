@@ -1,0 +1,346 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminIcon from '@/components/admin/AdminIcon.astro';
+import TechIcon from '@/components/shared/TechIcon.astro';
+import { listExpertise, listProjects } from '@/lib/admin/repository';
+import { ALLOWED_TECH_ICON_KEYS } from '@/lib/admin/validation';
+
+export const prerender = false;
+
+const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
+const [{ items, drafts }, { items: projects }] = await Promise.all([
+  listExpertise(ctx),
+  listProjects(ctx),
+]);
+const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
+const rows = items.map((group) => {
+  const draft = draftMap.get(group.id);
+  const merged = draft
+    ? { ...group, ...(draft.payload as Record<string, unknown>) }
+    : group;
+  return { group, hasDraft: Boolean(draft), merged };
+});
+---
+
+<AdminLayout
+  title="Technical Skills"
+  activeNav="skills"
+  description="Manage competency groups, individual technologies, built-in icon mappings, and linked project evidence. Arbitrary SVG markup is disabled for security."
+>
+  <Fragment slot="actions">
+    <button type="button" id="new-skill-btn" class="adm-btn adm-btn--primary">
+      <AdminIcon name="plus" size={16} />
+      <span>Add skill group</span>
+    </button>
+  </Fragment>
+
+  <div id="skills-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+  <section class="admin-panel">
+    <div class="admin-panel__head">
+      <div>
+        <h2 class="admin-panel__title">Competency groups ({items.length})</h2>
+        <p class="admin-panel__sub">Preserves the borderless icon-and-label presentation without proficiency percentages.</p>
+      </div>
+    </div>
+
+    <div class="adm-table-wrap">
+      <table class="adm-table" id="skills-table">
+        <thead>
+          <tr>
+            <th>Group</th>
+            <th>Technologies</th>
+            <th>State</th>
+            <th>Order</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ group, hasDraft, merged }, idx) => (
+              <tr data-id={group.id} data-record={JSON.stringify({ ...merged, id: group.id, source_key: group.source_key, version: group.version })}>
+                <td>
+                  <div class="adm-row-title">{merged.label}</div>
+                  <div class="adm-row-sub">{merged.evidence_note}</div>
+                </td>
+                <td>{(merged.technologies as string[]).join(', ')}</td>
+                <td>
+                  <span class={`adm-status adm-status--${group.editorial_state === 'ready_for_review' ? 'review' : group.editorial_state}`}>
+                    {group.editorial_state}
+                  </span>
+                  {hasDraft && <span class="adm-status adm-status--pending" style="margin-left:4px;">Draft edit</span>}
+                </td>
+                <td>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm move-skill-up" disabled={idx === 0} aria-label={`Move ${group.label} up`}>
+                      <AdminIcon name="arrow-up" size={14} />
+                    </button>
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm move-skill-down" disabled={idx === rows.length - 1} aria-label={`Move ${group.label} down`}>
+                      <AdminIcon name="arrow-down" size={14} />
+                    </button>
+                  </div>
+                </td>
+                <td>
+                  <div style="display:flex;gap:0.375rem;">
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm edit-skill-btn">Edit</button>
+                    <button type="button" class="adm-btn adm-btn--danger adm-btn--sm archive-skill-btn">Archive</button>
+                  </div>
+                </td>
+              </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="skill-editor-panel" class="admin-panel" hidden>
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="skill-editor-heading" class="admin-panel__title">Edit skill group</h2>
+        <p class="admin-panel__sub">Assign built-in icons from the verified icon registry below.</p>
+      </div>
+      <button type="button" id="close-skill-editor" class="adm-btn adm-btn--ghost adm-btn--sm">Close</button>
+    </div>
+
+    <form id="skill-form" class="adm-form-grid">
+      <input type="hidden" id="sk-id" name="id" />
+      <input type="hidden" id="sk-version" name="expectedVersion" />
+      <input type="hidden" id="sk-sortOrder" name="sortOrder" value="10" />
+
+      <div class="adm-field">
+        <label class="adm-label" for="sk-label">Group label<span class="adm-label__req">*</span></label>
+        <input id="sk-label" name="label" class="adm-input" placeholder="e.g. Backend Engineering" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="sk-state">Editorial state</label>
+        <select id="sk-state" name="editorialState" class="adm-select">
+          <option value="draft">Draft</option>
+          <option value="ready_for_review">Ready for review</option>
+          <option value="published">Published</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="sk-technologies">Technologies / skills (comma-separated)<span class="adm-label__req">*</span></label>
+        <input id="sk-technologies" name="technologies" class="adm-input" placeholder="Go, Python, Java, REST APIs, TypeScript" required />
+      </div>
+      <div class="adm-field adm-field--full">
+        <span class="adm-label">Icon mapping per skill (built-in registry only)</span>
+        <div id="skill-icon-rows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.5rem;margin-top:0.35rem;"></div>
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="sk-evidenceNote">Evidence / context note<span class="adm-label__req">*</span></label>
+        <input id="sk-evidenceNote" name="evidenceNote" class="adm-input" placeholder="e.g. Music-Wails, Windexer, Botseri" required />
+      </div>
+      <div class="adm-field adm-field--full">
+        <span class="adm-label">Linked project evidence</span>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem 1rem;margin-top:0.25rem;">
+          {projects.map((p) => (
+            <label class="adm-checkbox-row">
+              <input type="checkbox" class="sk-proj-check" value={p.slug} />
+              <span>{p.title}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div class="adm-field adm-field--full">
+        <div class="adm-actions-bar">
+          <button type="button" id="delete-skill-perm" class="adm-btn adm-btn--danger adm-btn--sm" hidden>Delete permanently</button>
+          <div class="adm-actions-group">
+            <button type="button" id="cancel-skill-btn" class="adm-btn adm-btn--secondary">Cancel</button>
+            <button type="submit" class="adm-btn adm-btn--primary">Save draft</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section class="admin-panel" aria-labelledby="icon-registry-title">
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="icon-registry-title" class="admin-panel__title">Controlled icon registry ({ALLOWED_TECH_ICON_KEYS.length} built-in icons)</h2>
+        <p class="admin-panel__sub">Verified brand SVGs and functional outline icons available for skill items.</p>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:0.75rem 1.25rem;">
+      {ALLOWED_TECH_ICON_KEYS.map((key) => (
+        <div style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.8125rem;color:var(--color-text-secondary);">
+          <TechIcon tech={key} size={20} />
+          <span class="adm-mono">{key}</span>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <script define:vars={{ allowedIcons: ALLOWED_TECH_ICON_KEYS }}>
+    const panel = document.getElementById('skill-editor-panel');
+    const heading = document.getElementById('skill-editor-heading');
+    const form = document.getElementById('skill-form');
+    const techInput = document.getElementById('sk-technologies');
+    const iconRowsWrap = document.getElementById('skill-icon-rows');
+    const feedback = document.getElementById('skills-feedback');
+    const delBtn = document.getElementById('delete-skill-perm');
+
+    let currentIconMap = {};
+
+    function showFeedback(msg, kind) {
+      if (!feedback) return;
+      feedback.textContent = msg;
+      feedback.className = `adm-alert adm-alert--${kind}`;
+      feedback.hidden = false;
+    }
+
+    function renderIconPickers() {
+      if (!iconRowsWrap || !techInput) return;
+      const skills = techInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+      iconRowsWrap.innerHTML = '';
+      for (const skill of skills) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.4rem 0.6rem;border:1px solid var(--color-border-subtle);border-radius:6px;';
+        const lbl = document.createElement('span');
+        lbl.style.fontSize = '0.84375rem';
+        lbl.textContent = skill;
+
+        const sel = document.createElement('select');
+        sel.className = 'adm-select';
+        sel.style.cssText = 'width:155px;min-height:34px;font-size:0.8125rem;';
+        sel.dataset.skill = skill;
+        const autoOpt = document.createElement('option');
+        autoOpt.value = '';
+        autoOpt.textContent = 'Auto-match';
+        sel.appendChild(autoOpt);
+        for (const key of allowedIcons) {
+          const opt = document.createElement('option');
+          opt.value = key;
+          opt.textContent = key;
+          if (currentIconMap[skill] === key) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener('change', () => {
+          if (sel.value) currentIconMap[skill] = sel.value;
+          else delete currentIconMap[skill];
+        });
+        row.append(lbl, sel);
+        iconRowsWrap.appendChild(row);
+      }
+    }
+
+    techInput?.addEventListener('input', renderIconPickers);
+
+    function openEditor(rec) {
+      if (!panel || !form) return;
+      form.reset();
+      currentIconMap = rec?.skill_icons ? { ...rec.skill_icons } : {};
+      document.getElementById('sk-id').value = rec?.id ?? '';
+      document.getElementById('sk-version').value = rec?.version ?? '';
+      document.getElementById('sk-sortOrder').value = rec?.sort_order ?? 10;
+      document.getElementById('sk-label').value = rec?.label ?? '';
+      document.getElementById('sk-state').value = rec?.editorial_state ?? 'draft';
+      document.getElementById('sk-technologies').value = Array.isArray(rec?.technologies) ? rec.technologies.join(', ') : '';
+      document.getElementById('sk-evidenceNote').value = rec?.evidence_note ?? '';
+
+      const linked = new Set(rec?.evidence_project_slugs ?? []);
+      document.querySelectorAll('.sk-proj-check').forEach((cb) => {
+        cb.checked = linked.has(cb.value);
+      });
+
+      renderIconPickers();
+      if (heading) heading.textContent = rec?.id ? `Edit: ${rec.label}` : 'New skill group';
+      if (delBtn) delBtn.hidden = !rec?.id;
+      panel.hidden = false;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    document.getElementById('new-skill-btn')?.addEventListener('click', () => openEditor(null));
+    document.getElementById('close-skill-editor')?.addEventListener('click', () => { if (panel) panel.hidden = true; });
+    document.getElementById('cancel-skill-btn')?.addEventListener('click', () => { if (panel) panel.hidden = true; });
+
+    document.querySelectorAll('.edit-skill-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rec = JSON.parse(btn.closest('tr').dataset.record || '{}');
+        openEditor(rec);
+      });
+    });
+
+    async function persistOrder() {
+      const rows = Array.from(document.querySelectorAll('#skills-table tbody tr'));
+      const orderedIds = rows.map((r) => r.dataset.id).filter(Boolean);
+      const res = await fetch('/api/admin/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entityType: 'expertise', orderedIds }),
+      });
+      if (res.ok) window.location.reload();
+    }
+
+    document.querySelectorAll('.move-skill-up').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tbody = document.querySelector('#skills-table tbody');
+        const tr = btn.closest('tr');
+        if (!tbody || !tr || !tr.previousElementSibling) return;
+        tbody.insertBefore(tr, tr.previousElementSibling);
+        void persistOrder();
+      });
+    });
+
+    document.querySelectorAll('.move-skill-down').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tbody = document.querySelector('#skills-table tbody');
+        const tr = btn.closest('tr');
+        if (!tbody || !tr || !tr.nextElementSibling) return;
+        tbody.insertBefore(tr.nextElementSibling, tr);
+        void persistOrder();
+      });
+    });
+
+    document.querySelectorAll('.archive-skill-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.closest('tr')?.dataset.id;
+        if (!id || !confirm('Archive this skill group?')) return;
+        const res = await fetch(`/api/admin/skills?id=${encodeURIComponent(id)}&mode=archive`, { method: 'DELETE' });
+        if (res.ok) window.location.reload();
+      });
+    });
+
+    delBtn?.addEventListener('click', async () => {
+      const id = document.getElementById('sk-id').value;
+      if (!id || !confirm('Permanently delete this skill group?')) return;
+      const res = await fetch(`/api/admin/skills?id=${encodeURIComponent(id)}&mode=delete`, { method: 'DELETE' });
+      if (res.ok) window.location.reload();
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const id = String(fd.get('id') || '').trim() || undefined;
+      const evidenceProjectSlugs = Array.from(document.querySelectorAll('.sk-proj-check'))
+        .filter((cb) => cb.checked)
+        .map((cb) => cb.value);
+
+      const payload = {
+        id,
+        label: String(fd.get('label') || '').trim(),
+        technologies: String(fd.get('technologies') || '').split(',').map((s) => s.trim()).filter(Boolean),
+        skillIcons: currentIconMap,
+        evidenceNote: String(fd.get('evidenceNote') || '').trim(),
+        evidenceProjectSlugs,
+        sortOrder: Number(fd.get('sortOrder') || '10'),
+        editorialState: String(fd.get('editorialState') || 'draft'),
+        expectedVersion: fd.get('expectedVersion') ? Number(fd.get('expectedVersion')) : undefined,
+        saveMode: 'draft',
+      };
+
+      const res = await fetch('/api/admin/skills', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'Unable to save skill group.', 'error');
+        return;
+      }
+      window.location.reload();
+    });
+  </script>
+</AdminLayout>

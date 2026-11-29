@@ -1,0 +1,125 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import HeroSection from '@/components/sections/HeroSection.astro';
+import AboutSection from '@/components/sections/AboutSection.astro';
+import ExperienceSection from '@/components/sections/ExperienceSection.astro';
+import SelectedWorkSection from '@/components/sections/SelectedWorkSection.astro';
+import ExpertiseSection from '@/components/sections/ExpertiseSection.astro';
+import AwardsSection from '@/components/sections/AwardsSection.astro';
+import EducationCredentialsSection from '@/components/sections/EducationCredentialsSection.astro';
+import ContactSection from '@/components/sections/ContactSection.astro';
+import MediaLightbox from '@/components/shared/MediaLightbox.astro';
+import CertificateViewer from '@/components/credentials/CertificateViewer.astro';
+import { buildPrivatePreviewContent } from '@/lib/admin/repository';
+
+export const prerender = false;
+
+const { content, pendingDraftCount } = await buildPrivatePreviewContent({
+  admin: Astro.locals.admin!,
+  supabase: Astro.locals.supabase,
+});
+
+const portraitAsset =
+  content.assets.find(
+    (asset) => asset.entityType === 'profile' && asset.purpose === 'hero_portrait'
+  ) ?? null;
+
+const vis = content.profile.sectionVisibility ?? {
+  about: true,
+  experience: true,
+  selectedWork: true,
+  expertise: true,
+  awards: true,
+  education: true,
+  credentials: true,
+  contact: true,
+};
+
+const hasHomeCertPreview = content.credentials.some(
+  (cred) => cred.featuredOnHome && cred.previewAssetKey !== null
+);
+---
+
+<div class="cms-preview-bar" role="region" aria-label="Private preview controls">
+  <div class="cms-preview-bar__inner">
+    <span class="cms-preview-bar__label">
+      <strong>Private Preview</strong> · {pendingDraftCount} pending draft(s) overlaid (not publicly indexed)
+    </span>
+    <div class="cms-preview-bar__actions">
+      <a href="/admin" class="cms-preview-bar__link">Back to CMS</a>
+      <a href="/admin/publishing" class="cms-preview-bar__btn">Go to Publishing</a>
+    </div>
+  </div>
+</div>
+
+<BaseLayout
+  content={content}
+  title={`[Preview] ${content.profile.seo.title}`}
+  description={content.profile.seo.description}
+  pathname="/"
+  noindex={true}
+>
+  <HeroSection profile={content.profile} portraitAsset={portraitAsset} />
+  {vis.about && <AboutSection profile={content.profile} />}
+  {vis.experience && <ExperienceSection experiences={content.experiences} assets={content.assets} />}
+  {vis.selectedWork && <SelectedWorkSection projects={content.featuredProjects} assets={content.assets} />}
+  {vis.expertise && <ExpertiseSection groups={content.expertise} projects={content.projects} />}
+  {vis.awards && <AwardsSection innovations={content.innovations} assets={content.assets} />}
+  {(vis.education || vis.credentials) && (
+    <EducationCredentialsSection
+      profile={content.profile}
+      credentials={content.credentials}
+      assets={content.assets}
+    />
+  )}
+  {vis.contact && <ContactSection profile={content.profile} publicCvUrl={content.publicCvUrl} />}
+  <MediaLightbox />
+  {hasHomeCertPreview && <CertificateViewer />}
+</BaseLayout>
+
+<style>
+  .cms-preview-bar {
+    position: sticky;
+    top: 0;
+    z-index: 120;
+    background-color: #181a1f;
+    color: #ffffff;
+    font-family: var(--font-sans);
+    font-size: 0.84375rem;
+    border-bottom: 1px solid #2d323d;
+  }
+
+  .cms-preview-bar__inner {
+    max-width: 1200px;
+    margin-inline: auto;
+    padding: 0.625rem 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .cms-preview-bar__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+  }
+
+  .cms-preview-bar__link {
+    color: #e2e8f0;
+    text-decoration: underline;
+    font-weight: 500;
+  }
+
+  .cms-preview-bar__btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    background-color: #22396f;
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: 600;
+  }
+</style>

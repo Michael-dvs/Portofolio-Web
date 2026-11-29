@@ -1,0 +1,295 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import {
+  listDrafts,
+  listPublishRuns,
+  listRevisions,
+  listSlugRedirects,
+} from '@/lib/admin/repository';
+
+export const prerender = false;
+
+const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
+const [drafts, runs, revisions, redirects] = await Promise.all([
+  listDrafts(ctx),
+  listPublishRuns(ctx, 15),
+  listRevisions(ctx, 25),
+  listSlugRedirects(ctx),
+]);
+
+const deployHookConfigured = Boolean(process.env.DEPLOY_HOOK_URL?.trim());
+---
+
+<AdminLayout
+  title="Publishing"
+  activeNav="publishing"
+  description="Review pending working drafts, promote approved changes to the live database, trigger an automated Vercel static rebuild, and recover prior revisions."
+>
+  <Fragment slot="actions">
+    <a href="/admin/preview" class="adm-btn adm-btn--secondary">Open private preview</a>
+  </Fragment>
+
+  <div id="pub-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+  {!deployHookConfigured && (
+    <div class="adm-alert adm-alert--info" role="status">
+      <strong>Vercel Deploy Hook not configured yet:</strong> Publishing promotes your drafts and increments the Supabase release revision immediately. Add your server-only <span class="adm-mono">DEPLOY_HOOK_URL</span> in Vercel environment variables to trigger automated static rebuilds automatically on every publish.
+    </div>
+  )}
+
+  <section class="admin-panel" aria-labelledby="pending-drafts-heading">
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="pending-drafts-heading" class="admin-panel__title">Pending working drafts ({drafts.length})</h2>
+        <p class="admin-panel__sub">Saved edits waiting to be promoted into the live published portfolio.</p>
+      </div>
+      <span class={`adm-status ${drafts.length > 0 ? 'adm-status--pending' : 'adm-status--published'}`}>
+        {drafts.length > 0 ? 'Ready to publish' : 'All changes published'}
+      </span>
+    </div>
+
+    {drafts.length === 0 ? (
+      <div class="adm-empty">
+        <p>There are no pending working drafts. You can still trigger a fresh static rebuild if you changed media or unpublished a record.</p>
+      </div>
+    ) : (
+      <div class="adm-table-wrap" style="margin-bottom:1rem;">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th>Entity</th>
+              <th>Key</th>
+              <th>Status</th>
+              <th>Updated</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {drafts.map((d) => (
+              <tr>
+                <td class="adm-row-title" style="text-transform:capitalize;">{d.entity_type}</td>
+                <td class="adm-mono">{d.source_key}</td>
+                <td><span class="adm-status adm-status--pending">{d.status === 'ready_to_publish' ? 'Ready to publish' : 'Draft saved'}</span></td>
+                <td>{new Date(d.updated_at).toLocaleString()}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="adm-btn adm-btn--danger adm-btn--sm discard-draft-btn"
+                    data-entity-type={d.entity_type}
+                    data-entity-id={d.entity_id}
+                  >
+                    Discard
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+
+    <form id="publish-form" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;padding-top:1rem;border-top:1px solid var(--color-border-subtle);">
+      <div class="adm-field" style="flex:1 1 280px;">
+        <label class="adm-label" for="pub-summary">Release note (optional)</label>
+        <input id="pub-summary" name="summary" class="adm-input" placeholder="e.g. Updated Windexer case study and added new certificate" />
+      </div>
+      <button type="submit" id="publish-submit-btn" class="adm-btn adm-btn--primary">
+        {deployHookConfigured ? 'Publish & trigger rebuild' : 'Promote drafts to live revision'}
+      </button>
+    </form>
+  </section>
+
+  <section class="admin-panel" aria-labelledby="runs-heading">
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="runs-heading" class="admin-panel__title">Publication history</h2>
+        <p class="admin-panel__sub">If a static rebuild fails, the previous live Vercel deployment stays online automatically.</p>
+      </div>
+    </div>
+
+    {runs.length === 0 ? (
+      <p class="adm-hint">No publication runs recorded yet.</p>
+    ) : (
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th>Revision</th>
+              <th>Status</th>
+              <th>Target</th>
+              <th>Summary</th>
+              <th>Started</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((run) => (
+              <tr>
+                <td class="adm-mono">v{run.release_revision}</td>
+                <td>
+                  <span class={`adm-status adm-status--${run.status}`}>
+                    {run.status === 'failed'
+                      ? 'Publication failed'
+                      : run.status === 'published'
+                        ? 'Published'
+                        : run.status}
+                  </span>
+                </td>
+                <td>{run.target_mode === 'deploy_hook' ? 'Vercel Deploy Hook' : 'Supabase snapshot'}</td>
+                <td>
+                  <div>{run.trigger_summary || 'Content publish'}</div>
+                  {run.error_message && <div class="adm-row-sub" style="color:#b42318;">{run.error_message}</div>}
+                  {run.deploy_job_id && <div class="adm-row-sub adm-mono">Job: {run.deploy_job_id}</div>}
+                </td>
+                <td>{new Date(run.started_at).toLocaleString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <section class="admin-panel" aria-labelledby="revisions-heading">
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="revisions-heading" class="admin-panel__title">Recoverable revision snapshots ({revisions.length})</h2>
+        <p class="admin-panel__sub">Restoring a revision loads it into a private draft so you can inspect and preview it before publishing.</p>
+      </div>
+    </div>
+
+    {revisions.length === 0 ? (
+      <p class="adm-hint">Revision snapshots are automatically captured every time you publish, update, or archive content.</p>
+    ) : (
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th>Entity</th>
+              <th>Key</th>
+              <th>Rev</th>
+              <th>Summary</th>
+              <th>Captured</th>
+              <th>Recovery</th>
+            </tr>
+          </thead>
+          <tbody>
+            {revisions.map((rev) => (
+              <tr>
+                <td style="text-transform:capitalize;">{rev.entity_type}</td>
+                <td class="adm-mono">{rev.source_key}</td>
+                <td class="adm-mono">v{rev.revision_number}</td>
+                <td>{rev.change_summary || 'Snapshot'}</td>
+                <td>{new Date(rev.created_at).toLocaleString()}</td>
+                <td>
+                  <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm restore-rev-btn" data-rev-id={rev.id}>
+                    Restore to draft
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  {redirects.length > 0 && (
+    <section class="admin-panel" aria-labelledby="redirects-heading">
+      <div class="admin-panel__head">
+        <div>
+          <h2 id="redirects-heading" class="admin-panel__title">Published slug redirects ({redirects.length})</h2>
+        </div>
+      </div>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th>Old URL</th>
+              <th>New URL</th>
+              <th>HTTP Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {redirects.map((r) => (
+              <tr>
+                <td class="adm-mono">{r.old_path}</td>
+                <td class="adm-mono">{r.new_path}</td>
+                <td class="adm-mono">{r.status_code}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
+
+  <script>
+    const feedback = document.getElementById('pub-feedback');
+    function showFeedback(msg: string, kind: 'success' | 'error' | 'info') {
+      if (!feedback) return;
+      feedback.textContent = msg;
+      feedback.className = `adm-alert adm-alert--${kind}`;
+      feedback.hidden = false;
+    }
+
+    document.querySelectorAll('.discard-draft-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const el = btn as HTMLElement;
+        if (!confirm('Discard this unpublished draft?')) return;
+        const res = await fetch(
+          `/api/admin/drafts?entityType=${encodeURIComponent(el.dataset.entityType || '')}&entityId=${encodeURIComponent(el.dataset.entityId || '')}`,
+          { method: 'DELETE' }
+        );
+        if (res.ok) window.location.reload();
+      });
+    });
+
+    document.getElementById('publish-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!confirm('Promote pending drafts to the live portfolio revision and run publication?')) return;
+      const btn = document.getElementById('publish-submit-btn') as HTMLButtonElement | null;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Publishing...';
+      }
+      const summary = (document.getElementById('pub-summary') as HTMLInputElement)?.value.trim() || null;
+      try {
+        const res = await fetch('/api/admin/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ summary }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback(data.run?.error_message || data.error || 'Publication failed.', 'error');
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Retry publish';
+          }
+          return;
+        }
+        window.location.reload();
+      } catch {
+        showFeedback('Network error during publication.', 'error');
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Retry publish';
+        }
+      }
+    });
+
+    document.querySelectorAll('.restore-rev-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const revId = (btn as HTMLElement).dataset.revId;
+        if (!revId || !confirm('Restore this revision into a private working draft? Live content will not change until you publish.')) return;
+        const res = await fetch('/api/admin/revisions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ revisionId: revId }),
+        });
+        if (res.ok) window.location.reload();
+        else showFeedback('Unable to restore revision.', 'error');
+      });
+    });
+  </script>
+</AdminLayout>

@@ -1,0 +1,129 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { listAuditLogs } from '@/lib/admin/repository';
+import { EXPECTED_SUPABASE_PROJECT_REF } from '@/lib/supabase/client';
+import { getAuthorizedOwnerEmail } from '@/lib/supabase/server';
+
+export const prerender = false;
+
+const admin = Astro.locals.admin!;
+const auditLogs = await listAuditLogs({ admin, supabase: Astro.locals.supabase }, 25);
+const deployHookConfigured = Boolean(process.env.DEPLOY_HOOK_URL?.trim());
+const siteUrlConfigured = Boolean(process.env.SITE_URL?.trim());
+const ownerEmail = getAuthorizedOwnerEmail();
+---
+
+<AdminLayout
+  title="Settings"
+  activeNav="settings"
+  description="Authentication status, Supabase Storage boundaries, deployment automation readiness, and administrative audit log."
+>
+  <div class="adm-two-col">
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">Security & system status</h2>
+        </div>
+      </div>
+
+      <dl style="display:grid;grid-template-columns:180px minmax(0,1fr);gap:0.75rem 1rem;margin:0;font-size:0.875rem;">
+        <dt class="adm-hint">Signed-in admin</dt>
+        <dd style="margin:0;font-weight:600;">{admin.email} ({admin.role})</dd>
+
+        <dt class="adm-hint">User UUID</dt>
+        <dd style="margin:0;" class="adm-mono">{admin.userId}</dd>
+
+        <dt class="adm-hint">Authorized owner</dt>
+        <dd style="margin:0;">{ownerEmail}</dd>
+
+        <dt class="adm-hint">Supabase project</dt>
+        <dd style="margin:0;" class="adm-mono">{EXPECTED_SUPABASE_PROJECT_REF}</dd>
+
+        <dt class="adm-hint">Storage buckets</dt>
+        <dd style="margin:0;">
+          <span class="adm-mono">portfolio-private</span> (staging, 15 MB) · <span class="adm-mono">portfolio-public</span> (approved public, 10 MB)
+        </dd>
+
+        <dt class="adm-hint">Public site delivery</dt>
+        <dd style="margin:0;">Vercel static-first + Deploy Hook (Option A)</dd>
+
+        <dt class="adm-hint">Deploy Hook status</dt>
+        <dd style="margin:0;">
+          <span class={`adm-status ${deployHookConfigured ? 'adm-status--published' : 'adm-status--pending'}`}>
+            {deployHookConfigured ? 'Configured' : 'Awaiting DEPLOY_HOOK_URL'}
+          </span>
+        </dd>
+
+        <dt class="adm-hint">Production domain</dt>
+        <dd style="margin:0;">
+          {siteUrlConfigured ? process.env.SITE_URL : 'Not configured (SITE_URL empty)'}
+        </dd>
+      </dl>
+    </section>
+
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">Email OTP & SMTP checklist</h2>
+        </div>
+      </div>
+      <ul style="margin:0;padding-left:1.15rem;display:flex;flex-direction:column;gap:0.5rem;font-size:0.875rem;color:var(--color-text-secondary);line-height:1.5;">
+        <li>Public registration is blocked in code (<span class="adm-mono">shouldCreateUser: false</span>) and should remain disabled in Supabase Auth settings.</li>
+        <li>Magic Link email template must include <span class="adm-mono">{'{{ .Token }}'}</span> to deliver a 6-digit OTP code.</li>
+        <li>Supabase built-in SMTP allows up to 2 emails/hour to organization team emails. Configure custom SMTP (e.g., Resend) in Supabase Dashboard to remove this limit.</li>
+        <li>Revoking access in <span class="adm-mono">public.portfolio_admins</span> immediately denies all CMS API and database access.</li>
+      </ul>
+
+      <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--color-border-subtle);">
+        <button type="button" id="settings-signout-btn" class="adm-btn adm-btn--danger adm-btn--sm">
+          Sign out of this session
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <section class="admin-panel" style="margin-top:1.25rem;" aria-labelledby="audit-log-heading">
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="audit-log-heading" class="admin-panel__title">Administrative audit log</h2>
+        <p class="admin-panel__sub">Recent content and publication actions. Secrets and private files are never logged.</p>
+      </div>
+    </div>
+
+    {auditLogs.length === 0 ? (
+      <p class="adm-hint">No administrative events logged yet.</p>
+    ) : (
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Actor</th>
+              <th>Operation</th>
+              <th>Entity</th>
+              <th>Key</th>
+            </tr>
+          </thead>
+          <tbody>
+            {auditLogs.map((log) => (
+              <tr>
+                <td>{new Date(log.created_at).toLocaleString()}</td>
+                <td>{log.actor_email || 'Owner'}</td>
+                <td class="adm-mono">{log.operation}</td>
+                <td>{log.entity_type}</td>
+                <td class="adm-mono">{log.source_key || '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <script>
+    document.getElementById('settings-signout-btn')?.addEventListener('click', async () => {
+      await fetch('/api/admin/auth/logout', { method: 'POST' });
+      window.location.href = '/admin/login';
+    });
+  </script>
+</AdminLayout>

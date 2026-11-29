@@ -1,0 +1,18 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import ProjectEditorForm from '@/components/admin/ProjectEditorForm.astro';
+
+export const prerender = false;
+---
+
+<AdminLayout
+  title="New project"
+  activeNav="projects"
+  description="Create a new project archive record and optional structured engineering case study. New projects start as private drafts."
+>
+  <Fragment slot="actions">
+    <a href="/admin/projects" class="adm-btn adm-btn--secondary">Back to projects</a>
+  </Fragment>
+
+  <ProjectEditorForm />
+</AdminLayout>

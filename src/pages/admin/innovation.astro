@@ -1,0 +1,427 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminIcon from '@/components/admin/AdminIcon.astro';
+import { listInnovations, listProjects } from '@/lib/admin/repository';
+
+export const prerender = false;
+
+const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
+const [{ items, drafts }, { items: projects }] = await Promise.all([
+  listInnovations(ctx),
+  listProjects(ctx),
+]);
+const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
+const rows = items.map((item) => {
+  const draft = draftMap.get(item.id);
+  const merged = draft
+    ? { ...item, ...(draft.payload as Record<string, unknown>) }
+    : item;
+  return { item, hasDraft: Boolean(draft), merged };
+});
+---
+
+<AdminLayout
+  title="Research & Awards"
+  activeNav="innovation"
+  description="Manage research entries, competition awards, and university delegate records. Keep individual contributions distinct from team results and publish numerical metrics only when verified."
+>
+  <Fragment slot="actions">
+    <button type="button" id="new-inn-btn" class="adm-btn adm-btn--primary">
+      <AdminIcon name="plus" size={16} />
+      <span>Add entry</span>
+    </button>
+  </Fragment>
+
+  <div id="inn-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+  <section class="admin-panel">
+    <div class="admin-panel__head">
+      <div>
+        <h2 class="admin-panel__title">Innovation & competition records ({items.length})</h2>
+      </div>
+    </div>
+
+    <div class="adm-table-wrap">
+      <table class="adm-table" id="inn-table">
+        <thead>
+          <tr>
+            <th>Title & event</th>
+            <th>Context</th>
+            <th>State</th>
+            <th>Order</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ item, hasDraft, merged }, idx) => (
+              <tr data-id={item.id} data-record={JSON.stringify({ ...merged, id: item.id, source_key: item.source_key, version: item.version })}>
+                <td>
+                  <div class="adm-row-title">{merged.title}</div>
+                  <div class="adm-row-sub">{merged.event_name} · {merged.date_label}</div>
+                </td>
+                <td>
+                  <div>{merged.outcome_label}</div>
+                  <div class="adm-row-sub">{merged.role ? `${merged.role} · ` : ''}{merged.team_context}</div>
+                </td>
+                <td>
+                  <span class={`adm-status adm-status--${item.editorial_state === 'ready_for_review' ? 'review' : item.editorial_state}`}>
+                    {item.editorial_state}
+                  </span>
+                  {hasDraft && <span class="adm-status adm-status--pending" style="margin-left:4px;">Draft edit</span>}
+                </td>
+                <td>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm move-inn-up" disabled={idx === 0} aria-label={`Move ${item.title} up`}>
+                      <AdminIcon name="arrow-up" size={14} />
+                    </button>
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm move-inn-down" disabled={idx === rows.length - 1} aria-label={`Move ${item.title} down`}>
+                      <AdminIcon name="arrow-down" size={14} />
+                    </button>
+                  </div>
+                </td>
+                <td>
+                  <div style="display:flex;flex-wrap:wrap;gap:0.375rem;">
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm edit-inn-btn">Edit</button>
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm link-inn-photo-btn" data-source-key={item.source_key}>Photo</button>
+                    <button type="button" class="adm-btn adm-btn--danger adm-btn--sm archive-inn-btn">Archive</button>
+                  </div>
+                </td>
+              </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="inn-editor-panel" class="admin-panel" hidden>
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="inn-editor-heading" class="admin-panel__title">Edit innovation record</h2>
+        <p class="admin-panel__sub">Detail pages remain independently gated until verified evidence and attribution are ready.</p>
+      </div>
+      <button type="button" id="close-inn-editor" class="adm-btn adm-btn--ghost adm-btn--sm">Close</button>
+    </div>
+
+    <form id="inn-form" class="adm-form-grid">
+      <input type="hidden" id="inn-id" name="id" />
+      <input type="hidden" id="inn-version" name="expectedVersion" />
+      <input type="hidden" id="inn-sortOrder" name="sortOrder" value="10" />
+
+      <div class="adm-field">
+        <label class="adm-label" for="inn-title">Title<span class="adm-label__req">*</span></label>
+        <input id="inn-title" name="title" class="adm-input" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-slug">Slug<span class="adm-label__req">*</span></label>
+        <input id="inn-slug" name="slug" class="adm-input adm-mono" placeholder="lowercase-kebab-case" required />
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="inn-subtitle">Subtitle (optional)</label>
+        <input id="inn-subtitle" name="subtitle" class="adm-input" />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-category">Achievement category<span class="adm-label__req">*</span></label>
+        <input id="inn-category" name="category" class="adm-input" placeholder="e.g. Competition award or University delegate" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-eventName">Event / competition<span class="adm-label__req">*</span></label>
+        <input id="inn-eventName" name="eventName" class="adm-input" placeholder="e.g. KOMPRES 16" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-organization">Organizer<span class="adm-label__req">*</span></label>
+        <input id="inn-organization" name="organization" class="adm-input" placeholder="e.g. Universitas Gunadarma" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-dateLabel">Date<span class="adm-label__req">*</span></label>
+        <input id="inn-dateLabel" name="dateLabel" class="adm-input" placeholder="e.g. October 2026" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-outcomeLabel">Verified outcome / award title<span class="adm-label__req">*</span></label>
+        <input id="inn-outcomeLabel" name="outcomeLabel" class="adm-input" placeholder="e.g. 1st Place — AI Innovation" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-role">Individual role</label>
+        <input id="inn-role" name="role" class="adm-input" placeholder="e.g. Backend Engineer" />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-teamContext">Team / individual context<span class="adm-label__req">*</span></label>
+        <input id="inn-teamContext" name="teamContext" class="adm-input" placeholder="e.g. Team project or Selected University Delegate" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-relatedProject">Related canonical project (optional)</label>
+        <select id="inn-relatedProject" name="relatedProjectId" class="adm-select">
+          <option value="">None</option>
+          {projects.map((p) => (
+            <option value={p.id}>{p.title}</option>
+          ))}
+        </select>
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="inn-state">Publication state</label>
+        <select id="inn-state" name="editorialState" class="adm-select">
+          <option value="draft">Draft</option>
+          <option value="ready_for_review">Ready for review</option>
+          <option value="published">Published</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="inn-summary">Description<span class="adm-label__req">*</span></label>
+        <textarea id="inn-summary" name="summary" class="adm-textarea" required></textarea>
+      </div>
+
+      <div class="adm-field adm-field--full" style="padding-top:0.75rem;border-top:1px solid var(--color-border-subtle);">
+        <label class="adm-checkbox-row">
+          <input type="checkbox" id="inn-hasDetail" />
+          <span>Enable dedicated innovation detail page (gated separately)</span>
+        </label>
+      </div>
+
+      <div id="inn-detail-wrap" class="adm-field adm-field--full" hidden>
+        <div class="adm-form-grid">
+          <div class="adm-field">
+            <label class="adm-label" for="id-state">Detail publication gate</label>
+            <select id="id-state" name="d_editorialState" class="adm-select">
+              <option value="draft">Draft</option>
+              <option value="ready_for_review">Ready for review</option>
+              <option value="published">Published</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label class="adm-label" for="id-seoTitle">Detail SEO title</label>
+            <input id="id-seoTitle" name="d_seoTitle" class="adm-input" />
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="id-overview">Overview</label>
+            <textarea id="id-overview" name="d_overview" class="adm-textarea"></textarea>
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="id-problem">Problem and approach</label>
+            <textarea id="id-problem" name="d_problemAndApproach" class="adm-textarea"></textarea>
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="id-contribution">Individual contribution</label>
+            <textarea id="id-contribution" name="d_contribution" class="adm-textarea"></textarea>
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="id-evaluation">Evaluation summary (leave blank unless context is verified)</label>
+            <textarea id="id-evaluation" name="d_evaluationSummary" class="adm-textarea"></textarea>
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="id-recognition">Recognition</label>
+            <textarea id="id-recognition" name="d_recognition" class="adm-textarea"></textarea>
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="id-seoDesc">Detail SEO description</label>
+            <input id="id-seoDesc" name="d_seoDesc" class="adm-input" />
+          </div>
+        </div>
+      </div>
+
+      <div class="adm-field adm-field--full">
+        <div class="adm-actions-bar">
+          <button type="button" id="delete-inn-perm" class="adm-btn adm-btn--danger adm-btn--sm" hidden>Delete permanently</button>
+          <div class="adm-actions-group">
+            <button type="button" id="cancel-inn-btn" class="adm-btn adm-btn--secondary">Cancel</button>
+            <button type="submit" class="adm-btn adm-btn--primary">Save draft</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <script>
+    const panel = document.getElementById('inn-editor-panel');
+    const heading = document.getElementById('inn-editor-heading');
+    const form = document.getElementById('inn-form') as HTMLFormElement | null;
+    const hasDetailCb = document.getElementById('inn-hasDetail') as HTMLInputElement | null;
+    const detailWrap = document.getElementById('inn-detail-wrap');
+    const feedback = document.getElementById('inn-feedback');
+    const delBtn = document.getElementById('delete-inn-perm') as HTMLButtonElement | null;
+
+    function showFeedback(msg: string, kind: 'success' | 'error') {
+      if (!feedback) return;
+      feedback.textContent = msg;
+      feedback.className = `adm-alert adm-alert--${kind}`;
+      feedback.hidden = false;
+    }
+
+    hasDetailCb?.addEventListener('change', () => {
+      if (detailWrap) detailWrap.hidden = !hasDetailCb.checked;
+    });
+
+    function openEditor(rec?: Record<string, unknown>) {
+      if (!panel || !form) return;
+      form.reset();
+      (document.getElementById('inn-id') as HTMLInputElement).value = String(rec?.id ?? '');
+      (document.getElementById('inn-version') as HTMLInputElement).value = String(rec?.version ?? '');
+      (document.getElementById('inn-sortOrder') as HTMLInputElement).value = String(rec?.sort_order ?? 10);
+      (document.getElementById('inn-title') as HTMLInputElement).value = String(rec?.title ?? '');
+      (document.getElementById('inn-slug') as HTMLInputElement).value = String(rec?.slug ?? '');
+      (document.getElementById('inn-subtitle') as HTMLInputElement).value = String(rec?.subtitle ?? '');
+      (document.getElementById('inn-category') as HTMLInputElement).value = String(rec?.category ?? '');
+      (document.getElementById('inn-eventName') as HTMLInputElement).value = String(rec?.event_name ?? '');
+      (document.getElementById('inn-organization') as HTMLInputElement).value = String(rec?.organization ?? '');
+      (document.getElementById('inn-dateLabel') as HTMLInputElement).value = String(rec?.date_label ?? '');
+      (document.getElementById('inn-outcomeLabel') as HTMLInputElement).value = String(rec?.outcome_label ?? '');
+      (document.getElementById('inn-role') as HTMLInputElement).value = String(rec?.role ?? '');
+      (document.getElementById('inn-teamContext') as HTMLInputElement).value = String(rec?.team_context ?? '');
+      (document.getElementById('inn-relatedProject') as HTMLSelectElement).value = String(rec?.related_project_id ?? '');
+      (document.getElementById('inn-state') as HTMLSelectElement).value = String(rec?.editorial_state ?? 'draft');
+      (document.getElementById('inn-summary') as HTMLTextAreaElement).value = String(rec?.summary ?? '');
+
+      const det = rec?.detail as Record<string, unknown> | null | undefined;
+      if (hasDetailCb) hasDetailCb.checked = Boolean(det);
+      if (detailWrap) detailWrap.hidden = !det;
+      if (det) {
+        (document.getElementById('id-state') as HTMLSelectElement).value = String(det.editorial_state ?? 'ready_for_review');
+        (document.getElementById('id-overview') as HTMLTextAreaElement).value = String(det.overview ?? '');
+        (document.getElementById('id-problem') as HTMLTextAreaElement).value = String(det.problem_and_approach ?? '');
+        (document.getElementById('id-contribution') as HTMLTextAreaElement).value = String(det.contribution ?? '');
+        (document.getElementById('id-evaluation') as HTMLTextAreaElement).value = String(det.evaluation_summary ?? '');
+        (document.getElementById('id-recognition') as HTMLTextAreaElement).value = String(det.recognition ?? '');
+        const seo = (det.seo ?? {}) as { title?: string; description?: string };
+        (document.getElementById('id-seoTitle') as HTMLInputElement).value = seo.title ?? '';
+        (document.getElementById('id-seoDesc') as HTMLInputElement).value = seo.description ?? '';
+      }
+
+      if (heading) heading.textContent = rec?.id ? `Edit: ${rec.title}` : 'New research or award entry';
+      if (delBtn) delBtn.hidden = !rec?.id;
+      panel.hidden = false;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    document.getElementById('new-inn-btn')?.addEventListener('click', () => openEditor());
+    document.getElementById('close-inn-editor')?.addEventListener('click', () => { if (panel) panel.hidden = true; });
+    document.getElementById('cancel-inn-btn')?.addEventListener('click', () => { if (panel) panel.hidden = true; });
+
+    document.querySelectorAll('.edit-inn-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rec = JSON.parse(btn.closest('tr')?.dataset.record || '{}');
+        openEditor(rec);
+      });
+    });
+
+    document.querySelectorAll('.link-inn-photo-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = (btn as HTMLElement).dataset.sourceKey;
+        const openPicker = (window as unknown as { openCmsMediaPicker?: (o: Record<string, unknown>) => void }).openCmsMediaPicker;
+        openPicker?.({
+          category: 'research',
+          kind: 'innovation_photo',
+          entityType: 'innovation',
+          entitySourceKey: key,
+          purpose: 'award_photo',
+          onSelect: () => {
+            (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Photo linked to award record.');
+          },
+        });
+      });
+    });
+
+    async function persistOrder() {
+      const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('#inn-table tbody tr'));
+      const orderedIds = rows.map((r) => r.dataset.id!).filter(Boolean);
+      const res = await fetch('/api/admin/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entityType: 'innovation', orderedIds }),
+      });
+      if (res.ok) window.location.reload();
+    }
+
+    document.querySelectorAll('.move-inn-up').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tbody = document.querySelector('#inn-table tbody');
+        const tr = btn.closest('tr');
+        if (!tbody || !tr || !tr.previousElementSibling) return;
+        tbody.insertBefore(tr, tr.previousElementSibling);
+        void persistOrder();
+      });
+    });
+
+    document.querySelectorAll('.move-inn-down').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tbody = document.querySelector('#inn-table tbody');
+        const tr = btn.closest('tr');
+        if (!tbody || !tr || !tr.nextElementSibling) return;
+        tbody.insertBefore(tr.nextElementSibling, tr);
+        void persistOrder();
+      });
+    });
+
+    document.querySelectorAll('.archive-inn-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.closest('tr')?.dataset.id;
+        if (!id || !confirm('Archive this research / award entry?')) return;
+        const res = await fetch(`/api/admin/innovations?id=${encodeURIComponent(id)}&mode=archive`, { method: 'DELETE' });
+        if (res.ok) window.location.reload();
+      });
+    });
+
+    delBtn?.addEventListener('click', async () => {
+      const id = (document.getElementById('inn-id') as HTMLInputElement).value;
+      if (!id || !confirm('Permanently delete this entry?')) return;
+      const res = await fetch(`/api/admin/innovations?id=${encodeURIComponent(id)}&mode=delete`, { method: 'DELETE' });
+      if (res.ok) window.location.reload();
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form) return;
+      const fd = new FormData(form);
+      const id = String(fd.get('id') || '').trim() || undefined;
+      const hasDet = hasDetailCb?.checked ?? false;
+
+      const payload = {
+        id,
+        slug: String(fd.get('slug') || '').trim(),
+        title: String(fd.get('title') || '').trim(),
+        subtitle: String(fd.get('subtitle') || '').trim() || null,
+        category: String(fd.get('category') || '').trim(),
+        eventName: String(fd.get('eventName') || '').trim(),
+        dateLabel: String(fd.get('dateLabel') || '').trim(),
+        organization: String(fd.get('organization') || '').trim(),
+        role: String(fd.get('role') || '').trim() || null,
+        teamContext: String(fd.get('teamContext') || '').trim(),
+        outcomeLabel: String(fd.get('outcomeLabel') || '').trim(),
+        summary: String(fd.get('summary') || '').trim(),
+        relatedProjectId: String(fd.get('relatedProjectId') || '').trim() || null,
+        sortOrder: Number(fd.get('sortOrder') || '10'),
+        editorialState: String(fd.get('editorialState') || 'draft'),
+        expectedVersion: fd.get('expectedVersion') ? Number(fd.get('expectedVersion')) : undefined,
+        saveMode: 'draft',
+        detail: hasDet
+          ? {
+              overview: String(fd.get('d_overview') || '').trim(),
+              problemAndApproach: String(fd.get('d_problemAndApproach') || '').trim(),
+              contribution: String(fd.get('d_contribution') || '').trim(),
+              evaluationSummary: String(fd.get('d_evaluationSummary') || '').trim() || null,
+              approvedMetrics: null,
+              recognition: String(fd.get('d_recognition') || '').trim(),
+              extraBlocks: [],
+              evidenceLinks: [],
+              seo: {
+                title: String(fd.get('d_seoTitle') || '').trim() || `${String(fd.get('title') || '').trim()} — Michael Aristyo Rahadiyan`,
+                description: String(fd.get('d_seoDesc') || '').trim() || String(fd.get('summary') || '').trim(),
+              },
+              editorialState: String(fd.get('d_editorialState') || 'ready_for_review'),
+            }
+          : null,
+      };
+
+      const res = await fetch('/api/admin/innovations', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'Unable to save innovation record.', 'error');
+        return;
+      }
+      window.location.reload();
+    });
+  </script>
+</AdminLayout>

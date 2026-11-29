@@ -1,0 +1,520 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminIcon from '@/components/admin/AdminIcon.astro';
+import { listMediaAssets } from '@/lib/admin/mediaRepository';
+
+export const prerender = false;
+
+const assets = await listMediaAssets(
+  { admin: Astro.locals.admin!, supabase: Astro.locals.supabase },
+  { includeArchived: false }
+);
+
+function formatBytes(bytes: number | null | undefined): string {
+  if (!bytes) return 'Unknown size';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+---
+
+<AdminLayout
+  title="Media Library"
+  activeNav="media"
+  description="Upload photographs, screenshots, and redacted PDFs into private staging storage. Promote approved assets to public delivery only when ready."
+>
+  <Fragment slot="actions">
+    <button type="button" id="open-upload-dialog" class="adm-btn adm-btn--primary">
+      <AdminIcon name="upload" size={16} />
+      <span>Upload files</span>
+    </button>
+  </Fragment>
+
+  <div id="media-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+  <section class="admin-panel" style="margin-bottom:1.25rem;">
+    <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between;">
+      <div style="display:flex;flex-wrap:wrap;gap:0.625rem;flex:1 1 320px;">
+        <input
+          type="search"
+          id="media-search"
+          class="adm-input"
+          placeholder="Search by key, alt text, or filename"
+          style="flex:1 1 220px;"
+        />
+        <select id="media-cat-filter" class="adm-select" style="width:auto;min-width:170px;" aria-label="Filter media by category">
+          <option value="all">All categories</option>
+          <option value="profile">Profile</option>
+          <option value="experience">Experience</option>
+          <option value="projects">Projects</option>
+          <option value="research">Research & awards</option>
+          <option value="certificates">Certificates</option>
+          <option value="documents">CV & documents</option>
+          <option value="logos">Institution logos</option>
+        </select>
+      </div>
+      <span class="adm-hint" id="media-count-label">{assets.length} active file(s)</span>
+    </div>
+  </section>
+
+  {assets.length === 0 ? (
+    <section class="admin-panel">
+      <div class="adm-empty">
+        <p>No media assets uploaded yet.</p>
+        <button type="button" class="adm-btn adm-btn--primary adm-btn--sm" onclick="document.getElementById('open-upload-dialog').click()">
+          Upload first file
+        </button>
+      </div>
+    </section>
+  ) : (
+    <section class="adm-media-grid" id="media-library-grid" aria-label="Media library assets">
+      {assets.map((asset) => {
+        const refCount = asset.references?.length ?? 0;
+        return (
+          <article
+            class="adm-media-card"
+            data-id={asset.id}
+            data-category={asset.category}
+            data-search={`${asset.source_key} ${asset.alt_text} ${asset.caption ?? ''} ${asset.original_filename ?? ''}`.toLowerCase()}
+            data-asset={JSON.stringify(asset)}
+          >
+            <div class="adm-media-card__thumb">
+              {asset.mime_type === 'application/pdf' ? (
+                <div style="text-align:center;padding:1rem;">
+                  <div class="adm-mono" style="font-weight:600;color:var(--color-accent);">PDF</div>
+                  <div class="adm-hint" style="margin-top:4px;">{asset.original_filename || asset.source_key}</div>
+                </div>
+              ) : asset.preview_url ? (
+                <img src={asset.preview_url} alt={asset.alt_text} loading="lazy" />
+              ) : (
+                <span class="adm-hint">Preview unavailable</span>
+              )}
+            </div>
+
+            <div class="adm-media-card__body">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+                <span class="adm-row-title adm-mono" style="font-size:0.78125rem;overflow:hidden;text-overflow:ellipsis;">{asset.source_key}</span>
+                <span class={`adm-status ${asset.storage_visibility === 'public' ? 'adm-status--published' : 'adm-status--pending'}`}>
+                  {asset.storage_visibility === 'public' ? 'Public' : 'Private'}
+                </span>
+              </div>
+
+              <div class="adm-row-sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+                {asset.alt_text}
+              </div>
+
+              <div class="adm-hint">
+                {asset.category} · {formatBytes(asset.file_size_bytes)}
+                {asset.width && asset.height ? ` · ${asset.width}×${asset.height}` : ''}
+              </div>
+
+              <div class="adm-hint">
+                {refCount > 0 ? `Linked to ${refCount} content record(s)` : 'Unreferenced'}
+              </div>
+
+              <div class="adm-media-card__actions">
+                <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm inspect-asset-btn">Inspect</button>
+                {asset.storage_visibility === 'private' && (
+                  <button type="button" class="adm-btn adm-btn--primary adm-btn--sm promote-asset-btn">Publish asset</button>
+                )}
+                <button type="button" class="adm-btn adm-btn--danger adm-btn--sm delete-asset-btn">
+                  {refCount > 0 ? 'In use' : 'Archive'}
+                </button>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  )}
+
+  {/* Upload Dialog (Drag-and-drop + multi-file support) */}
+  <dialog id="upload-dialog" class="adm-dialog" aria-labelledby="upload-dialog-title">
+    <div class="adm-dialog__head">
+      <div>
+        <h2 id="upload-dialog-title" class="admin-panel__title">Upload to private storage</h2>
+        <p class="admin-panel__sub">Accepted: JPEG, PNG, WebP, AVIF, PDF (max 15 MB). SVG and executables are blocked.</p>
+      </div>
+      <button type="button" class="admin-icon-btn" data-close-upload aria-label="Close upload dialog">
+        <AdminIcon name="close" size={18} />
+      </button>
+    </div>
+
+    <form id="media-upload-form">
+      <div class="adm-dialog__body">
+        <div id="upload-dropzone" class="adm-dropzone">
+          <p style="margin:0 0 0.5rem;font-weight:560;">Drag and drop files here, or browse your device</p>
+          <p class="adm-hint" style="margin-bottom:0.875rem;">EXIF/GPS metadata is automatically stripped from uploaded images.</p>
+          <input
+            id="upload-files-input"
+            name="files"
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp,image/avif,application/pdf"
+            class="adm-input"
+            style="max-width:340px;margin-inline:auto;"
+            required
+          />
+          <div id="selected-files-list" class="adm-hint" style="margin-top:0.625rem;"></div>
+        </div>
+
+        <div class="adm-form-grid" style="margin-top:1rem;">
+          <div class="adm-field">
+            <label class="adm-label" for="up-category">Media category<span class="adm-label__req">*</span></label>
+            <select id="up-category" name="category" class="adm-select">
+              <option value="projects">Projects</option>
+              <option value="profile">Profile</option>
+              <option value="experience">Experience</option>
+              <option value="research">Research & awards</option>
+              <option value="certificates">Certificates</option>
+              <option value="documents">CV & documents</option>
+              <option value="logos">Institution logos</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label class="adm-label" for="up-kind">Asset kind<span class="adm-label__req">*</span></label>
+            <select id="up-kind" name="kind" class="adm-select">
+              <option value="project_image">Project screenshot</option>
+              <option value="portrait">Profile portrait</option>
+              <option value="experience_photo">Experience photograph</option>
+              <option value="innovation_photo">Research / competition photo</option>
+              <option value="certificate">Certificate image</option>
+              <option value="certificate_pdf">Certificate PDF</option>
+              <option value="cv_pdf">Public CV PDF</option>
+              <option value="institution_logo">Institution logo</option>
+            </select>
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="up-altText">Accessible alt text / description<span class="adm-label__req">*</span></label>
+            <input id="up-altText" name="altText" class="adm-input" placeholder="Describe the visual content accurately for screen readers" required />
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="up-caption">Caption (optional)</label>
+            <input id="up-caption" name="caption" class="adm-input" placeholder="Optional caption displayed under the image" />
+          </div>
+        </div>
+
+        <div id="upload-progress-log" class="adm-hint" aria-live="polite" style="margin-top:0.875rem;"></div>
+      </div>
+
+      <div class="adm-dialog__foot">
+        <button type="button" class="adm-btn adm-btn--secondary" data-close-upload>Cancel</button>
+        <button type="submit" id="upload-submit-btn" class="adm-btn adm-btn--primary">Upload files</button>
+      </div>
+    </form>
+  </dialog>
+
+  {/* Asset Inspector & Replacement Dialog */}
+  <dialog id="asset-inspect-dialog" class="adm-dialog" aria-labelledby="inspect-title">
+    <div class="adm-dialog__head">
+      <div>
+        <h2 id="inspect-title" class="admin-panel__title">Asset details</h2>
+        <p id="inspect-sub" class="admin-panel__sub"></p>
+      </div>
+      <button type="button" class="admin-icon-btn" data-close-inspect aria-label="Close inspector">
+        <AdminIcon name="close" size={18} />
+      </button>
+    </div>
+
+    <div class="adm-dialog__body">
+      <div id="inspect-preview-box" style="margin-bottom:1rem;background:var(--color-surface-frame);border:1px solid var(--color-border);border-radius:8px;padding:0.75rem;text-align:center;"></div>
+
+      <form id="inspect-meta-form" class="adm-form-grid">
+        <input type="hidden" id="ins-id" />
+        <input type="hidden" id="ins-version" />
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="ins-alt">Alt text<span class="adm-label__req">*</span></label>
+          <input id="ins-alt" class="adm-input" required />
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="ins-caption">Caption</label>
+          <input id="ins-caption" class="adm-input" />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ins-cat">Category</label>
+          <select id="ins-cat" class="adm-select">
+            <option value="projects">Projects</option>
+            <option value="profile">Profile</option>
+            <option value="experience">Experience</option>
+            <option value="research">Research & awards</option>
+            <option value="certificates">Certificates</option>
+            <option value="documents">CV & documents</option>
+            <option value="logos">Institution logos</option>
+          </select>
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ins-kind">Kind</label>
+          <select id="ins-kind" class="adm-select">
+            <option value="project_image">Project screenshot</option>
+            <option value="portrait">Profile portrait</option>
+            <option value="experience_photo">Experience photograph</option>
+            <option value="innovation_photo">Research / competition photo</option>
+            <option value="certificate">Certificate image</option>
+            <option value="certificate_pdf">Certificate PDF</option>
+            <option value="cv_pdf">Public CV PDF</option>
+            <option value="institution_logo">Institution logo</option>
+          </select>
+        </div>
+        <div class="adm-field adm-field--full">
+          <button type="submit" class="adm-btn adm-btn--primary adm-btn--sm">Save metadata</button>
+        </div>
+      </form>
+
+      <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--color-border-subtle);">
+        <h3 class="adm-label" style="margin:0 0 0.4rem;">Replace file (preserves content links with versioned path)</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+          <input type="file" id="ins-replace-file" class="adm-input" accept="image/jpeg,image/png,image/webp,image/avif,application/pdf" style="flex:1 1 220px;" />
+          <button type="button" id="ins-replace-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Replace asset</button>
+        </div>
+      </div>
+
+      <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--color-border-subtle);">
+        <h3 class="adm-label" style="margin:0 0 0.4rem;">Content references</h3>
+        <div id="inspect-refs" class="adm-hint"></div>
+      </div>
+    </div>
+
+    <div class="adm-dialog__foot">
+      <button type="button" id="ins-delete-perm-btn" class="adm-btn adm-btn--danger adm-btn--sm">Delete permanently</button>
+      <button type="button" class="adm-btn adm-btn--secondary" data-close-inspect>Close</button>
+    </div>
+  </dialog>
+
+  <script>
+    const uploadDialog = document.getElementById('upload-dialog') as HTMLDialogElement | null;
+    const inspectDialog = document.getElementById('asset-inspect-dialog') as HTMLDialogElement | null;
+    const feedback = document.getElementById('media-feedback');
+    const searchEl = document.getElementById('media-search') as HTMLInputElement | null;
+    const catFilter = document.getElementById('media-cat-filter') as HTMLSelectElement | null;
+    const dropzone = document.getElementById('upload-dropzone');
+    const filesInput = document.getElementById('upload-files-input') as HTMLInputElement | null;
+    const selectedList = document.getElementById('selected-files-list');
+    const progressLog = document.getElementById('upload-progress-log');
+
+    function showFeedback(msg: string, kind: 'success' | 'error' | 'warning') {
+      if (!feedback) return;
+      feedback.textContent = msg;
+      feedback.className = `adm-alert adm-alert--${kind}`;
+      feedback.hidden = false;
+    }
+
+    function applyFilter() {
+      const q = (searchEl?.value ?? '').trim().toLowerCase();
+      const cat = catFilter?.value ?? 'all';
+      let visible = 0;
+      document.querySelectorAll<HTMLElement>('#media-library-grid article').forEach((card) => {
+        const matchCat = cat === 'all' || card.dataset.category === cat;
+        const matchQ = !q || (card.dataset.search ?? '').includes(q);
+        card.hidden = !(matchCat && matchQ);
+        if (!card.hidden) visible++;
+      });
+      const countLbl = document.getElementById('media-count-label');
+      if (countLbl) countLbl.textContent = `${visible} active file(s)`;
+    }
+
+    searchEl?.addEventListener('input', applyFilter);
+    catFilter?.addEventListener('change', applyFilter);
+
+    document.getElementById('open-upload-dialog')?.addEventListener('click', () => uploadDialog?.showModal());
+    uploadDialog?.querySelectorAll('[data-close-upload]').forEach((b) => b.addEventListener('click', () => uploadDialog.close()));
+    inspectDialog?.querySelectorAll('[data-close-inspect]').forEach((b) => b.addEventListener('click', () => inspectDialog.close()));
+
+    // Drag and drop support
+    dropzone?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('is-dragover');
+    });
+    dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
+    dropzone?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('is-dragover');
+      if (e.dataTransfer?.files && filesInput) {
+        filesInput.files = e.dataTransfer.files;
+        updateSelectedFiles();
+      }
+    });
+
+    function updateSelectedFiles() {
+      if (!filesInput || !selectedList) return;
+      const names = Array.from(filesInput.files ?? []).map((f) => `${f.name} (${(f.size / 1024).toFixed(0)} KB)`);
+      selectedList.textContent = names.length ? `Selected: ${names.join(', ')}` : '';
+    }
+    filesInput?.addEventListener('change', updateSelectedFiles);
+
+    document.getElementById('media-upload-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const files = Array.from(filesInput?.files ?? []);
+      if (files.length === 0) return;
+
+      const btn = document.getElementById('upload-submit-btn') as HTMLButtonElement | null;
+      if (btn) btn.disabled = true;
+
+      const category = (document.getElementById('up-category') as HTMLSelectElement).value;
+      const kind = (document.getElementById('up-kind') as HTMLSelectElement).value;
+      const altBase = (document.getElementById('up-altText') as HTMLInputElement).value.trim();
+      const caption = (document.getElementById('up-caption') as HTMLInputElement).value.trim();
+
+      let uploadedCount = 0;
+      const errors: string[] = [];
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i]!;
+        if (progressLog) progressLog.textContent = `Uploading ${i + 1} of ${files.length}: ${file.name}...`;
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('category', category);
+        fd.append('kind', kind);
+        fd.append('altText', files.length > 1 ? `${altBase} (${i + 1})` : altBase);
+        if (caption) fd.append('caption', caption);
+
+        try {
+          const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (!res.ok) errors.push(`${file.name}: ${data.error || 'Upload failed'}`);
+          else uploadedCount++;
+        } catch {
+          errors.push(`${file.name}: Network error`);
+        }
+      }
+
+      if (btn) btn.disabled = false;
+      if (errors.length > 0) {
+        if (progressLog) progressLog.textContent = `Uploaded ${uploadedCount}/${files.length}. Errors: ${errors.join(' | ')}`;
+      } else {
+        uploadDialog?.close();
+        window.location.reload();
+      }
+    });
+
+    // Promote to portfolio-public
+    document.querySelectorAll('.promote-asset-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.closest('article')?.dataset.id;
+        if (!id || !confirm('Approve and publish this file into public storage (portfolio-public)? Public bucket files are downloadable by URL.')) return;
+        const res = await fetch('/api/admin/media', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, action: 'promote' }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback(data.error || 'Unable to publish media.', 'error');
+          return;
+        }
+        window.location.reload();
+      });
+    });
+
+    // Archive / Deletion protection
+    document.querySelectorAll('.delete-asset-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.closest('article')?.dataset.id;
+        if (!id) return;
+        const res = await fetch(`/api/admin/media?id=${encodeURIComponent(id)}&mode=archive`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback(data.error || 'Cannot archive asset.', res.status === 409 ? 'warning' : 'error');
+          return;
+        }
+        window.location.reload();
+      });
+    });
+
+    // Inspector modal
+    let currentInspected: Record<string, unknown> | null = null;
+    document.querySelectorAll('.inspect-asset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const card = btn.closest('article');
+        const asset = JSON.parse(card?.dataset.asset || '{}');
+        currentInspected = asset;
+        (document.getElementById('inspect-title') as HTMLElement).textContent = asset.source_key;
+        (document.getElementById('inspect-sub') as HTMLElement).textContent = `${asset.mime_type} · ${asset.storage_visibility} (${asset.bucket}/${asset.object_path})`;
+        (document.getElementById('ins-id') as HTMLInputElement).value = asset.id;
+        (document.getElementById('ins-version') as HTMLInputElement).value = String(asset.version ?? 1);
+        (document.getElementById('ins-alt') as HTMLInputElement).value = asset.alt_text ?? '';
+        (document.getElementById('ins-caption') as HTMLInputElement).value = asset.caption ?? '';
+        (document.getElementById('ins-cat') as HTMLSelectElement).value = asset.category ?? 'projects';
+        (document.getElementById('ins-kind') as HTMLSelectElement).value = asset.kind ?? 'project_image';
+
+        const box = document.getElementById('inspect-preview-box')!;
+        if (asset.mime_type === 'application/pdf') {
+          box.innerHTML = asset.preview_url
+            ? `<a href="${asset.preview_url}" target="_blank" rel="noopener noreferrer" class="adm-btn adm-btn--secondary adm-btn--sm">Open PDF preview in new tab</a>`
+            : '<span>PDF preview unavailable</span>';
+        } else if (asset.preview_url) {
+          box.innerHTML = '';
+          const img = document.createElement('img');
+          img.src = asset.preview_url;
+          img.alt = asset.alt_text ?? '';
+          img.style.cssText = 'max-height:300px;max-width:100%;object-fit:contain;border-radius:6px;';
+          box.appendChild(img);
+        } else {
+          box.textContent = 'Preview unavailable';
+        }
+
+        const refsEl = document.getElementById('inspect-refs')!;
+        const refs = Array.isArray(asset.references) ? asset.references : [];
+        refsEl.textContent = refs.length
+          ? refs.map((r: { entity_type: string; entity_source_key: string; purpose: string }) => `${r.entity_type}:${r.entity_source_key} (${r.purpose})`).join(', ')
+          : 'Not referenced by any content records. Safe to archive or delete.';
+
+        inspectDialog?.showModal();
+      });
+    });
+
+    document.getElementById('inspect-meta-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/admin/media', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: (document.getElementById('ins-id') as HTMLInputElement).value,
+          action: 'update',
+          altText: (document.getElementById('ins-alt') as HTMLInputElement).value.trim(),
+          caption: (document.getElementById('ins-caption') as HTMLInputElement).value.trim() || null,
+          category: (document.getElementById('ins-cat') as HTMLSelectElement).value,
+          kind: (document.getElementById('ins-kind') as HTMLSelectElement).value,
+          expectedVersion: Number((document.getElementById('ins-version') as HTMLInputElement).value || '1'),
+        }),
+      });
+      if (res.ok) window.location.reload();
+      else {
+        const d = await res.json();
+        showFeedback(d.error || 'Failed to update metadata.', 'error');
+      }
+    });
+
+    document.getElementById('ins-replace-btn')?.addEventListener('click', async () => {
+      const fileInput = document.getElementById('ins-replace-file') as HTMLInputElement;
+      const file = fileInput.files?.[0];
+      if (!file || !currentInspected) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('replaceAssetId', String(currentInspected.id));
+      fd.append('category', (document.getElementById('ins-cat') as HTMLSelectElement).value);
+      fd.append('kind', (document.getElementById('ins-kind') as HTMLSelectElement).value);
+      fd.append('altText', (document.getElementById('ins-alt') as HTMLInputElement).value.trim());
+      fd.append('caption', (document.getElementById('ins-caption') as HTMLInputElement).value.trim());
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'Replacement upload failed.', 'error');
+        return;
+      }
+      window.location.reload();
+    });
+
+    document.getElementById('ins-delete-perm-btn')?.addEventListener('click', async () => {
+      if (!currentInspected) return;
+      if (!confirm('Permanently delete this unreferenced file from storage and database?')) return;
+      const res = await fetch(`/api/admin/media?id=${encodeURIComponent(String(currentInspected.id))}&mode=delete`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) {
+        inspectDialog?.close();
+        showFeedback(data.error || 'Deletion blocked.', res.status === 409 ? 'warning' : 'error');
+        return;
+      }
+      window.location.reload();
+    });
+  </script>
+</AdminLayout>

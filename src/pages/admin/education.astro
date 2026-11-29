@@ -1,0 +1,183 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { getProfile, listProjects } from '@/lib/admin/repository';
+
+export const prerender = false;
+
+const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
+const [{ live, draft }, { items: projects }] = await Promise.all([
+  getProfile(ctx),
+  listProjects(ctx),
+]);
+
+const active = draft ? { ...live, ...(draft.payload as Record<string, unknown>) } : live;
+const edu = active.education as {
+  institution: string;
+  degree: string;
+  period: string;
+  gpa: string;
+  researchTitle: string;
+  researchProjectSlug: string | null;
+};
+const pathway = active.pathway_summary as {
+  pathwayKey: string;
+  title: string;
+  issuer: string;
+  completion: string;
+  summary: string;
+};
+---
+
+<AdminLayout
+  title="Education"
+  activeNav="education"
+  description="Manage academic credentials, undergraduate research link, and grouped training pathway summary."
+>
+  <div id="edu-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+  <form id="edu-form" data-profile={JSON.stringify(active)} data-version={live.version}>
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">University education</h2>
+          <p class="admin-panel__sub">Changes save as a working profile draft without interrupting the live site.</p>
+        </div>
+      </div>
+
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label class="adm-label" for="ed-institution">Institution<span class="adm-label__req">*</span></label>
+          <input id="ed-institution" name="institution" class="adm-input" value={edu.institution} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ed-degree">Degree<span class="adm-label__req">*</span></label>
+          <input id="ed-degree" name="degree" class="adm-input" value={edu.degree} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ed-period">Academic period<span class="adm-label__req">*</span></label>
+          <input id="ed-period" name="period" class="adm-input" value={edu.period} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ed-gpa">Verified GPA<span class="adm-label__req">*</span></label>
+          <input id="ed-gpa" name="gpa" class="adm-input" value={edu.gpa} required />
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="ed-researchTitle">Undergraduate research topic<span class="adm-label__req">*</span></label>
+          <input id="ed-researchTitle" name="researchTitle" class="adm-input" value={edu.researchTitle} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="ed-researchSlug">Linked research project</label>
+          <select id="ed-researchSlug" name="researchProjectSlug" class="adm-select">
+            <option value="">None</option>
+            {projects.map((p) => (
+              <option value={p.slug} selected={edu.researchProjectSlug === p.slug}>{p.title}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">Grouped training pathway summary</h2>
+          <p class="admin-panel__sub">Displayed as the pathway grouping above the individual Gunadarma certificates (never counted as a separate certificate).</p>
+        </div>
+      </div>
+
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label class="adm-label" for="pw-title">Pathway title<span class="adm-label__req">*</span></label>
+          <input id="pw-title" name="pw_title" class="adm-input" value={pathway.title} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="pw-issuer">Issuer<span class="adm-label__req">*</span></label>
+          <input id="pw-issuer" name="pw_issuer" class="adm-input" value={pathway.issuer} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="pw-completion">Completion summary<span class="adm-label__req">*</span></label>
+          <input id="pw-completion" name="pw_completion" class="adm-input" value={pathway.completion} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="pw-key">Pathway key<span class="adm-label__req">*</span></label>
+          <input id="pw-key" name="pw_key" class="adm-input adm-mono" value={pathway.pathwayKey} required />
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="pw-summary">Public summary<span class="adm-label__req">*</span></label>
+          <textarea id="pw-summary" name="pw_summary" class="adm-textarea" required>{pathway.summary}</textarea>
+        </div>
+      </div>
+
+      <div class="adm-actions-bar">
+        <span class="adm-hint">Updates canonical profile education & pathway fields</span>
+        <div class="adm-actions-group">
+          <a href="/admin" class="adm-btn adm-btn--ghost">Cancel</a>
+          <button type="submit" class="adm-btn adm-btn--primary" id="save-edu-btn">Save draft</button>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <script>
+    const form = document.getElementById('edu-form') as HTMLFormElement | null;
+    const feedback = document.getElementById('edu-feedback');
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form) return;
+      const base = JSON.parse(form.dataset.profile || '{}');
+      const fd = new FormData(form);
+
+      const payload = {
+        fullName: base.full_name,
+        wordmark: base.wordmark,
+        headline: base.headline,
+        heroEyebrow: base.hero_eyebrow,
+        heroBio: base.hero_bio,
+        aboutHeading: base.about_heading,
+        aboutParagraphs: base.about_paragraphs,
+        contact: base.contact,
+        verifiedSocialLinks: base.verified_social_links,
+        seo: base.seo,
+        sectionVisibility: base.section_visibility ?? {
+          about: true, experience: true, selectedWork: true, expertise: true,
+          awards: true, education: true, credentials: true, contact: true,
+        },
+        education: {
+          institution: String(fd.get('institution') || '').trim(),
+          degree: String(fd.get('degree') || '').trim(),
+          period: String(fd.get('period') || '').trim(),
+          gpa: String(fd.get('gpa') || '').trim(),
+          researchTitle: String(fd.get('researchTitle') || '').trim(),
+          researchProjectSlug: String(fd.get('researchProjectSlug') || '').trim() || null,
+        },
+        pathwaySummary: {
+          pathwayKey: String(fd.get('pw_key') || '').trim(),
+          title: String(fd.get('pw_title') || '').trim(),
+          issuer: String(fd.get('pw_issuer') || '').trim(),
+          completion: String(fd.get('pw_completion') || '').trim(),
+          summary: String(fd.get('pw_summary') || '').trim(),
+        },
+        expectedVersion: Number(form.dataset.version || '1'),
+        saveMode: 'draft',
+      };
+
+      const res = await fetch('/api/admin/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!feedback) return;
+      if (!res.ok) {
+        feedback.textContent = data.error || 'Failed to save education draft.';
+        feedback.className = 'adm-alert adm-alert--error';
+        feedback.hidden = false;
+        return;
+      }
+      feedback.textContent = 'Education & pathway working draft saved. Preview or publish from Publishing.';
+      feedback.className = 'adm-alert adm-alert--success';
+      feedback.hidden = false;
+    });
+  </script>
+</AdminLayout>

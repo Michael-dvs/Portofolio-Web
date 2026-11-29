@@ -1,0 +1,162 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminIcon from '@/components/admin/AdminIcon.astro';
+import { listProjects } from '@/lib/admin/repository';
+
+export const prerender = false;
+
+const { items, drafts } = await listProjects({
+  admin: Astro.locals.admin!,
+  supabase: Astro.locals.supabase,
+});
+const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
+---
+
+<AdminLayout
+  title="Projects & Case Studies"
+  activeNav="projects"
+  description="Curate archive entries, homepage feature placement (up to 4), and structured engineering case studies."
+>
+  <Fragment slot="actions">
+    <a href="/admin/projects/new" class="adm-btn adm-btn--primary">
+      <AdminIcon name="plus" size={16} />
+      <span>New project</span>
+    </a>
+  </Fragment>
+
+  <section class="admin-panel">
+    <div class="admin-panel__head">
+      <div>
+        <h2 class="admin-panel__title">Project archive ({items.length})</h2>
+        <p class="admin-panel__sub">Editing a published project creates a private draft without removing the live page.</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:center;">
+        <select id="proj-state-filter" class="adm-select" style="width:auto;min-height:36px;" aria-label="Filter projects by state">
+          <option value="all">All states</option>
+          <option value="published">Published</option>
+          <option value="ready_for_review">Ready for review</option>
+          <option value="draft">Draft</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+    </div>
+
+    {items.length === 0 ? (
+      <div class="adm-empty">
+        <p>No projects in the archive yet.</p>
+        <a href="/admin/projects/new" class="adm-btn adm-btn--primary adm-btn--sm">Create first project</a>
+      </div>
+    ) : (
+      <div class="adm-table-wrap">
+        <table class="adm-table" id="projects-table">
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th>Featured</th>
+              <th>Summary state</th>
+              <th>Case study</th>
+              <th>Order</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((proj, idx) => {
+              const hasDraft = draftMap.has(proj.id);
+              return (
+                <tr data-id={proj.id} data-state={proj.editorial_state}>
+                  <td>
+                    <div class="adm-row-title">{proj.title}</div>
+                    <div class="adm-row-sub adm-mono">/projects/{proj.slug}</div>
+                  </td>
+                  <td>{proj.featured_rank ? `#${proj.featured_rank}` : 'Archive only'}</td>
+                  <td>
+                    <span class={`adm-status adm-status--${proj.editorial_state === 'ready_for_review' ? 'review' : proj.editorial_state}`}>
+                      {proj.editorial_state}
+                    </span>
+                    {hasDraft && <span class="adm-status adm-status--pending" style="margin-left:4px;">Draft edit</span>}
+                  </td>
+                  <td>
+                    {proj.detail ? (
+                      <span class={`adm-status adm-status--${proj.detail.editorial_state === 'ready_for_review' ? 'review' : proj.detail.editorial_state}`}>
+                        {proj.detail.editorial_state}
+                      </span>
+                    ) : (
+                      <span class="adm-hint">Summary only</span>
+                    )}
+                  </td>
+                  <td>
+                    <div style="display:flex;gap:4px;">
+                      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm move-proj-up" disabled={idx === 0} aria-label={`Move ${proj.title} up`}>
+                        <AdminIcon name="arrow-up" size={14} />
+                      </button>
+                      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm move-proj-down" disabled={idx === items.length - 1} aria-label={`Move ${proj.title} down`}>
+                        <AdminIcon name="arrow-down" size={14} />
+                      </button>
+                    </div>
+                  </td>
+                  <td>
+                    <div style="display:flex;flex-wrap:wrap;gap:0.375rem;">
+                      <a href={`/admin/projects/${proj.id}`} class="adm-btn adm-btn--secondary adm-btn--sm">Edit</a>
+                      <a href={`/admin/preview/projects/${proj.slug}`} class="adm-btn adm-btn--ghost adm-btn--sm">Preview</a>
+                      <button type="button" class="adm-btn adm-btn--danger adm-btn--sm archive-proj-btn">Archive</button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <script>
+    const filterEl = document.getElementById('proj-state-filter') as HTMLSelectElement | null;
+    filterEl?.addEventListener('change', () => {
+      const val = filterEl.value;
+      document.querySelectorAll<HTMLTableRowElement>('#projects-table tbody tr').forEach((row) => {
+        row.hidden = val !== 'all' && row.dataset.state !== val;
+      });
+    });
+
+    async function persistProjectOrder() {
+      const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('#projects-table tbody tr'));
+      const orderedIds = rows.map((r) => r.dataset.id!).filter(Boolean);
+      const res = await fetch('/api/admin/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entityType: 'project', orderedIds }),
+      });
+      if (res.ok) window.location.reload();
+    }
+
+    document.querySelectorAll('.move-proj-up').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tbody = document.querySelector('#projects-table tbody');
+        const tr = btn.closest('tr');
+        if (!tbody || !tr || !tr.previousElementSibling) return;
+        tbody.insertBefore(tr, tr.previousElementSibling);
+        void persistProjectOrder();
+      });
+    });
+
+    document.querySelectorAll('.move-proj-down').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tbody = document.querySelector('#projects-table tbody');
+        const tr = btn.closest('tr');
+        if (!tbody || !tr || !tr.nextElementSibling) return;
+        tbody.insertBefore(tr.nextElementSibling, tr);
+        void persistProjectOrder();
+      });
+    });
+
+    document.querySelectorAll('.archive-proj-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.closest('tr')?.dataset.id;
+        if (!id || !confirm('Archive this project? It will be hidden from the public site on the next publish.')) return;
+        const res = await fetch(`/api/admin/projects?id=${encodeURIComponent(id)}&mode=archive`, { method: 'DELETE' });
+        if (res.ok) window.location.reload();
+      });
+    });
+  </script>
+</AdminLayout>

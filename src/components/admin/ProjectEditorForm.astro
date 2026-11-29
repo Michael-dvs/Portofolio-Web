@@ -1,0 +1,643 @@
+---
+import type { AdminDraftRecord, AdminProjectRecord } from '@/lib/admin/testStore';
+
+interface Props {
+  project?: AdminProjectRecord | null;
+  draft?: AdminDraftRecord | null;
+  linkedMedia?: Array<{
+    linkId: string;
+    sourceKey: string;
+    purpose: string;
+    altText: string;
+    previewUrl: string | null;
+    storageVisibility: string;
+  }>;
+}
+
+const { project = null, draft = null, linkedMedia = [] } = Astro.props;
+const isEdit = Boolean(project?.id);
+
+const active = project && draft
+  ? {
+      ...project,
+      ...(draft.payload as Record<string, unknown>),
+      detail:
+        (draft.payload as { detail?: AdminProjectRecord['detail'] }).detail !== undefined
+          ? (draft.payload as { detail?: AdminProjectRecord['detail'] }).detail
+          : project.detail,
+    }
+  : project;
+
+const det = active?.detail ?? null;
+const isPublished = project?.editorial_state === 'published';
+const evidenceLinks = (det?.evidence_links ?? []) as Array<{ label: string; url: string }>;
+const extraBlocks = (det?.extra_blocks ?? []) as Array<Record<string, unknown>>;
+---
+
+{draft && project && (
+  <div class="adm-alert adm-alert--warning" role="status">
+    Editing unpublished working draft (saved {new Date(draft.updated_at).toLocaleString()}). The live published project remains untouched until you publish.
+  </div>
+)}
+
+<div id="proj-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+<form
+  id="project-editor-form"
+  data-id={project?.id ?? ''}
+  data-source-key={project?.source_key ?? ''}
+  data-version={project?.version ?? ''}
+  data-original-slug={project?.slug ?? ''}
+  data-is-published={isPublished ? 'true' : 'false'}
+  data-extra-blocks={JSON.stringify(extraBlocks)}
+>
+  <section class="admin-panel">
+    <div class="admin-panel__head">
+      <div>
+        <h2 class="admin-panel__title">Project summary</h2>
+        <p class="admin-panel__sub">Appears in the project archive and optionally on the homepage (featured ranks 1 to 4).</p>
+      </div>
+      {project && (
+        <span class={`adm-status adm-status--${project.editorial_state === 'ready_for_review' ? 'review' : project.editorial_state}`}>
+          Live: {project.editorial_state} (v{project.version})
+        </span>
+      )}
+    </div>
+
+    <div class="adm-form-grid">
+      <div class="adm-field">
+        <label class="adm-label" for="p-title">Project title<span class="adm-label__req">*</span></label>
+        <input id="p-title" name="title" class="adm-input" value={active?.title ?? ''} placeholder="e.g. Windexer" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="p-slug">Unique slug<span class="adm-label__req">*</span></label>
+        <input id="p-slug" name="slug" class="adm-input adm-mono" value={active?.slug ?? ''} placeholder="lowercase-kebab-case" required />
+        <p class="adm-hint">Public route: /projects/[slug]</p>
+      </div>
+
+      <div id="slug-strategy-wrap" class="adm-field adm-field--full" hidden>
+        <div class="adm-alert adm-alert--warning" style="margin-bottom:0.5rem;">
+          You changed the slug of a published project. Select how to handle existing inbound links to <span class="adm-mono">/projects/{project?.slug}</span>:
+        </div>
+        <select id="p-slugStrategy" name="slugChangeStrategy" class="adm-select">
+          <option value="">Choose slug change strategy...</option>
+          <option value="redirect">Create 301 permanent redirect from old URL to new URL (recommended)</option>
+          <option value="replace">Replace URL without redirect (old URL returns 404)</option>
+        </select>
+      </div>
+
+      <div class="adm-field">
+        <label class="adm-label" for="p-discipline">Discipline<span class="adm-label__req">*</span></label>
+        <input id="p-discipline" name="discipline" class="adm-input" value={active?.discipline ?? ''} placeholder="e.g. Applied AI" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="p-categoryLabel">Category label<span class="adm-label__req">*</span></label>
+        <input id="p-categoryLabel" name="categoryLabel" class="adm-input" value={active?.category_label ?? ''} placeholder="e.g. Applied AI / Research" required />
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="p-headline">Tagline / headline<span class="adm-label__req">*</span></label>
+        <input id="p-headline" name="headline" class="adm-input" value={active?.headline ?? ''} placeholder="One concise product statement" required />
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="p-shortDescription">Short summary<span class="adm-label__req">*</span></label>
+        <textarea id="p-shortDescription" name="shortDescription" class="adm-textarea" required>{active?.short_description ?? ''}</textarea>
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="p-ownership">Ownership<span class="adm-label__req">*</span></label>
+        <input id="p-ownership" name="ownership" class="adm-input" value={active?.ownership ?? 'Independent'} required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="p-lifecycleLabel">Lifecycle status (optional)</label>
+        <input id="p-lifecycleLabel" name="lifecycleLabel" class="adm-input" value={active?.lifecycle_label ?? ''} placeholder="e.g. Research prototype or Simulated PoC" />
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="p-stack">Technology stack (comma-separated)<span class="adm-label__req">*</span></label>
+        <input id="p-stack" name="stack" class="adm-input" value={active?.stack?.join(', ') ?? ''} placeholder="Go, React, TypeScript, PostgreSQL" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="p-repositoryUrl">Repository URL (https://)</label>
+        <input id="p-repositoryUrl" name="repositoryUrl" type="url" class="adm-input" value={active?.repository_url ?? ''} placeholder="https://github.com/Michael-dvs/..." />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="p-demoUrl">Demo URL (optional, https://)</label>
+        <input id="p-demoUrl" name="demoUrl" type="url" class="adm-input" value={active?.demo_url ?? ''} placeholder="https://..." />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="p-featuredRank">Homepage featured slot</label>
+        <select id="p-featuredRank" name="featuredRank" class="adm-select">
+          <option value="" selected={!active?.featured_rank}>Not featured on homepage</option>
+          <option value="1" selected={active?.featured_rank === 1}>#1 Lead feature</option>
+          <option value="2" selected={active?.featured_rank === 2}>#2 Split feature</option>
+          <option value="3" selected={active?.featured_rank === 3}>#3 Secondary left</option>
+          <option value="4" selected={active?.featured_rank === 4}>#4 Secondary right</option>
+        </select>
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="p-editorialState">Publication state</label>
+        <select id="p-editorialState" name="editorialState" class="adm-select">
+          <option value="draft" selected={(active?.editorial_state ?? 'draft') === 'draft'}>Draft</option>
+          <option value="ready_for_review" selected={active?.editorial_state === 'ready_for_review'}>Ready for review</option>
+          <option value="published" selected={active?.editorial_state === 'published'}>Published</option>
+          <option value="archived" selected={active?.editorial_state === 'archived'}>Archived</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  {isEdit && project && (
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">Project media & gallery</h2>
+          <p class="admin-panel__sub">Attach authentic screenshots from the Media Library without copying raw URLs.</p>
+        </div>
+        <div class="adm-actions-group">
+          <button type="button" id="pick-proj-hero" class="adm-btn adm-btn--secondary adm-btn--sm">Set hero image</button>
+          <button type="button" id="pick-proj-gallery" class="adm-btn adm-btn--secondary adm-btn--sm">Add gallery image</button>
+        </div>
+      </div>
+
+      {linkedMedia.length === 0 ? (
+        <p class="adm-hint">No screenshots linked yet. Text-led or architecture-flow layout will render until media is linked.</p>
+      ) : (
+        <div class="adm-media-grid">
+          {linkedMedia.map((m) => (
+            <div class="adm-media-card">
+              <div class="adm-media-card__thumb">
+                {m.previewUrl ? (
+                  <img src={m.previewUrl} alt={m.altText} loading="lazy" />
+                ) : (
+                  <span class="adm-hint">No preview</span>
+                )}
+              </div>
+              <div class="adm-media-card__body">
+                <div class="adm-row-title adm-mono">{m.sourceKey}</div>
+                <div class="adm-row-sub">{m.purpose} · {m.storageVisibility}</div>
+                <div class="adm-media-card__actions">
+                  <button type="button" class="adm-btn adm-btn--danger adm-btn--sm unlink-media-btn" data-link-id={m.linkId}>
+                    Unlink
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )}
+
+  <section class="admin-panel">
+    <div class="admin-panel__head">
+      <div>
+        <h2 class="admin-panel__title">Structured engineering case study</h2>
+        <p class="admin-panel__sub">Enable only when substantive technical evidence and limitations are ready.</p>
+      </div>
+      <label class="adm-checkbox-row">
+        <input type="checkbox" id="p-includeDetail" checked={Boolean(det)} />
+        <span>Include case study detail</span>
+      </label>
+    </div>
+
+    <div id="case-study-fields" hidden={!det}>
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label class="adm-label" for="d-roleLabel">Individual role<span class="adm-label__req">*</span></label>
+          <input id="d-roleLabel" name="d_roleLabel" class="adm-input" value={det?.role_label ?? 'Independent developer'} />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="d-editorialState">Case study publication gate</label>
+          <select id="d-editorialState" name="d_editorialState" class="adm-select">
+            <option value="draft" selected={(det?.editorial_state ?? 'draft') === 'draft'}>Draft</option>
+            <option value="ready_for_review" selected={det?.editorial_state === 'ready_for_review'}>Ready for review</option>
+            <option value="published" selected={det?.editorial_state === 'published'}>Published</option>
+            <option value="archived" selected={det?.editorial_state === 'archived'}>Archived</option>
+          </select>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="d-overview">Context / overview<span class="adm-label__req">*</span></label>
+          <textarea id="d-overview" name="d_overview" class="adm-textarea">{det?.overview ?? ''}</textarea>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="d-problem">Problem statement<span class="adm-label__req">*</span></label>
+          <textarea id="d-problem" name="d_problem" class="adm-textarea">{det?.problem ?? ''}</textarea>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="d-approach">Proposed solution & implementation approach<span class="adm-label__req">*</span></label>
+          <textarea id="d-approach" name="d_approach" class="adm-textarea">{det?.approach ?? ''}</textarea>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="d-architectureSummary">Architecture & engineering decisions<span class="adm-label__req">*</span></label>
+          <textarea id="d-architectureSummary" name="d_architectureSummary" class="adm-textarea">{det?.architecture_summary ?? ''}</textarea>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="d-architectureNodes">Architecture flow nodes (one per line, 2 to 12 steps)<span class="adm-label__req">*</span></label>
+          <textarea id="d-architectureNodes" name="d_architectureNodes" class="adm-textarea" placeholder="Client UI&#10;API Service&#10;Database">{det?.architecture_nodes?.join('\n') ?? ''}</textarea>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="d-contribution">Individual contributions<span class="adm-label__req">*</span></label>
+          <textarea id="d-contribution" name="d_contribution" class="adm-textarea">{det?.contribution ?? ''}</textarea>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="d-limitations">Scope & limitations<span class="adm-label__req">*</span></label>
+          <textarea id="d-limitations" name="d_limitations" class="adm-textarea">{det?.limitations ?? ''}</textarea>
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="d-verifiedResults">Verified results & testing (optional; leave blank if none)</label>
+          <textarea id="d-verifiedResults" name="d_verifiedResults" class="adm-textarea" placeholder="Only enter verified evaluation results with context">{det?.verified_results ?? ''}</textarea>
+        </div>
+
+        <div class="adm-field adm-field--full" style="padding-top:0.5rem;border-top:1px solid var(--color-border-subtle);">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
+            <div>
+              <span class="adm-label">Additional typed content blocks</span>
+              <p class="adm-hint">Structured blocks only (no arbitrary HTML or scripts).</p>
+            </div>
+            <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
+              <select id="new-block-type" class="adm-select" style="width:auto;min-height:34px;" aria-label="Choose content block type">
+                <option value="heading">Section heading</option>
+                <option value="paragraph">Paragraph</option>
+                <option value="decision">Engineering decision</option>
+                <option value="list">Bullet list</option>
+                <option value="code">Code snippet</option>
+                <option value="verified_link">Verified link</option>
+              </select>
+              <button type="button" id="add-block-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Add block</button>
+            </div>
+          </div>
+          <div id="extra-blocks-list" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+        </div>
+
+        <div class="adm-field adm-field--full">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
+            <span class="adm-label">Supporting evidence links</span>
+            <button type="button" id="add-evidence-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Add link</button>
+          </div>
+          <div id="evidence-links-list" style="display:flex;flex-direction:column;gap:0.5rem;">
+            {evidenceLinks.map((link) => (
+              <div class="evidence-row" style="display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:0.5rem;">
+                <input class="adm-input ev-label" value={link.label} placeholder="Link label" />
+                <input class="adm-input ev-url" value={link.url} placeholder="https://..." />
+                <button type="button" class="adm-btn adm-btn--danger adm-btn--sm remove-ev-btn">Remove</button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div class="adm-field">
+          <label class="adm-label" for="d-seoTitle">Case study SEO title<span class="adm-label__req">*</span></label>
+          <input id="d-seoTitle" name="d_seoTitle" class="adm-input" value={det?.seo?.title ?? ''} placeholder="Project — Michael Aristyo Rahadiyan" />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="d-seoDesc">Case study SEO description<span class="adm-label__req">*</span></label>
+          <input id="d-seoDesc" name="d_seoDesc" class="adm-input" value={det?.seo?.description ?? ''} />
+        </div>
+      </div>
+    </div>
+
+    <div class="adm-actions-bar">
+      <div class="adm-actions-group">
+        {isEdit && project && (
+          <button type="button" id="delete-proj-perm-btn" class="adm-btn adm-btn--danger adm-btn--sm">
+            Delete permanently
+          </button>
+        )}
+        {draft && project && (
+          <button type="button" id="discard-proj-draft-btn" class="adm-btn adm-btn--secondary adm-btn--sm">
+            Discard draft
+          </button>
+        )}
+      </div>
+      <div class="adm-actions-group">
+        <a href="/admin/projects" class="adm-btn adm-btn--ghost">Cancel</a>
+        <button type="submit" id="save-project-btn" class="adm-btn adm-btn--primary">
+          {isPublished ? 'Save working draft' : 'Save project'}
+        </button>
+      </div>
+    </div>
+  </section>
+</form>
+
+<script>
+  const form = document.getElementById('project-editor-form') as HTMLFormElement | null;
+  const feedback = document.getElementById('proj-feedback');
+  const includeDetail = document.getElementById('p-includeDetail') as HTMLInputElement | null;
+  const detailWrap = document.getElementById('case-study-fields');
+  const slugInput = document.getElementById('p-slug') as HTMLInputElement | null;
+  const slugStrategyWrap = document.getElementById('slug-strategy-wrap');
+  const blocksList = document.getElementById('extra-blocks-list');
+  const evList = document.getElementById('evidence-links-list');
+
+  let isDirty = false;
+  let blocks: Array<Record<string, unknown>> = [];
+  try {
+    blocks = JSON.parse(form?.dataset.extraBlocks || '[]');
+  } catch {
+    blocks = [];
+  }
+
+  function setDirty() {
+    isDirty = true;
+  }
+
+  form?.addEventListener('input', setDirty);
+  form?.addEventListener('change', setDirty);
+  window.addEventListener('beforeunload', (e) => {
+    if (isDirty) {
+      e.preventDefault();
+    }
+  });
+
+  function showFeedback(msg: string, kind: 'success' | 'error') {
+    if (!feedback) return;
+    feedback.textContent = msg;
+    feedback.className = `adm-alert adm-alert--${kind}`;
+    feedback.hidden = false;
+    feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  includeDetail?.addEventListener('change', () => {
+    if (detailWrap) detailWrap.hidden = !includeDetail.checked;
+  });
+
+  slugInput?.addEventListener('input', () => {
+    const isPub = form?.dataset.isPublished === 'true';
+    const orig = form?.dataset.originalSlug ?? '';
+    if (slugStrategyWrap) {
+      slugStrategyWrap.hidden = !(isPub && orig && slugInput.value.trim() !== orig);
+    }
+  });
+
+  function renderBlocks() {
+    if (!blocksList) return;
+    blocksList.innerHTML = '';
+    if (blocks.length === 0) {
+      blocksList.innerHTML = '<p class="adm-hint">No additional content blocks added.</p>';
+      return;
+    }
+    blocks.forEach((blk, idx) => {
+      const box = document.createElement('div');
+      box.style.cssText = 'border:1px solid var(--color-border);border-radius:6px;padding:0.75rem;background:var(--color-surface);display:flex;flex-direction:column;gap:0.5rem;';
+      const head = document.createElement('div');
+      head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:0.5rem;';
+      const title = document.createElement('strong');
+      title.style.fontSize = '0.8125rem';
+      title.textContent = `Block ${idx + 1}: ${String(blk.type)}`;
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'adm-btn adm-btn--danger adm-btn--sm';
+      rm.textContent = 'Remove';
+      rm.addEventListener('click', () => {
+        blocks.splice(idx, 1);
+        setDirty();
+        renderBlocks();
+      });
+      head.append(title, rm);
+      box.appendChild(head);
+
+      const type = String(blk.type);
+      if (type === 'heading' || type === 'paragraph') {
+        const input = document.createElement(type === 'heading' ? 'input' : 'textarea');
+        input.className = type === 'heading' ? 'adm-input' : 'adm-textarea';
+        input.value = String(blk.text ?? '');
+        input.placeholder = type === 'heading' ? 'Subheading text' : 'Paragraph body';
+        input.addEventListener('input', () => { blk.text = input.value; setDirty(); });
+        box.appendChild(input);
+      } else if (type === 'decision') {
+        const tIn = document.createElement('input');
+        tIn.className = 'adm-input';
+        tIn.placeholder = 'Decision title';
+        tIn.value = String(blk.title ?? '');
+        tIn.addEventListener('input', () => { blk.title = tIn.value; setDirty(); });
+        const rIn = document.createElement('textarea');
+        rIn.className = 'adm-textarea';
+        rIn.placeholder = 'Rationale';
+        rIn.value = String(blk.rationale ?? '');
+        rIn.addEventListener('input', () => { blk.rationale = rIn.value; setDirty(); });
+        const trIn = document.createElement('input');
+        trIn.className = 'adm-input';
+        trIn.placeholder = 'Trade-off (optional)';
+        trIn.value = String(blk.tradeoff ?? '');
+        trIn.addEventListener('input', () => { blk.tradeoff = trIn.value || null; setDirty(); });
+        box.append(tIn, rIn, trIn);
+      } else if (type === 'list') {
+        const tIn = document.createElement('input');
+        tIn.className = 'adm-input';
+        tIn.placeholder = 'Optional list title';
+        tIn.value = String(blk.title ?? '');
+        tIn.addEventListener('input', () => { blk.title = tIn.value || null; setDirty(); });
+        const itemsIn = document.createElement('textarea');
+        itemsIn.className = 'adm-textarea';
+        itemsIn.placeholder = 'One bullet item per line';
+        itemsIn.value = Array.isArray(blk.items) ? (blk.items as string[]).join('\n') : '';
+        itemsIn.addEventListener('input', () => {
+          blk.items = itemsIn.value.split('\n').map((s) => s.trim()).filter(Boolean);
+          setDirty();
+        });
+        box.append(tIn, itemsIn);
+      } else if (type === 'code') {
+        const langIn = document.createElement('input');
+        langIn.className = 'adm-input';
+        langIn.placeholder = 'Language (e.g. ts, go, sql)';
+        langIn.value = String(blk.language ?? 'text');
+        langIn.addEventListener('input', () => { blk.language = langIn.value; setDirty(); });
+        const codeIn = document.createElement('textarea');
+        codeIn.className = 'adm-textarea adm-mono';
+        codeIn.placeholder = 'Code snippet';
+        codeIn.value = String(blk.code ?? '');
+        codeIn.addEventListener('input', () => { blk.code = codeIn.value; setDirty(); });
+        box.append(langIn, codeIn);
+      } else if (type === 'verified_link') {
+        const lIn = document.createElement('input');
+        lIn.className = 'adm-input';
+        lIn.placeholder = 'Link label';
+        lIn.value = String(blk.label ?? '');
+        lIn.addEventListener('input', () => { blk.label = lIn.value; setDirty(); });
+        const uIn = document.createElement('input');
+        uIn.className = 'adm-input';
+        uIn.placeholder = 'https://...';
+        uIn.value = String(blk.url ?? '');
+        uIn.addEventListener('input', () => { blk.url = uIn.value; setDirty(); });
+        box.append(lIn, uIn);
+      }
+
+      blocksList.appendChild(box);
+    });
+  }
+
+  renderBlocks();
+
+  document.getElementById('add-block-btn')?.addEventListener('click', () => {
+    const type = (document.getElementById('new-block-type') as HTMLSelectElement)?.value || 'paragraph';
+    if (type === 'heading' || type === 'paragraph') blocks.push({ type, text: '' });
+    else if (type === 'decision') blocks.push({ type, title: '', rationale: '', tradeoff: null });
+    else if (type === 'list') blocks.push({ type, title: null, items: [''] });
+    else if (type === 'code') blocks.push({ type, language: 'text', caption: null, code: '' });
+    else if (type === 'verified_link') blocks.push({ type, label: '', url: '' });
+    setDirty();
+    renderBlocks();
+  });
+
+  evList?.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.classList.contains('remove-ev-btn')) {
+      t.closest('.evidence-row')?.remove();
+      setDirty();
+    }
+  });
+
+  document.getElementById('add-evidence-btn')?.addEventListener('click', () => {
+    if (!evList) return;
+    const row = document.createElement('div');
+    row.className = 'evidence-row';
+    row.style.cssText = 'display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:0.5rem;';
+    row.innerHTML = `
+      <input class="adm-input ev-label" placeholder="Link label" />
+      <input class="adm-input ev-url" placeholder="https://..." />
+      <button type="button" class="adm-btn adm-btn--danger adm-btn--sm remove-ev-btn">Remove</button>
+    `;
+    evList.appendChild(row);
+    setDirty();
+  });
+
+  // Media Picker integration for hero & gallery
+  const sourceKey = form?.dataset.sourceKey;
+  document.getElementById('pick-proj-hero')?.addEventListener('click', () => {
+    if (!sourceKey) return;
+    const openPicker = (window as unknown as { openCmsMediaPicker?: (o: Record<string, unknown>) => void }).openCmsMediaPicker;
+    openPicker?.({
+      category: 'projects',
+      kind: 'project_image',
+      entityType: 'project',
+      entitySourceKey: sourceKey,
+      purpose: 'hero_media',
+      onSelect: () => window.location.reload(),
+    });
+  });
+
+  document.getElementById('pick-proj-gallery')?.addEventListener('click', () => {
+    if (!sourceKey) return;
+    const openPicker = (window as unknown as { openCmsMediaPicker?: (o: Record<string, unknown>) => void }).openCmsMediaPicker;
+    openPicker?.({
+      category: 'projects',
+      kind: 'project_image',
+      entityType: 'project',
+      entitySourceKey: sourceKey,
+      purpose: 'gallery',
+      onSelect: () => window.location.reload(),
+    });
+  });
+
+  document.querySelectorAll('.unlink-media-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const linkId = (btn as HTMLElement).dataset.linkId;
+      if (!linkId || !confirm('Unlink this media asset from this project?')) return;
+      const res = await fetch(`/api/admin/media-links?id=${encodeURIComponent(linkId)}`, { method: 'DELETE' });
+      if (res.ok) window.location.reload();
+    });
+  });
+
+  document.getElementById('discard-proj-draft-btn')?.addEventListener('click', async () => {
+    const id = form?.dataset.id;
+    if (!id || !confirm('Discard unpublished working draft for this project?')) return;
+    const res = await fetch(`/api/admin/drafts?entityType=project&entityId=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.ok) {
+      isDirty = false;
+      window.location.reload();
+    }
+  });
+
+  document.getElementById('delete-proj-perm-btn')?.addEventListener('click', async () => {
+    const id = form?.dataset.id;
+    if (!id || !confirm('Permanently delete this project? A snapshot will be recorded in Revision History.')) return;
+    const res = await fetch(`/api/admin/projects?id=${encodeURIComponent(id)}&mode=delete`, { method: 'DELETE' });
+    if (res.ok) {
+      isDirty = false;
+      window.location.href = '/admin/projects';
+    }
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form) return;
+    const fd = new FormData(form);
+    const id = form.dataset.id || undefined;
+    const hasDetail = includeDetail?.checked ?? false;
+
+    const evidenceLinks = Array.from(document.querySelectorAll('.evidence-row'))
+      .map((row) => ({
+        label: (row.querySelector('.ev-label') as HTMLInputElement).value.trim(),
+        url: (row.querySelector('.ev-url') as HTMLInputElement).value.trim(),
+      }))
+      .filter((l) => l.label && l.url);
+
+    const payload = {
+      id,
+      slug: String(fd.get('slug') ?? '').trim(),
+      title: String(fd.get('title') ?? '').trim(),
+      headline: String(fd.get('headline') ?? '').trim(),
+      shortDescription: String(fd.get('shortDescription') ?? '').trim(),
+      discipline: String(fd.get('discipline') ?? '').trim(),
+      categoryLabel: String(fd.get('categoryLabel') ?? '').trim(),
+      ownership: String(fd.get('ownership') ?? '').trim(),
+      lifecycleLabel: String(fd.get('lifecycleLabel') ?? '').trim() || null,
+      stack: String(fd.get('stack') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+      repositoryUrl: String(fd.get('repositoryUrl') ?? '').trim() || null,
+      demoUrl: String(fd.get('demoUrl') ?? '').trim() || null,
+      featuredRank: fd.get('featuredRank') ? Number(fd.get('featuredRank')) : null,
+      editorialState: String(fd.get('editorialState') ?? 'draft'),
+      slugChangeStrategy: String(fd.get('slugChangeStrategy') ?? '') || undefined,
+      expectedVersion: form.dataset.version ? Number(form.dataset.version) : undefined,
+      saveMode: 'draft',
+      detail: hasDetail
+        ? {
+            roleLabel: String(fd.get('d_roleLabel') ?? '').trim(),
+            overview: String(fd.get('d_overview') ?? '').trim(),
+            problem: String(fd.get('d_problem') ?? '').trim(),
+            approach: String(fd.get('d_approach') ?? '').trim(),
+            architectureSummary: String(fd.get('d_architectureSummary') ?? '').trim(),
+            architectureNodes: String(fd.get('d_architectureNodes') ?? '')
+              .split('\n')
+              .map((s) => s.trim())
+              .filter(Boolean),
+            contribution: String(fd.get('d_contribution') ?? '').trim(),
+            limitations: String(fd.get('d_limitations') ?? '').trim(),
+            verifiedResults: String(fd.get('d_verifiedResults') ?? '').trim() || null,
+            extraBlocks: blocks,
+            evidenceLinks,
+            seo: {
+              title: String(fd.get('d_seoTitle') ?? '').trim() || `${String(fd.get('title') ?? '').trim()} — Michael Aristyo Rahadiyan`,
+              description: String(fd.get('d_seoDesc') ?? '').trim() || String(fd.get('shortDescription') ?? '').trim(),
+            },
+            editorialState: String(fd.get('d_editorialState') ?? 'draft'),
+          }
+        : null,
+    };
+
+    const btn = document.getElementById('save-project-btn') as HTMLButtonElement | null;
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await fetch('/api/admin/projects', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'Failed to save project.', 'error');
+        return;
+      }
+      isDirty = false;
+      if (!id && data.project?.id) {
+        window.location.href = `/admin/projects/${data.project.id}`;
+      } else {
+        showFeedback('Project saved cleanly. Preview pending changes or publish from the Publishing page.', 'success');
+        (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Project saved.');
+      }
+    } catch {
+      showFeedback('Network error while saving project.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+</script>

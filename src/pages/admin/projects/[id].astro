@@ -1,0 +1,48 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import ProjectEditorForm from '@/components/admin/ProjectEditorForm.astro';
+import { getProjectById } from '@/lib/admin/repository';
+import { listMediaAssets } from '@/lib/admin/mediaRepository';
+
+export const prerender = false;
+
+const id = Astro.params.id ?? '';
+const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
+
+let project;
+let draft;
+try {
+  const res = await getProjectById(ctx, id);
+  project = res.project;
+  draft = res.draft;
+} catch {
+  return Astro.redirect('/admin/projects', 302);
+}
+
+const allAssets = await listMediaAssets(ctx);
+const linkedMedia = allAssets.flatMap((asset) =>
+  (asset.references ?? [])
+    .filter((r) => r.entity_type === 'project' && r.entity_source_key === project.source_key)
+    .map((r) => ({
+      linkId: r.id,
+      sourceKey: asset.source_key,
+      purpose: r.purpose,
+      altText: asset.alt_text,
+      previewUrl: asset.preview_url ?? null,
+      storageVisibility: asset.storage_visibility,
+    }))
+);
+---
+
+<AdminLayout
+  title={`Edit: ${project.title}`}
+  activeNav="projects"
+  description="Update summary metadata, structured case study sections, and linked media."
+>
+  <Fragment slot="actions">
+    <a href={`/admin/preview/projects/${project.slug}`} class="adm-btn adm-btn--secondary">Preview case study</a>
+    <a href="/admin/projects" class="adm-btn adm-btn--ghost">All projects</a>
+  </Fragment>
+
+  <ProjectEditorForm project={project} draft={draft} linkedMedia={linkedMedia} />
+</AdminLayout>

@@ -1,0 +1,350 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminIcon from '@/components/admin/AdminIcon.astro';
+import { listExperiences, listProjects } from '@/lib/admin/repository';
+
+export const prerender = false;
+
+const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
+const [{ items, drafts }, { items: projects }] = await Promise.all([
+  listExperiences(ctx),
+  listProjects(ctx),
+]);
+const draftMap = new Map(drafts.map((d) => [d.entity_id, d]));
+const rows = items.map((item) => {
+  const draft = draftMap.get(item.id);
+  const merged = draft
+    ? { ...item, ...(draft.payload as Record<string, unknown>) }
+    : item;
+  return { item, hasDraft: Boolean(draft), merged };
+});
+---
+
+<AdminLayout
+  title="Experience"
+  activeNav="experience"
+  description="Manage roles, employment periods, responsibilities, logos, and associated photographs. Multiple roles with the same organization name stay grouped automatically on the public page."
+>
+  <Fragment slot="actions">
+    <button type="button" id="new-exp-btn" class="adm-btn adm-btn--primary">
+      <AdminIcon name="plus" size={16} />
+      <span>Add experience</span>
+    </button>
+  </Fragment>
+
+  <div id="exp-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+  <section class="admin-panel" aria-labelledby="exp-list-title">
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="exp-list-title" class="admin-panel__title">Roles ({items.length})</h2>
+        <p class="admin-panel__sub">Use Move up and Move down to adjust timeline order cleanly with keyboard or touch.</p>
+      </div>
+    </div>
+
+    {items.length === 0 ? (
+      <div class="adm-empty">
+        <p>No experience records yet.</p>
+      </div>
+    ) : (
+      <div class="adm-table-wrap">
+        <table class="adm-table" id="exp-table">
+          <thead>
+            <tr>
+              <th>Organization & role</th>
+              <th>Period</th>
+              <th>State</th>
+              <th>Order</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ item, hasDraft, merged }, idx) => (
+                <tr data-id={item.id} data-record={JSON.stringify({ ...merged, id: item.id, source_key: item.source_key, version: item.version })}>
+                  <td>
+                    <div class="adm-row-title">{merged.role}</div>
+                    <div class="adm-row-sub">
+                      {merged.organization}
+                      {merged.is_supplementary ? ' · Supplementary' : ''}
+                    </div>
+                  </td>
+                  <td>{merged.period_label || 'Undated'}</td>
+                  <td>
+                    <span class={`adm-status adm-status--${item.editorial_state === 'ready_for_review' ? 'review' : item.editorial_state}`}>
+                      {item.editorial_state}
+                    </span>
+                    {hasDraft && <span class="adm-status adm-status--pending" style="margin-left:4px;">Draft edit</span>}
+                  </td>
+                  <td>
+                    <div style="display:flex;gap:4px;">
+                      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm move-exp-up" disabled={idx === 0} aria-label={`Move ${item.role} up`}>
+                        <AdminIcon name="arrow-up" size={14} />
+                      </button>
+                      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm move-exp-down" disabled={idx === rows.length - 1} aria-label={`Move ${item.role} down`}>
+                        <AdminIcon name="arrow-down" size={14} />
+                      </button>
+                    </div>
+                  </td>
+                  <td>
+                    <div style="display:flex;flex-wrap:wrap;gap:0.375rem;">
+                      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm edit-exp-btn">Edit</button>
+                      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm link-exp-photo-btn" data-source-key={item.source_key}>Photo</button>
+                      <button type="button" class="adm-btn adm-btn--danger adm-btn--sm archive-exp-btn">Archive</button>
+                    </div>
+                  </td>
+                </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <section id="exp-editor-panel" class="admin-panel" hidden aria-labelledby="exp-editor-heading">
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="exp-editor-heading" class="admin-panel__title">Edit experience</h2>
+        <p class="admin-panel__sub">Published roles save into a private working draft until published.</p>
+      </div>
+      <button type="button" id="close-exp-editor" class="adm-btn adm-btn--ghost adm-btn--sm">Close</button>
+    </div>
+
+    <form id="exp-form" class="adm-form-grid">
+      <input type="hidden" name="id" id="exp-id" />
+      <input type="hidden" name="expectedVersion" id="exp-version" />
+      <input type="hidden" name="sortOrder" id="exp-sortOrder" value="1" />
+
+      <div class="adm-field">
+        <label class="adm-label" for="exp-organization">Organization name<span class="adm-label__req">*</span></label>
+        <input id="exp-organization" name="organization" class="adm-input" placeholder="e.g. LePKom, Universitas Gunadarma" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="exp-role">Role title<span class="adm-label__req">*</span></label>
+        <input id="exp-role" name="role" class="adm-input" placeholder="e.g. Course Instructor" required />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="exp-period">Employment period</label>
+        <input id="exp-period" name="periodLabel" class="adm-input" placeholder="e.g. April 2025 – Present (leave blank if undated)" />
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="exp-logo">Institution logo</label>
+        <select id="exp-logo" name="institutionLogoKey" class="adm-select">
+          <option value="none">None</option>
+          <option value="bni">BNI</option>
+          <option value="gunadarma">Universitas Gunadarma / LePKom</option>
+          <option value="ibm">IBM</option>
+        </select>
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="exp-relatedProject">Related published project (optional)</label>
+        <select id="exp-relatedProject" name="relatedProjectSlug" class="adm-select">
+          <option value="">None</option>
+          {projects.map((p) => (
+            <option value={p.slug}>{p.title} ({p.editorial_state})</option>
+          ))}
+        </select>
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="exp-state">Editorial state</label>
+        <select id="exp-state" name="editorialState" class="adm-select">
+          <option value="draft">Draft</option>
+          <option value="ready_for_review">Ready for review</option>
+          <option value="published">Published</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+      <div class="adm-field">
+        <label class="adm-checkbox-row">
+          <input type="checkbox" id="exp-isCurrent" name="isCurrent" />
+          <span>Current role</span>
+        </label>
+      </div>
+      <div class="adm-field">
+        <label class="adm-checkbox-row">
+          <input type="checkbox" id="exp-isSupplementary" name="isSupplementary" />
+          <span>Supplementary experience (renders below main timeline)</span>
+        </label>
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="exp-summary">Summary & responsibilities<span class="adm-label__req">*</span></label>
+        <textarea id="exp-summary" name="summary" class="adm-textarea" required></textarea>
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="exp-additionalNote">Additional note (optional)</label>
+        <textarea id="exp-additionalNote" name="additionalNote" class="adm-textarea" placeholder="Optional context note (e.g. separate simulated PoC)"></textarea>
+      </div>
+      <div class="adm-field adm-field--full">
+        <label class="adm-label" for="exp-focusAreas">Relevant competencies (comma-separated)</label>
+        <input id="exp-focusAreas" name="focusAreas" class="adm-input" placeholder="Application support, microservices monitoring, log analysis" />
+      </div>
+
+      <div class="adm-field adm-field--full">
+        <div class="adm-actions-bar">
+          <button type="button" id="delete-exp-permanent" class="adm-btn adm-btn--danger adm-btn--sm" hidden>
+            Delete permanently
+          </button>
+          <div class="adm-actions-group">
+            <button type="button" id="cancel-exp-btn" class="adm-btn adm-btn--secondary">Cancel</button>
+            <button type="submit" class="adm-btn adm-btn--primary" id="save-exp-btn">Save draft</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <script>
+    const panel = document.getElementById('exp-editor-panel');
+    const heading = document.getElementById('exp-editor-heading');
+    const form = document.getElementById('exp-form') as HTMLFormElement | null;
+    const feedback = document.getElementById('exp-feedback');
+    const deletePermBtn = document.getElementById('delete-exp-permanent') as HTMLButtonElement | null;
+
+    function showFeedback(msg: string, kind: 'success' | 'error') {
+      if (!feedback) return;
+      feedback.textContent = msg;
+      feedback.className = `adm-alert adm-alert--${kind}`;
+      feedback.hidden = false;
+    }
+
+    function openEditor(record?: Record<string, unknown>) {
+      if (!panel || !form) return;
+      form.reset();
+      (document.getElementById('exp-id') as HTMLInputElement).value = String(record?.id ?? '');
+      (document.getElementById('exp-version') as HTMLInputElement).value = String(record?.version ?? '');
+      (document.getElementById('exp-sortOrder') as HTMLInputElement).value = String(record?.sort_order ?? 10);
+      (document.getElementById('exp-organization') as HTMLInputElement).value = String(record?.organization ?? '');
+      (document.getElementById('exp-role') as HTMLInputElement).value = String(record?.role ?? '');
+      (document.getElementById('exp-period') as HTMLInputElement).value = String(record?.period_label ?? '');
+      (document.getElementById('exp-logo') as HTMLSelectElement).value = String(record?.institution_logo_key ?? 'none');
+      (document.getElementById('exp-relatedProject') as HTMLSelectElement).value = String(record?.related_project_slug ?? '');
+      (document.getElementById('exp-state') as HTMLSelectElement).value = String(record?.editorial_state ?? 'draft');
+      (document.getElementById('exp-isCurrent') as HTMLInputElement).checked = Boolean(record?.is_current);
+      (document.getElementById('exp-isSupplementary') as HTMLInputElement).checked = Boolean(record?.is_supplementary);
+      (document.getElementById('exp-summary') as HTMLTextAreaElement).value = String(record?.summary ?? '');
+      (document.getElementById('exp-additionalNote') as HTMLTextAreaElement).value = String(record?.additional_note ?? '');
+      const focus = Array.isArray(record?.focus_areas) ? (record.focus_areas as string[]).join(', ') : '';
+      (document.getElementById('exp-focusAreas') as HTMLInputElement).value = focus;
+
+      if (heading) heading.textContent = record?.id ? `Edit: ${record.role}` : 'New experience role';
+      if (deletePermBtn) deletePermBtn.hidden = !record?.id;
+      panel.hidden = false;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    document.getElementById('new-exp-btn')?.addEventListener('click', () => openEditor());
+    document.getElementById('close-exp-editor')?.addEventListener('click', () => { if (panel) panel.hidden = true; });
+    document.getElementById('cancel-exp-btn')?.addEventListener('click', () => { if (panel) panel.hidden = true; });
+
+    document.querySelectorAll('.edit-exp-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tr = btn.closest('tr');
+        const rec = tr?.dataset.record ? JSON.parse(tr.dataset.record) : undefined;
+        openEditor(rec);
+      });
+    });
+
+    document.querySelectorAll('.link-exp-photo-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = (btn as HTMLElement).dataset.sourceKey;
+        const openPicker = (window as unknown as { openCmsMediaPicker?: (opts: Record<string, unknown>) => void }).openCmsMediaPicker;
+        openPicker?.({
+          category: 'experience',
+          kind: 'experience_photo',
+          entityType: 'experience',
+          entitySourceKey: key,
+          purpose: 'experience_photo',
+          onSelect: () => {
+            (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Photo linked to experience.');
+          },
+        });
+      });
+    });
+
+    async function persistOrder(rows: HTMLTableRowElement[]) {
+      const orderedIds = rows.map((r) => r.dataset.id!).filter(Boolean);
+      const res = await fetch('/api/admin/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entityType: 'experience', orderedIds }),
+      });
+      if (res.ok) window.location.reload();
+    }
+
+    document.querySelectorAll('.move-exp-up').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tbody = document.querySelector('#exp-table tbody');
+        const tr = btn.closest('tr');
+        if (!tbody || !tr || !tr.previousElementSibling) return;
+        tbody.insertBefore(tr, tr.previousElementSibling);
+        void persistOrder(Array.from(tbody.querySelectorAll('tr')));
+      });
+    });
+
+    document.querySelectorAll('.move-exp-down').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tbody = document.querySelector('#exp-table tbody');
+        const tr = btn.closest('tr');
+        if (!tbody || !tr || !tr.nextElementSibling) return;
+        tbody.insertBefore(tr.nextElementSibling, tr);
+        void persistOrder(Array.from(tbody.querySelectorAll('tr')));
+      });
+    });
+
+    document.querySelectorAll('.archive-exp-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.closest('tr')?.dataset.id;
+        if (!id || !confirm('Archive this experience record? You can recover it from Revision History.')) return;
+        const res = await fetch(`/api/admin/experiences?id=${encodeURIComponent(id)}&mode=archive`, { method: 'DELETE' });
+        if (res.ok) window.location.reload();
+        else showFeedback('Unable to archive experience.', 'error');
+      });
+    });
+
+    deletePermBtn?.addEventListener('click', async () => {
+      const id = (document.getElementById('exp-id') as HTMLInputElement).value;
+      if (!id || !confirm('Permanently delete this experience record? A snapshot will be kept in revision history.')) return;
+      const res = await fetch(`/api/admin/experiences?id=${encodeURIComponent(id)}&mode=delete`, { method: 'DELETE' });
+      if (res.ok) window.location.reload();
+      else showFeedback('Unable to delete experience.', 'error');
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form) return;
+      const fd = new FormData(form);
+      const id = String(fd.get('id') ?? '').trim() || undefined;
+      const payload = {
+        id,
+        organization: String(fd.get('organization') ?? '').trim(),
+        role: String(fd.get('role') ?? '').trim(),
+        periodLabel: String(fd.get('periodLabel') ?? '').trim() || null,
+        institutionLogoKey: String(fd.get('institutionLogoKey') ?? 'none'),
+        relatedProjectSlug: String(fd.get('relatedProjectSlug') ?? '').trim() || null,
+        editorialState: String(fd.get('editorialState') ?? 'draft'),
+        isCurrent: fd.get('isCurrent') === 'on',
+        isSupplementary: fd.get('isSupplementary') === 'on',
+        summary: String(fd.get('summary') ?? '').trim(),
+        additionalNote: String(fd.get('additionalNote') ?? '').trim() || null,
+        focusAreas: String(fd.get('focusAreas') ?? '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        sortOrder: Number(fd.get('sortOrder') || '10'),
+        expectedVersion: fd.get('expectedVersion') ? Number(fd.get('expectedVersion')) : undefined,
+        saveMode: 'draft',
+      };
+
+      const res = await fetch('/api/admin/experiences', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showFeedback(data.error || 'Unable to save experience.', 'error');
+        return;
+      }
+      window.location.reload();
+    });
+  </script>
+</AdminLayout>

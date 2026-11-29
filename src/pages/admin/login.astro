@@ -1,0 +1,214 @@
+---
+import '@fontsource-variable/inter';
+import '@/styles/tokens.css';
+import '@/styles/admin.css';
+import { sanitizeAdminNextPath } from '@/lib/admin/validation';
+
+export const prerender = false;
+
+const nextPath = sanitizeAdminNextPath(Astro.url.searchParams.get('next'));
+const authError = Astro.locals.authError ?? null;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Sign in | Michael-dvs CMS</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="admin-body">
+    <main class="admin-login-wrap">
+      <section class="admin-login-card" aria-labelledby="login-heading">
+        <p class="admin-login-card__brand">Michael-dvs CMS</p>
+        <h1 id="login-heading" class="admin-login-card__title">Administrator sign in</h1>
+        <p class="admin-login-card__sub">
+          Enter your authorized email address to receive a one-time 6-digit verification code.
+        </p>
+
+        {authError && (
+          <div class="adm-alert adm-alert--error" role="alert">
+            {authError}
+          </div>
+        )}
+
+        <div id="login-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+        <form id="otp-request-form" novalidate>
+          <div class="adm-field">
+            <label class="adm-label" for="admin-email">
+              Authorized email<span class="adm-label__req">*</span>
+            </label>
+            <input
+              id="admin-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+              placeholder="name@example.com"
+              class="adm-input"
+            />
+          </div>
+
+          <div style="margin-top:1rem;">
+            <button type="submit" class="adm-btn adm-btn--primary" id="send-code-btn" style="width:100%;">
+              Send verification code
+            </button>
+          </div>
+        </form>
+
+        <form id="otp-verify-form" hidden novalidate style="margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--color-border-subtle);">
+          <input type="hidden" id="verify-next" value={nextPath} />
+
+          <div class="adm-field">
+            <label class="adm-label" for="admin-otp">
+              6-digit verification code<span class="adm-label__req">*</span>
+            </label>
+            <input
+              id="admin-otp"
+              name="token"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6,8}"
+              maxlength="8"
+              required
+              placeholder="000000"
+              class="adm-input adm-otp-input"
+            />
+            <p class="adm-hint">Check your inbox for the numeric code. Codes expire automatically.</p>
+          </div>
+
+          <div style="margin-top:1rem;display:flex;flex-direction:column;gap:0.5rem;">
+            <button type="submit" class="adm-btn adm-btn--primary" id="verify-code-btn" style="width:100%;">
+              Verify and open dashboard
+            </button>
+            <button type="button" class="adm-btn adm-btn--secondary" id="resend-code-btn" style="width:100%;" disabled>
+              Resend code
+            </button>
+          </div>
+        </form>
+
+        <p class="adm-hint" style="margin-top:1.5rem;text-align:center;">
+          Private administration workspace. Public registration is disabled.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      const reqForm = document.getElementById('otp-request-form') as HTMLFormElement | null;
+      const verForm = document.getElementById('otp-verify-form') as HTMLFormElement | null;
+      const emailInput = document.getElementById('admin-email') as HTMLInputElement | null;
+      const otpInput = document.getElementById('admin-otp') as HTMLInputElement | null;
+      const nextInput = document.getElementById('verify-next') as HTMLInputElement | null;
+      const feedback = document.getElementById('login-feedback');
+      const sendBtn = document.getElementById('send-code-btn') as HTMLButtonElement | null;
+      const verifyBtn = document.getElementById('verify-code-btn') as HTMLButtonElement | null;
+      const resendBtn = document.getElementById('resend-code-btn') as HTMLButtonElement | null;
+
+      let cooldownTimer: number | null = null;
+
+      function setFeedback(message: string, kind: 'info' | 'success' | 'error') {
+        if (!feedback) return;
+        feedback.textContent = message;
+        feedback.className = `adm-alert adm-alert--${kind}`;
+        feedback.hidden = false;
+      }
+
+      function startCooldown(seconds: number) {
+        if (!resendBtn) return;
+        if (cooldownTimer) window.clearInterval(cooldownTimer);
+        let remaining = seconds;
+        resendBtn.disabled = true;
+        resendBtn.textContent = `Resend code (${remaining}s)`;
+        cooldownTimer = window.setInterval(() => {
+          remaining -= 1;
+          if (remaining <= 0) {
+            if (cooldownTimer) window.clearInterval(cooldownTimer);
+            resendBtn.disabled = false;
+            resendBtn.textContent = 'Resend code';
+          } else {
+            resendBtn.textContent = `Resend code (${remaining}s)`;
+          }
+        }, 1000);
+      }
+
+      async function requestOtp() {
+        const email = emailInput?.value.trim() ?? '';
+        if (!email) {
+          setFeedback('Enter your authorized email address.', 'error');
+          emailInput?.focus();
+          return;
+        }
+        if (sendBtn) sendBtn.disabled = true;
+        setFeedback('Sending verification code...', 'info');
+        try {
+          const res = await fetch('/api/admin/auth/request-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setFeedback(data.error || 'Unable to send code.', 'error');
+            if (data.retryAfterSeconds) startCooldown(data.retryAfterSeconds);
+            return;
+          }
+          setFeedback(data.message || 'Verification code sent.', 'success');
+          if (verForm) verForm.hidden = false;
+          startCooldown(data.cooldownSeconds ?? 60);
+          otpInput?.focus();
+        } catch {
+          setFeedback('Network error while requesting verification code.', 'error');
+        } finally {
+          if (sendBtn) sendBtn.disabled = false;
+        }
+      }
+
+      reqForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        void requestOtp();
+      });
+
+      resendBtn?.addEventListener('click', () => {
+        void requestOtp();
+      });
+
+      verForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = emailInput?.value.trim() ?? '';
+        const token = otpInput?.value.trim() ?? '';
+        if (!token) {
+          setFeedback('Enter the 6-digit verification code from your email.', 'error');
+          otpInput?.focus();
+          return;
+        }
+        if (verifyBtn) verifyBtn.disabled = true;
+        setFeedback('Verifying code...', 'info');
+        try {
+          const res = await fetch('/api/admin/auth/verify-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email,
+              token,
+              next: nextInput?.value || '/admin',
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setFeedback(data.error || 'Verification failed.', 'error');
+            return;
+          }
+          window.location.href = data.redirectTo || '/admin';
+        } catch {
+          setFeedback('Network error while verifying code.', 'error');
+        } finally {
+          if (verifyBtn) verifyBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

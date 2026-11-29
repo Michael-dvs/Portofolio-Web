@@ -1,0 +1,199 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminIcon from '@/components/admin/AdminIcon.astro';
+import { getOverviewData } from '@/lib/admin/repository';
+
+export const prerender = false;
+
+const data = await getOverviewData({
+  admin: Astro.locals.admin!,
+  supabase: Astro.locals.supabase,
+});
+
+function formatTimestamp(iso: string | null | undefined): string {
+  if (!iso) return 'Not recorded';
+  try {
+    return new Date(iso).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
+---
+
+<AdminLayout
+  title="Overview"
+  activeNav="overview"
+  description="Real-time status of published records, pending drafts, media approvals, and recent publications."
+>
+  <Fragment slot="actions">
+    <a href="/admin/preview" class="adm-btn adm-btn--secondary">
+      <AdminIcon name="eye" size={16} />
+      <span>Preview changes</span>
+    </a>
+    <a href="/admin/projects/new" class="adm-btn adm-btn--primary">
+      <AdminIcon name="plus" size={16} />
+      <span>Add project</span>
+    </a>
+  </Fragment>
+
+  <section aria-label="Portfolio record summary" class="adm-summary-strip">
+    <div class="adm-summary-cell">
+      <div class="adm-summary-cell__label">Published projects</div>
+      <div class="adm-summary-cell__value">{data.counts.publishedProjects}</div>
+      <div class="adm-summary-cell__meta">{data.counts.totalProjects} total in archive</div>
+    </div>
+    <div class="adm-summary-cell">
+      <div class="adm-summary-cell__label">Pending draft edits</div>
+      <div class="adm-summary-cell__value">{data.counts.pendingDraftRevisions}</div>
+      <div class="adm-summary-cell__meta">{data.counts.draftRecords} unpublished records</div>
+    </div>
+    <div class="adm-summary-cell">
+      <div class="adm-summary-cell__label">Credentials</div>
+      <div class="adm-summary-cell__value">{data.counts.credentials}</div>
+      <div class="adm-summary-cell__meta">Published certificates & honors</div>
+    </div>
+    <div class="adm-summary-cell">
+      <div class="adm-summary-cell__label">Pending media</div>
+      <div class="adm-summary-cell__value">{data.counts.pendingMediaApprovals}</div>
+      <div class="adm-summary-cell__meta">{data.counts.totalAssets} total library files</div>
+    </div>
+    <div class="adm-summary-cell" style="border-right:0;">
+      <div class="adm-summary-cell__label">Release revision</div>
+      <div class="adm-summary-cell__value">v{data.currentReleaseRevision}</div>
+      <div class="adm-summary-cell__meta">
+        {data.deployHookConfigured ? 'Deploy hook active' : 'Manual rebuild mode'}
+      </div>
+    </div>
+  </section>
+
+  <section class="admin-panel" aria-labelledby="quick-actions-heading" style="margin-bottom:1.25rem;">
+    <div class="admin-panel__head">
+      <div>
+        <h2 id="quick-actions-heading" class="admin-panel__title">Quick actions</h2>
+        <p class="admin-panel__sub">Jump directly to common editorial tasks.</p>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:0.625rem;">
+      <a href="/admin/projects/new" class="adm-btn adm-btn--secondary adm-btn--sm">Add project</a>
+      <a href="/admin/profile" class="adm-btn adm-btn--secondary adm-btn--sm">Update profile</a>
+      <a href="/admin/media" class="adm-btn adm-btn--secondary adm-btn--sm">Upload media</a>
+      <a href="/admin/credentials" class="adm-btn adm-btn--secondary adm-btn--sm">Add credential</a>
+      <a href="/admin/innovation" class="adm-btn adm-btn--secondary adm-btn--sm">Add achievement</a>
+      <a href="/admin/publishing" class="adm-btn adm-btn--primary adm-btn--sm">Review & publish</a>
+    </div>
+  </section>
+
+  <div class="adm-two-col">
+    <section class="admin-panel" aria-labelledby="pending-changes-heading">
+      <div class="admin-panel__head">
+        <div>
+          <h2 id="pending-changes-heading" class="admin-panel__title">Pending publication changes</h2>
+          <p class="admin-panel__sub">Saved working drafts awaiting publication. Live public records remain unchanged until published.</p>
+        </div>
+        <a href="/admin/publishing" class="adm-btn adm-btn--secondary adm-btn--sm">Publishing</a>
+      </div>
+
+      {data.pendingDrafts.length === 0 ? (
+        <div class="adm-empty">
+          <p>No unpublished working drafts right now.</p>
+          <a href="/admin/projects" class="adm-btn adm-btn--secondary adm-btn--sm">Browse projects</a>
+        </div>
+      ) : (
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Entity</th>
+                <th>Key</th>
+                <th>Status</th>
+                <th>Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.pendingDrafts.map((draft) => (
+                <tr>
+                  <td class="adm-row-title" style="text-transform:capitalize;">{draft.entity_type}</td>
+                  <td class="adm-mono">{draft.source_key}</td>
+                  <td>
+                    <span class="adm-status adm-status--pending">
+                      {draft.status === 'ready_to_publish' ? 'Ready to publish' : 'Draft saved'}
+                    </span>
+                  </td>
+                  <td>{formatTimestamp(draft.updated_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:1.25rem;">
+      <section class="admin-panel" aria-labelledby="latest-publish-heading">
+        <div class="admin-panel__head">
+          <div>
+            <h2 id="latest-publish-heading" class="admin-panel__title">Latest publication</h2>
+          </div>
+          <a href="/admin/publishing" class="adm-btn adm-btn--ghost adm-btn--sm">History</a>
+        </div>
+
+        {data.latestPublishRun ? (
+          <div style="display:flex;flex-direction:column;gap:0.5rem;font-size:0.875rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+              <span class="adm-row-title">Revision #{data.latestPublishRun.release_revision}</span>
+              <span class={`adm-status adm-status--${data.latestPublishRun.status}`}>
+                {data.latestPublishRun.status === 'failed'
+                  ? 'Publication failed'
+                  : data.latestPublishRun.status === 'published'
+                    ? 'Published'
+                    : data.latestPublishRun.status}
+              </span>
+            </div>
+            <p class="adm-hint">{data.latestPublishRun.trigger_summary || 'Content update'}</p>
+            <p class="adm-hint">
+              {formatTimestamp(data.latestPublishRun.completed_at ?? data.latestPublishRun.started_at)} · {data.latestPublishRun.published_items_count} draft(s) promoted
+            </p>
+            {data.latestPublishRun.error_message && (
+              <div class="adm-alert adm-alert--error" style="margin-bottom:0;">
+                {data.latestPublishRun.error_message}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p class="adm-hint">No publications triggered from the CMS yet. Current live baseline is revision v{data.currentReleaseRevision}.</p>
+        )}
+      </section>
+
+      <section class="admin-panel" aria-labelledby="recent-updates-heading">
+        <div class="admin-panel__head">
+          <div>
+            <h2 id="recent-updates-heading" class="admin-panel__title">Recent content updates</h2>
+          </div>
+        </div>
+
+        {data.recentUpdates.length === 0 ? (
+          <p class="adm-hint">No recent administrative actions recorded yet.</p>
+        ) : (
+          <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0.625rem;">
+            {data.recentUpdates.slice(0, 6).map((item) => (
+              <li style="padding-bottom:0.625rem;border-bottom:1px solid var(--color-border-subtle);font-size:0.84375rem;">
+                <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+                  <strong>{item.operation.replace(/_/g, ' ')}</strong>
+                  <span class="adm-hint">{formatTimestamp(item.created_at)}</span>
+                </div>
+                <div class="adm-hint">
+                  {item.entity_type}{item.source_key ? ` · ${item.source_key}` : ''}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  </div>
+</AdminLayout>

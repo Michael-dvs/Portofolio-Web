@@ -1,0 +1,238 @@
+---
+import '@fontsource-variable/inter';
+import '@/styles/tokens.css';
+import '@/styles/admin.css';
+import AdminIcon from '@/components/admin/AdminIcon.astro';
+import type { AdminIconName } from '@/lib/admin/icons';
+import MediaPickerModal from '@/components/admin/MediaPickerModal.astro';
+import { listDrafts } from '@/lib/admin/repository';
+
+interface Props {
+  title: string;
+  activeNav: string;
+  description?: string;
+}
+
+const { title, activeNav, description } = Astro.props;
+const admin = Astro.locals.admin;
+
+let pendingDraftCount = 0;
+if (admin) {
+  try {
+    const drafts = await listDrafts({ admin, supabase: Astro.locals.supabase });
+    pendingDraftCount = drafts.length;
+  } catch {
+    pendingDraftCount = 0;
+  }
+}
+
+interface NavItem {
+  key: string;
+  label: string;
+  href: string;
+  icon: AdminIconName;
+  badge?: number;
+}
+
+const primaryNav: NavItem[] = [
+  { key: 'overview', label: 'Overview', href: '/admin', icon: 'home' },
+  { key: 'profile', label: 'Profile & Homepage', href: '/admin/profile', icon: 'user' },
+  { key: 'experience', label: 'Experience', href: '/admin/experience', icon: 'briefcase' },
+  { key: 'projects', label: 'Projects & Case Studies', href: '/admin/projects', icon: 'folder' },
+  { key: 'skills', label: 'Technical Skills', href: '/admin/skills', icon: 'cpu' },
+  { key: 'innovation', label: 'Research & Awards', href: '/admin/innovation', icon: 'award' },
+  { key: 'education', label: 'Education', href: '/admin/education', icon: 'book' },
+  { key: 'credentials', label: 'Credentials', href: '/admin/credentials', icon: 'shield' },
+];
+
+const opsNav: NavItem[] = [
+  { key: 'media', label: 'Media Library', href: '/admin/media', icon: 'image' },
+  {
+    key: 'publishing',
+    label: 'Publishing',
+    href: '/admin/publishing',
+    icon: 'upload',
+    badge: pendingDraftCount > 0 ? pendingDraftCount : undefined,
+  },
+  { key: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>{title} | Michael-dvs CMS</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="admin-body">
+    <div class="admin-mobile-bar">
+      <button
+        type="button"
+        class="admin-icon-btn"
+        id="admin-menu-open"
+        aria-label="Open navigation menu"
+        aria-controls="admin-sidebar"
+        aria-expanded="false"
+      >
+        <AdminIcon name="menu" size={20} />
+      </button>
+      <span class="admin-mobile-bar__title">{title}</span>
+      <a href="/admin/preview" class="admin-icon-btn" aria-label="Preview pending site">
+        <AdminIcon name="eye" size={18} />
+      </a>
+    </div>
+
+    <div class="admin-drawer-backdrop" id="admin-drawer-backdrop" aria-hidden="true"></div>
+
+    <div class="admin-shell">
+      <aside id="admin-sidebar" class="admin-sidebar" aria-label="Administration navigation">
+        <div class="admin-sidebar__brand">
+          <a href="/admin" class="admin-brand-link">
+            <span class="admin-brand-link__wordmark">Michael-dvs</span>
+            <span class="admin-brand-link__tag">CMS</span>
+          </a>
+          <button
+            type="button"
+            class="admin-icon-btn"
+            id="admin-menu-close"
+            aria-label="Close navigation menu"
+            style="display:none"
+          >
+            <AdminIcon name="close" size={18} />
+          </button>
+        </div>
+
+        <nav class="admin-nav">
+          <div>
+            <div class="admin-nav__group-label">Content</div>
+            <ul class="admin-nav__list">
+              {primaryNav.map((item) => (
+                <li>
+                  <a
+                    href={item.href}
+                    class="admin-nav__link"
+                    aria-current={activeNav === item.key ? 'page' : undefined}
+                  >
+                    <AdminIcon name={item.icon} size={17} />
+                    <span>{item.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <div class="admin-nav__group-label">Operations</div>
+            <ul class="admin-nav__list">
+              {opsNav.map((item) => (
+                <li>
+                  <a
+                    href={item.href}
+                    class="admin-nav__link"
+                    aria-current={activeNav === item.key ? 'page' : undefined}
+                  >
+                    <AdminIcon name={item.icon} size={17} />
+                    <span>{item.label}</span>
+                    {item.badge !== undefined && (
+                      <span class="admin-nav__count" aria-label={`${item.badge} pending drafts`}>
+                        {item.badge}
+                      </span>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </nav>
+
+        <div class="admin-sidebar__footer">
+          {admin && <div class="admin-user-email" title={admin.email}>{admin.email}</div>}
+          <a href="/admin/preview" class="admin-nav__link">
+            <AdminIcon name="eye" size={17} />
+            <span>Private preview</span>
+          </a>
+          <a href="/" class="admin-nav__link" target="_blank" rel="noopener noreferrer">
+            <AdminIcon name="external" size={17} />
+            <span>View public site</span>
+          </a>
+          <button type="button" id="admin-signout-btn" class="admin-nav__link" style="width:100%;border:0;background:transparent;cursor:pointer;text-align:left;">
+            <AdminIcon name="logout" size={17} />
+            <span>Sign out</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="admin-main" id="admin-main">
+        <div class="admin-container">
+          <header class="admin-page-head">
+            <div>
+              <h1 class="admin-page-head__title">{title}</h1>
+              {description && <p class="admin-page-head__desc">{description}</p>}
+            </div>
+            <div class="admin-page-head__actions">
+              <slot name="actions" />
+            </div>
+          </header>
+
+          <slot />
+        </div>
+      </main>
+    </div>
+
+    <div id="admin-toast" class="adm-toast" role="status" aria-live="polite" hidden></div>
+    <MediaPickerModal />
+
+    <script>
+      const sidebar = document.getElementById('admin-sidebar');
+      const backdrop = document.getElementById('admin-drawer-backdrop');
+      const openBtn = document.getElementById('admin-menu-open');
+      const closeBtn = document.getElementById('admin-menu-close');
+
+      function setDrawerOpen(open: boolean) {
+        if (!sidebar || !backdrop || !openBtn) return;
+        sidebar.classList.toggle('is-open', open);
+        backdrop.classList.toggle('is-open', open);
+        openBtn.setAttribute('aria-expanded', String(open));
+        if (closeBtn) closeBtn.style.display = open ? 'inline-flex' : 'none';
+        if (open) {
+          sidebar.querySelector<HTMLElement>('a, button')?.focus();
+        } else {
+          openBtn.focus();
+        }
+      }
+
+      openBtn?.addEventListener('click', () => setDrawerOpen(true));
+      closeBtn?.addEventListener('click', () => setDrawerOpen(false));
+      backdrop?.addEventListener('click', () => setDrawerOpen(false));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && sidebar?.classList.contains('is-open')) {
+          setDrawerOpen(false);
+        }
+      });
+
+      document.getElementById('admin-signout-btn')?.addEventListener('click', async () => {
+        await fetch('/api/admin/auth/logout', { method: 'POST' });
+        window.location.href = '/admin/login';
+      });
+
+      let toastTimer: number | null = null;
+      (window as unknown as { showAdminToast: (msg: string, isError?: boolean) => void }).showAdminToast = (
+        msg: string,
+        isError = false
+      ) => {
+        const el = document.getElementById('admin-toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.toggle('adm-toast--error', isError);
+        el.hidden = false;
+        if (toastTimer) window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          el.hidden = true;
+        }, 4200);
+      };
+    </script>
+  </body>
+</html>

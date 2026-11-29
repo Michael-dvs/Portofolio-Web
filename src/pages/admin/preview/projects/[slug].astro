@@ -1,0 +1,142 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
+import Icon from '@/components/shared/Icon.astro';
+import { refineProjectHeadline } from '@/lib/content/copyNormalize';
+import { buildPrivatePreviewContent } from '@/lib/admin/repository';
+
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const { content, pendingDraftCount } = await buildPrivatePreviewContent({
+  admin: Astro.locals.admin!,
+  supabase: Astro.locals.supabase,
+});
+
+const project = content.projects.find((p) => p.slug === slug);
+if (!project) {
+  return Astro.redirect('/admin/projects', 302);
+}
+
+const detail = project.detail;
+const heroAsset = content.assets.find(
+  (asset) =>
+    asset.entityType === 'project' &&
+    asset.entitySourceKey === project.sourceKey &&
+    asset.purpose === 'hero_media'
+);
+---
+
+<div class="cms-preview-bar" role="region" aria-label="Private preview controls">
+  <div class="cms-preview-bar__inner">
+    <span>
+      <strong>Private Case Study Preview</strong> · /projects/{project.slug} · {pendingDraftCount} pending draft(s)
+    </span>
+    <div style="display:flex;gap:0.875rem;align-items:center;">
+      <a href={`/admin/projects/${project.id}`} style="color:#e2e8f0;text-decoration:underline;">Back to editor</a>
+      <a href="/admin/publishing" style="padding:0.35rem 0.75rem;border-radius:6px;background:#22396f;color:#fff;text-decoration:none;font-weight:600;">Publishing</a>
+    </div>
+  </div>
+</div>
+
+<BaseLayout
+  content={content}
+  title={`[Preview] ${detail?.seo.title ?? project.title}`}
+  description={detail?.seo.description ?? project.shortDescription}
+  pathname={`/projects/${project.slug}`}
+  noindex={true}
+>
+  <article style="padding-bottom:4rem;">
+    <header class="page-header">
+      <div class="container">
+        <a href="/admin/preview" class="back-link">← Preview homepage</a>
+        <p style="font-size:var(--text-caption);color:var(--color-text-muted);margin-bottom:0.5rem;">
+          {project.categoryLabel}{project.lifecycleLabel ? ` · ${project.lifecycleLabel}` : ''}
+        </p>
+        <h1 class="page-title">{project.title}</h1>
+        <p class="page-intro">{refineProjectHeadline(project.headline)}</p>
+        <p style="margin-top:0.75rem;color:var(--color-text-secondary);max-width:60ch;">{project.shortDescription}</p>
+        <p style="margin-top:0.75rem;font-size:var(--text-meta);color:var(--color-text-muted);">
+          Stack: {project.stack.join(', ')}
+        </p>
+      </div>
+    </header>
+
+    {heroAsset?.publicUrl && (
+      <section class="container" style="margin-bottom:2.5rem;">
+        <figure style="background:var(--color-surface-frame);border:1px solid var(--color-border);border-radius:10px;padding:1rem;">
+          <img src={heroAsset.publicUrl} alt={heroAsset.altText} style="width:100%;height:auto;border-radius:6px;" />
+          {heroAsset.caption && <figcaption style="margin-top:0.5rem;font-size:var(--text-caption);color:var(--color-text-muted);">{heroAsset.caption}</figcaption>}
+        </figure>
+      </section>
+    )}
+
+    <div class="container">
+      {detail ? (
+        <div class="reading-column" style="display:flex;flex-direction:column;gap:2.25rem;">
+          <section>
+            <h2>Context</h2>
+            <p>{detail.overview}</p>
+            <p>{detail.problem}</p>
+          </section>
+          <section>
+            <h2>Approach and architecture</h2>
+            <p>{detail.approach}</p>
+            <p>{detail.architectureSummary}</p>
+            {detail.architectureNodes.length >= 2 && (
+              <div style="margin-top:1.5rem;">
+                <ArchitectureFlow nodes={detail.architectureNodes} label={`${project.title} architecture`} projectSlug={project.slug} />
+              </div>
+            )}
+          </section>
+          <section>
+            <h2>Ownership and limitations</h2>
+            <p>{detail.contribution}</p>
+            <p>{detail.limitations}</p>
+            {detail.verifiedResults && <p>{detail.verifiedResults}</p>}
+          </section>
+          {detail.evidenceLinks.length > 0 && (
+            <section>
+              <h2>Supporting links</h2>
+              <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:0.75rem;">
+                {detail.evidenceLinks.map((l) => (
+                  <a href={l.url} class="btn-secondary" target="_blank" rel="noopener noreferrer">
+                    <span>{l.label}</span>
+                    <Icon name="arrow-up-right" size={14} />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      ) : (
+        <div class="reading-column">
+          <p>This project currently has summary metadata only (no dedicated case study body enabled).</p>
+        </div>
+      )}
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .cms-preview-bar {
+    position: sticky;
+    top: 0;
+    z-index: 120;
+    background-color: #181a1f;
+    color: #ffffff;
+    font-family: var(--font-sans);
+    font-size: 0.84375rem;
+    border-bottom: 1px solid #2d323d;
+  }
+  .cms-preview-bar__inner {
+    max-width: 1200px;
+    margin-inline: auto;
+    padding: 0.625rem 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+</style>

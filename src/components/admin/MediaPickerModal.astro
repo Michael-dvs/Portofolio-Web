@@ -1,0 +1,269 @@
+---
+import AdminIcon from './AdminIcon.astro';
+---
+
+<dialog id="cms-media-picker" class="adm-dialog" aria-labelledby="cms-media-picker-title">
+  <div class="adm-dialog__head">
+    <div>
+      <h2 id="cms-media-picker-title" class="admin-panel__title">Select or upload media</h2>
+      <p class="admin-panel__sub" id="cms-media-picker-context">Choose an existing asset or upload a new file to private storage.</p>
+    </div>
+    <button type="button" class="admin-icon-btn" data-picker-close aria-label="Close media picker">
+      <AdminIcon name="close" size={18} />
+    </button>
+  </div>
+
+  <div class="adm-dialog__body">
+    <div style="display:flex;flex-wrap:wrap;gap:0.625rem;margin-bottom:1rem;align-items:center;">
+      <input
+        type="search"
+        id="picker-search"
+        class="adm-input"
+        placeholder="Search by key, alt text, or filename"
+        style="flex:1 1 200px;"
+      />
+      <select id="picker-category" class="adm-select" style="width:auto;min-width:150px;" aria-label="Filter by category">
+        <option value="all">All categories</option>
+        <option value="profile">Profile</option>
+        <option value="experience">Experience</option>
+        <option value="projects">Projects</option>
+        <option value="research">Research & awards</option>
+        <option value="certificates">Certificates</option>
+        <option value="documents">CV & documents</option>
+        <option value="logos">Institution logos</option>
+      </select>
+      <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm" id="picker-toggle-upload">
+        <AdminIcon name="upload" size={15} />
+        <span>Upload new</span>
+      </button>
+    </div>
+
+    <div id="picker-upload-panel" class="admin-panel" hidden style="margin-bottom:1rem;background:var(--color-surface);">
+      <form id="picker-upload-form" class="adm-form-grid">
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="picker-file">File (JPEG, PNG, WebP, AVIF, or PDF)<span class="adm-label__req">*</span></label>
+          <input id="picker-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,application/pdf" class="adm-input" required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="picker-alt">Alt text / description<span class="adm-label__req">*</span></label>
+          <input id="picker-alt" name="altText" type="text" class="adm-input" placeholder="Describe what appears in the image or document" required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="picker-caption">Caption (optional)</label>
+          <input id="picker-caption" name="caption" type="text" class="adm-input" placeholder="Optional caption shown below media" />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="picker-upload-cat">Category</label>
+          <select id="picker-upload-cat" name="category" class="adm-select">
+            <option value="projects">Projects</option>
+            <option value="profile">Profile</option>
+            <option value="experience">Experience</option>
+            <option value="research">Research & awards</option>
+            <option value="certificates">Certificates</option>
+            <option value="documents">CV & documents</option>
+            <option value="logos">Institution logos</option>
+          </select>
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="picker-upload-kind">Asset kind</label>
+          <select id="picker-upload-kind" name="kind" class="adm-select">
+            <option value="project_image">Project image</option>
+            <option value="portrait">Portrait</option>
+            <option value="experience_photo">Experience photo</option>
+            <option value="innovation_photo">Research / award photo</option>
+            <option value="certificate">Certificate preview image</option>
+            <option value="certificate_pdf">Certificate PDF</option>
+            <option value="cv_pdf">Public CV PDF</option>
+            <option value="institution_logo">Institution logo</option>
+          </select>
+        </div>
+        <div class="adm-field adm-field--full" style="display:flex;flex-direction:row;gap:0.5rem;align-items:center;">
+          <button type="submit" class="adm-btn adm-btn--primary adm-btn--sm" id="picker-upload-submit">Upload to private storage</button>
+          <span id="picker-upload-status" class="adm-hint" aria-live="polite"></span>
+        </div>
+      </form>
+    </div>
+
+    <div id="picker-status" class="adm-hint" aria-live="polite" style="margin-bottom:0.75rem;"></div>
+    <div id="picker-grid" class="adm-media-grid"></div>
+  </div>
+
+  <div class="adm-dialog__foot">
+    <button type="button" class="adm-btn adm-btn--secondary" data-picker-close>Close</button>
+  </div>
+</dialog>
+
+<script>
+  interface PickerAsset {
+    id: string;
+    source_key: string;
+    alt_text: string;
+    caption: string | null;
+    category: string;
+    kind: string;
+    mime_type: string;
+    storage_visibility: string;
+    approval_state: string;
+    preview_url: string | null;
+  }
+
+  interface PickerOptions {
+    category?: string;
+    kind?: string;
+    entityType?: string;
+    entitySourceKey?: string;
+    purpose?: string;
+    onSelect: (asset: PickerAsset) => void;
+  }
+
+  const dialog = document.getElementById('cms-media-picker') as HTMLDialogElement | null;
+  const grid = document.getElementById('picker-grid');
+  const statusEl = document.getElementById('picker-status');
+  const searchEl = document.getElementById('picker-search') as HTMLInputElement | null;
+  const catEl = document.getElementById('picker-category') as HTMLSelectElement | null;
+  const toggleUploadBtn = document.getElementById('picker-toggle-upload');
+  const uploadPanel = document.getElementById('picker-upload-panel');
+  const uploadForm = document.getElementById('picker-upload-form') as HTMLFormElement | null;
+  const uploadStatus = document.getElementById('picker-upload-status');
+
+  let activeOptions: PickerOptions | null = null;
+  let loadedAssets: PickerAsset[] = [];
+
+  async function loadPickerAssets() {
+    if (!grid || !statusEl) return;
+    statusEl.textContent = 'Loading media library...';
+    grid.innerHTML = '';
+    const params = new URLSearchParams();
+    if (catEl?.value && catEl.value !== 'all') params.set('category', catEl.value);
+    if (searchEl?.value.trim()) params.set('search', searchEl.value.trim());
+
+    try {
+      const res = await fetch(`/api/admin/media?${params.toString()}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load media.');
+      loadedAssets = data.items ?? [];
+      statusEl.textContent = loadedAssets.length
+        ? `${loadedAssets.length} asset${loadedAssets.length === 1 ? '' : 's'} available`
+        : 'No matching assets found. Upload a new file above.';
+      renderPickerGrid();
+    } catch (err) {
+      statusEl.textContent = err instanceof Error ? err.message : 'Unable to load media.';
+    }
+  }
+
+  function renderPickerGrid() {
+    if (!grid) return;
+    grid.innerHTML = '';
+    for (const asset of loadedAssets) {
+      const card = document.createElement('div');
+      card.className = 'adm-media-card';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'adm-media-card__thumb';
+      if (asset.mime_type === 'application/pdf') {
+        thumb.innerHTML = '<span class="adm-mono" style="color:var(--color-text-muted)">PDF document</span>';
+      } else if (asset.preview_url) {
+        const img = document.createElement('img');
+        img.src = asset.preview_url;
+        img.alt = asset.alt_text;
+        img.loading = 'lazy';
+        thumb.appendChild(img);
+      } else {
+        thumb.innerHTML = '<span class="adm-hint">Preview unavailable</span>';
+      }
+
+      const body = document.createElement('div');
+      body.className = 'adm-media-card__body';
+
+      const keyEl = document.createElement('div');
+      keyEl.className = 'adm-row-title adm-mono';
+      keyEl.textContent = asset.source_key;
+
+      const altEl = document.createElement('div');
+      altEl.className = 'adm-row-sub';
+      altEl.textContent = asset.alt_text;
+
+      const badge = document.createElement('span');
+      badge.className = `adm-status ${asset.storage_visibility === 'public' ? 'adm-status--published' : 'adm-status--pending'}`;
+      badge.textContent = asset.storage_visibility === 'public' ? 'Public' : 'Private draft';
+
+      const actions = document.createElement('div');
+      actions.className = 'adm-media-card__actions';
+      const selectBtn = document.createElement('button');
+      selectBtn.type = 'button';
+      selectBtn.className = 'adm-btn adm-btn--primary adm-btn--sm';
+      selectBtn.textContent = 'Select';
+      selectBtn.addEventListener('click', async () => {
+        if (!activeOptions) return;
+        if (activeOptions.entityType && activeOptions.entitySourceKey && activeOptions.purpose) {
+          await fetch('/api/admin/media-links', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              assetId: asset.id,
+              entityType: activeOptions.entityType,
+              entitySourceKey: activeOptions.entitySourceKey,
+              purpose: activeOptions.purpose,
+              sortOrder: 0,
+            }),
+          });
+        }
+        activeOptions.onSelect(asset);
+        dialog?.close();
+      });
+      actions.appendChild(selectBtn);
+
+      body.append(keyEl, altEl, badge, actions);
+      card.append(thumb, body);
+      grid.appendChild(card);
+    }
+  }
+
+  toggleUploadBtn?.addEventListener('click', () => {
+    if (uploadPanel) uploadPanel.hidden = !uploadPanel.hidden;
+  });
+
+  searchEl?.addEventListener('input', () => {
+    void loadPickerAssets();
+  });
+
+  catEl?.addEventListener('change', () => {
+    void loadPickerAssets();
+  });
+
+  uploadForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!uploadForm || !uploadStatus) return;
+    uploadStatus.textContent = 'Uploading and validating file...';
+    const formData = new FormData(uploadForm);
+    try {
+      const res = await fetch('/api/admin/media', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed.');
+      uploadStatus.textContent = `Uploaded ${data.asset.source_key} to private storage.`;
+      uploadForm.reset();
+      if (uploadPanel) uploadPanel.hidden = true;
+      await loadPickerAssets();
+    } catch (err) {
+      uploadStatus.textContent = err instanceof Error ? err.message : 'Upload failed.';
+    }
+  });
+
+  dialog?.querySelectorAll('[data-picker-close]').forEach((btn) => {
+    btn.addEventListener('click', () => dialog.close());
+  });
+
+  (window as unknown as { openCmsMediaPicker: (opts: PickerOptions) => void }).openCmsMediaPicker = (
+    opts
+  ) => {
+    activeOptions = opts;
+    if (catEl && opts.category) catEl.value = opts.category;
+    const upCat = document.getElementById('picker-upload-cat') as HTMLSelectElement | null;
+    const upKind = document.getElementById('picker-upload-kind') as HTMLSelectElement | null;
+    if (upCat && opts.category) upCat.value = opts.category;
+    if (upKind && opts.kind) upKind.value = opts.kind;
+    if (uploadPanel) uploadPanel.hidden = true;
+    dialog?.showModal();
+    void loadPickerAssets();
+  };
+</script>

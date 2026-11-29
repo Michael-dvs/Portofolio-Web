@@ -18,6 +18,17 @@ const portraitAsset =
     (asset) => asset.entityType === 'profile' && asset.purpose === 'hero_portrait'
   ) ?? null;
 
+const vis = content.profile.sectionVisibility ?? {
+  about: true,
+  experience: true,
+  selectedWork: true,
+  expertise: true,
+  awards: true,
+  education: true,
+  credentials: true,
+  contact: true,
+};
+
 const hasHomeCertPreview = content.credentials.some(
   (cred) => cred.featuredOnHome && cred.previewAssetKey !== null
 );
@@ -30,17 +41,19 @@ const hasHomeCertPreview = content.credentials.some(
   pathname="/"
 >
   <HeroSection profile={content.profile} portraitAsset={portraitAsset} />
-  <AboutSection profile={content.profile} />
-  <ExperienceSection experiences={content.experiences} assets={content.assets} />
-  <SelectedWorkSection projects={content.featuredProjects} assets={content.assets} />
-  <ExpertiseSection groups={content.expertise} projects={content.projects} />
-  <AwardsSection innovations={content.innovations} assets={content.assets} />
-  <EducationCredentialsSection
-    profile={content.profile}
-    credentials={content.credentials}
-    assets={content.assets}
-  />
-  <ContactSection profile={content.profile} publicCvUrl={content.publicCvUrl} />
+  {vis.about && <AboutSection profile={content.profile} />}
+  {vis.experience && <ExperienceSection experiences={content.experiences} assets={content.assets} />}
+  {vis.selectedWork && <SelectedWorkSection projects={content.featuredProjects} assets={content.assets} />}
+  {vis.expertise && <ExpertiseSection groups={content.expertise} projects={content.projects} />}
+  {vis.awards && <AwardsSection innovations={content.innovations} assets={content.assets} />}
+  {(vis.education || vis.credentials) && (
+    <EducationCredentialsSection
+      profile={content.profile}
+      credentials={content.credentials}
+      assets={content.assets}
+    />
+  )}
+  {vis.contact && <ContactSection profile={content.profile} publicCvUrl={content.publicCvUrl} />}
   <MediaLightbox />
   {hasHomeCertPreview && <CertificateViewer />}
 </BaseLayout>

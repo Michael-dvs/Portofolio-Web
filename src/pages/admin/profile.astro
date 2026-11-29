@@ -1,0 +1,418 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { getProfile } from '@/lib/admin/repository';
+import { listMediaAssets } from '@/lib/admin/mediaRepository';
+
+export const prerender = false;
+
+const ctx = { admin: Astro.locals.admin!, supabase: Astro.locals.supabase };
+const [{ live, draft }, assets] = await Promise.all([getProfile(ctx), listMediaAssets(ctx)]);
+
+const active = draft ? { ...live, ...(draft.payload as Record<string, unknown>) } : live;
+const vis = (active.section_visibility ?? {}) as Record<string, boolean>;
+const socialLinks = (active.verified_social_links ?? []) as Array<{
+  platform: string;
+  label: string;
+  url: string;
+}>;
+const aboutParagraphs = (active.about_paragraphs ?? []) as string[];
+const contact = active.contact as { heading: string; invitation: string; email: string; location: string };
+const seo = active.seo as { title: string; description: string };
+
+const portraitLink = assets.find((a) =>
+  a.references?.some((r) => r.entity_type === 'profile' && r.purpose === 'hero_portrait')
+);
+const cvLink = assets.find((a) =>
+  a.references?.some((r) => r.entity_type === 'profile' && r.purpose === 'public_cv')
+);
+---
+
+<AdminLayout
+  title="Profile & Homepage"
+  activeNav="profile"
+  description="Manage identity copy, hero introduction, social links, section visibility, portrait, and public CV. Saving a draft preserves the live public site until published."
+>
+  <Fragment slot="actions">
+    <a href="/admin/preview" class="adm-btn adm-btn--secondary">Preview homepage</a>
+    {draft && (
+      <button type="button" id="discard-profile-draft" class="adm-btn adm-btn--danger">
+        Discard draft
+      </button>
+    )}
+  </Fragment>
+
+  {draft && (
+    <div class="adm-alert adm-alert--warning" role="status">
+      You have an unpublished working draft saved on {new Date(draft.updated_at).toLocaleString()}. Public visitors still see the published revision (v{live.version}).
+    </div>
+  )}
+
+  <div id="profile-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+  <form id="profile-form" data-version={live.version} data-education={JSON.stringify(active.education)} data-pathway={JSON.stringify(active.pathway_summary)}>
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">Identity & Hero</h2>
+          <p class="admin-panel__sub">Singleton primary profile record. Protected against accidental deletion.</p>
+        </div>
+        <span class="adm-status adm-status--published">Live v{live.version}</span>
+      </div>
+
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label class="adm-label" for="pf-fullName">Full name<span class="adm-label__req">*</span></label>
+          <input id="pf-fullName" name="fullName" class="adm-input" value={active.full_name} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="pf-wordmark">Website wordmark<span class="adm-label__req">*</span></label>
+          <input id="pf-wordmark" name="wordmark" class="adm-input" value={active.wordmark} required />
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="pf-headline">Professional headline<span class="adm-label__req">*</span></label>
+          <input id="pf-headline" name="headline" class="adm-input" value={active.headline} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="pf-eyebrow">Hero introduction eyebrow<span class="adm-label__req">*</span></label>
+          <input id="pf-eyebrow" name="heroEyebrow" class="adm-input" value={active.hero_eyebrow} required />
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="pf-heroBio">Hero biography<span class="adm-label__req">*</span></label>
+          <textarea id="pf-heroBio" name="heroBio" class="adm-textarea" required>{active.hero_bio}</textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">About section</h2>
+          <p class="admin-panel__sub">Separate paragraphs with a blank line.</p>
+        </div>
+      </div>
+
+      <div class="adm-form-grid">
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="pf-aboutHeading">About heading<span class="adm-label__req">*</span></label>
+          <input id="pf-aboutHeading" name="aboutHeading" class="adm-input" value={active.about_heading} required />
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="pf-aboutParagraphs">About narrative paragraphs<span class="adm-label__req">*</span></label>
+          <textarea id="pf-aboutParagraphs" name="aboutParagraphs" class="adm-textarea adm-textarea--tall" required>{aboutParagraphs.join('\n\n')}</textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">Contact & verified social links</h2>
+          <p class="admin-panel__sub">Only https:// and mailto: links are permitted. Never enter private phone numbers or job availability notices.</p>
+        </div>
+      </div>
+
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label class="adm-label" for="pf-contactHeading">Contact heading<span class="adm-label__req">*</span></label>
+          <input id="pf-contactHeading" name="contactHeading" class="adm-input" value={contact.heading} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="pf-contactEmail">Public email<span class="adm-label__req">*</span></label>
+          <input id="pf-contactEmail" name="contactEmail" type="email" class="adm-input" value={contact.email} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="pf-contactLocation">Location<span class="adm-label__req">*</span></label>
+          <input id="pf-contactLocation" name="contactLocation" class="adm-input" value={contact.location} required />
+        </div>
+        <div class="adm-field adm-field--full">
+          <label class="adm-label" for="pf-contactInvitation">Contact invitation<span class="adm-label__req">*</span></label>
+          <textarea id="pf-contactInvitation" name="contactInvitation" class="adm-textarea" required>{contact.invitation}</textarea>
+        </div>
+      </div>
+
+      <div style="margin-top:1.25rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.625rem;">
+          <span class="adm-label">Verified social links</span>
+          <button type="button" id="add-social-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Add link</button>
+        </div>
+        <div id="social-links-list" style="display:flex;flex-direction:column;gap:0.625rem;">
+          {socialLinks.map((link) => (
+            <div class="social-row" style="display:grid;grid-template-columns:140px 140px minmax(0,1fr) auto;gap:0.5rem;align-items:center;">
+              <select class="adm-select social-platform" aria-label="Platform">
+                <option value="linkedin" selected={link.platform === 'linkedin'}>LinkedIn</option>
+                <option value="github" selected={link.platform === 'github'}>GitHub</option>
+                <option value="email" selected={link.platform === 'email'}>Email</option>
+                <option value="huggingface" selected={link.platform === 'huggingface'}>Hugging Face</option>
+              </select>
+              <input class="adm-input social-label" value={link.label} placeholder="Label" aria-label="Link label" required />
+              <input class="adm-input social-url" value={link.url} placeholder="https://..." aria-label="Link URL" required />
+              <button type="button" class="adm-btn adm-btn--danger adm-btn--sm remove-social-btn">Remove</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">Portrait & Public CV</h2>
+          <p class="admin-panel__sub">Pick approved files from the Media Library or upload new private drafts.</p>
+        </div>
+      </div>
+
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <span class="adm-label">Hero portrait</span>
+          <p class="adm-hint" id="portrait-current">
+            {portraitLink ? `${portraitLink.source_key} (${portraitLink.storage_visibility})` : 'Using default local optimized portrait'}
+          </p>
+          <div>
+            <button type="button" id="pick-portrait-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Choose portrait</button>
+          </div>
+        </div>
+        <div class="adm-field">
+          <span class="adm-label">Public-safe CV PDF</span>
+          <p class="adm-hint" id="cv-current">
+            {cvLink ? `${cvLink.source_key} (${cvLink.storage_visibility})` : 'No public CV PDF linked yet (header button stays hidden)'}
+          </p>
+          <div>
+            <button type="button" id="pick-cv-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Choose CV PDF</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="admin-panel">
+      <div class="admin-panel__head">
+        <div>
+          <h2 class="admin-panel__title">Homepage section visibility & SEO</h2>
+          <p class="admin-panel__sub">Control which approved sections render on the homepage and customize page metadata.</p>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.4rem 1rem;margin-bottom:1.25rem;">
+        {(
+          [
+            ['about', 'About section'],
+            ['experience', 'Experience'],
+            ['selectedWork', 'Selected work'],
+            ['expertise', 'Technical skills'],
+            ['awards', 'Research & awards'],
+            ['education', 'Education'],
+            ['credentials', 'Credentials'],
+            ['contact', 'Contact'],
+          ] as const
+        ).map(([key, label]) => (
+          <label class="adm-checkbox-row">
+            <input type="checkbox" name={`vis_${key}`} checked={vis[key] !== false} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+
+      <div class="adm-form-grid">
+        <div class="adm-field">
+          <label class="adm-label" for="pf-seoTitle">SEO title<span class="adm-label__req">*</span></label>
+          <input id="pf-seoTitle" name="seoTitle" class="adm-input" value={seo.title} required />
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="pf-seoDesc">SEO meta description<span class="adm-label__req">*</span></label>
+          <input id="pf-seoDesc" name="seoDesc" class="adm-input" value={seo.description} required />
+        </div>
+      </div>
+
+      <div class="adm-actions-bar">
+        <span id="profile-dirty-indicator" class="adm-hint">All changes saved</span>
+        <div class="adm-actions-group">
+          <a href="/admin" class="adm-btn adm-btn--ghost">Cancel</a>
+          <button type="submit" class="adm-btn adm-btn--primary" id="save-profile-draft-btn">
+            Save draft
+          </button>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <script>
+    const form = document.getElementById('profile-form') as HTMLFormElement | null;
+    const feedback = document.getElementById('profile-feedback');
+    const dirtyEl = document.getElementById('profile-dirty-indicator');
+    const socialList = document.getElementById('social-links-list');
+    let isDirty = false;
+
+    function markDirty() {
+      isDirty = true;
+      if (dirtyEl) dirtyEl.textContent = 'Unsaved changes';
+    }
+
+    form?.addEventListener('input', markDirty);
+    form?.addEventListener('change', markDirty);
+
+    window.addEventListener('beforeunload', (e) => {
+      if (isDirty) {
+        e.preventDefault();
+      }
+    });
+
+    function showFeedback(msg: string, kind: 'success' | 'error' | 'info') {
+      if (!feedback) return;
+      feedback.textContent = msg;
+      feedback.className = `adm-alert adm-alert--${kind}`;
+      feedback.hidden = false;
+      feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    socialList?.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target.classList.contains('remove-social-btn')) {
+        target.closest('.social-row')?.remove();
+        markDirty();
+      }
+    });
+
+    document.getElementById('add-social-btn')?.addEventListener('click', () => {
+      if (!socialList) return;
+      const row = document.createElement('div');
+      row.className = 'social-row';
+      row.style.cssText = 'display:grid;grid-template-columns:140px 140px minmax(0,1fr) auto;gap:0.5rem;align-items:center;';
+      row.innerHTML = `
+        <select class="adm-select social-platform" aria-label="Platform">
+          <option value="linkedin">LinkedIn</option>
+          <option value="github">GitHub</option>
+          <option value="email">Email</option>
+          <option value="huggingface">Hugging Face</option>
+        </select>
+        <input class="adm-input social-label" placeholder="Label" aria-label="Link label" required />
+        <input class="adm-input social-url" placeholder="https://..." aria-label="Link URL" required />
+        <button type="button" class="adm-btn adm-btn--danger adm-btn--sm remove-social-btn">Remove</button>
+      `;
+      socialList.appendChild(row);
+      markDirty();
+    });
+
+    document.getElementById('pick-portrait-btn')?.addEventListener('click', () => {
+      const openPicker = (window as unknown as { openCmsMediaPicker?: (opts: Record<string, unknown>) => void }).openCmsMediaPicker;
+      openPicker?.({
+        category: 'profile',
+        kind: 'portrait',
+        entityType: 'profile',
+        entitySourceKey: 'primary',
+        purpose: 'hero_portrait',
+        onSelect: (asset: { source_key: string; storage_visibility: string }) => {
+          const el = document.getElementById('portrait-current');
+          if (el) el.textContent = `${asset.source_key} (${asset.storage_visibility})`;
+          (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Portrait linked to profile.');
+        },
+      });
+    });
+
+    document.getElementById('pick-cv-btn')?.addEventListener('click', () => {
+      const openPicker = (window as unknown as { openCmsMediaPicker?: (opts: Record<string, unknown>) => void }).openCmsMediaPicker;
+      openPicker?.({
+        category: 'documents',
+        kind: 'cv_pdf',
+        entityType: 'profile',
+        entitySourceKey: 'primary',
+        purpose: 'public_cv',
+        onSelect: (asset: { source_key: string; storage_visibility: string }) => {
+          const el = document.getElementById('cv-current');
+          if (el) el.textContent = `${asset.source_key} (${asset.storage_visibility})`;
+          (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('CV PDF linked to profile.');
+        },
+      });
+    });
+
+    document.getElementById('discard-profile-draft')?.addEventListener('click', async () => {
+      if (!confirm('Discard your unpublished profile draft and revert to the live published version?')) return;
+      const res = await fetch(`/api/admin/drafts?entityType=profile&entityId=${encodeURIComponent('00000000-0000-4000-8000-000000000100')}`, { method: 'DELETE' });
+      // Also reload fresh from server after resolving real profile id
+      const profileRes = await fetch('/api/admin/profile');
+      const profileData = await profileRes.json();
+      if (profileData?.live?.id) {
+        await fetch(`/api/admin/drafts?entityType=profile&entityId=${encodeURIComponent(profileData.live.id)}`, { method: 'DELETE' });
+      }
+      if (res.ok || profileRes.ok) {
+        isDirty = false;
+        window.location.reload();
+      }
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form) return;
+      const fd = new FormData(form);
+      const aboutParagraphs = String(fd.get('aboutParagraphs') ?? '')
+        .split(/\n\s*\n/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+
+      const verifiedSocialLinks = Array.from(document.querySelectorAll('.social-row')).map((row) => ({
+        platform: (row.querySelector('.social-platform') as HTMLSelectElement).value,
+        label: (row.querySelector('.social-label') as HTMLInputElement).value.trim(),
+        url: (row.querySelector('.social-url') as HTMLInputElement).value.trim(),
+      }));
+
+      const sectionVisibility = {
+        about: fd.get('vis_about') === 'on',
+        experience: fd.get('vis_experience') === 'on',
+        selectedWork: fd.get('vis_selectedWork') === 'on',
+        expertise: fd.get('vis_expertise') === 'on',
+        awards: fd.get('vis_awards') === 'on',
+        education: fd.get('vis_education') === 'on',
+        credentials: fd.get('vis_credentials') === 'on',
+        contact: fd.get('vis_contact') === 'on',
+      };
+
+      const payload = {
+        fullName: String(fd.get('fullName') ?? '').trim(),
+        wordmark: String(fd.get('wordmark') ?? '').trim(),
+        headline: String(fd.get('headline') ?? '').trim(),
+        heroEyebrow: String(fd.get('heroEyebrow') ?? '').trim(),
+        heroBio: String(fd.get('heroBio') ?? '').trim(),
+        aboutHeading: String(fd.get('aboutHeading') ?? '').trim(),
+        aboutParagraphs,
+        education: JSON.parse(form.dataset.education || '{}'),
+        pathwaySummary: JSON.parse(form.dataset.pathway || '{}'),
+        contact: {
+          heading: String(fd.get('contactHeading') ?? '').trim(),
+          invitation: String(fd.get('contactInvitation') ?? '').trim(),
+          email: String(fd.get('contactEmail') ?? '').trim(),
+          location: String(fd.get('contactLocation') ?? '').trim(),
+        },
+        verifiedSocialLinks,
+        seo: {
+          title: String(fd.get('seoTitle') ?? '').trim(),
+          description: String(fd.get('seoDesc') ?? '').trim(),
+        },
+        sectionVisibility,
+        expectedVersion: Number(form.dataset.version || '1'),
+        saveMode: 'draft',
+      };
+
+      const btn = document.getElementById('save-profile-draft-btn') as HTMLButtonElement | null;
+      if (btn) btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/admin/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback(data.error || 'Unable to save profile draft.', 'error');
+          return;
+        }
+        isDirty = false;
+        if (dirtyEl) dirtyEl.textContent = 'Draft saved';
+        showFeedback('Profile working draft saved. Preview your changes or publish from the Publishing page.', 'success');
+        (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.('Profile draft saved.');
+      } catch {
+        showFeedback('Network error while saving profile.', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  </script>
+</AdminLayout>

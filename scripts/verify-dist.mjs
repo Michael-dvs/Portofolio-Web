@@ -2,10 +2,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const DIST_DIR = resolve(process.cwd(), 'dist');
+const candidateDirs = [
+  resolve(process.cwd(), '.vercel', 'output', 'static'),
+  resolve(process.cwd(), 'dist', 'client'),
+  resolve(process.cwd(), 'dist'),
+];
+const DIST_DIR = candidateDirs.find((dir) => existsSync(join(dir, 'index.html'))) ?? resolve(process.cwd(), 'dist');
 
 if (!existsSync(DIST_DIR)) {
-  console.error('FAIL: dist/ directory does not exist. Run build first.');
+  console.error('FAIL: Static build output directory does not exist. Run build first.');
   process.exit(1);
 }
 
@@ -77,6 +82,11 @@ const forbiddenPatterns = [
   { label: 'Unpublished CONNEXTS detail link', regex: /\/innovation\/connexts-ai-network-guard/ },
 ];
 
+const publicHtmlOnlyPatterns = [
+  { label: 'Private admin route link leaked into public HTML/XML', regex: /href=["']\/admin\b|<loc>[^<]*\/admin\b/i },
+  { label: 'CMS client script leaked into public HTML', regex: /ProjectEditorForm|AdminLayout|MediaPickerModal|admin\.css/i },
+];
+
 const credentialsHtml = readFileSync(join(DIST_DIR, 'credentials/index.html'), 'utf8');
 if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(credentialsHtml)) {
   failures.push('UUID-like private credential identifier leaked into dist/credentials/index.html');
@@ -106,6 +116,14 @@ for (const file of allFiles) {
     for (const rule of forbiddenPatterns) {
       if (rule.regex.test(content)) {
         failures.push(`Forbidden leak (${rule.label}) found in dist/${rel}`);
+      }
+    }
+
+    if (ext === '.html' || ext === '.xml') {
+      for (const rule of publicHtmlOnlyPatterns) {
+        if (rule.regex.test(content)) {
+          failures.push(`Forbidden leak (${rule.label}) found in ${rel}`);
+        }
       }
     }
 

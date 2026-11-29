@@ -48,7 +48,7 @@ const enrichedGroups = groups.map((group) => ({
   ...group,
   items: group.technologies.map((tech) => ({
     label: tech,
-    icon: getSkillIconKey(tech),
+    icon: (group.skillIcons?.[tech] as TechIconKey | undefined) ?? getSkillIconKey(tech),
   })),
 }));
 ---
