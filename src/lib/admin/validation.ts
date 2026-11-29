@@ -413,7 +413,13 @@ export const AssetLinkPayloadSchema = z.object({
   entityType: z.enum(ASSET_ENTITY_TYPES),
   entitySourceKey: z.string().trim().min(1).max(80),
   purpose: z.enum(ASSET_PURPOSES),
-  sortOrder: z.number().int().nonnegative().default(0),
+  sortOrder: z.number().int().nonnegative().optional(),
+});
+
+export const AssetLinkReorderSchema = z.object({
+  entityType: z.enum(ASSET_ENTITY_TYPES),
+  entitySourceKey: z.string().trim().min(1).max(80),
+  orderedLinkIds: z.array(z.string().uuid()).min(1).max(100),
 });
 
 export const PublishTriggerSchema = z.object({

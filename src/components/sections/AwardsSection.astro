@@ -15,18 +15,25 @@ const { innovations, assets = [] } = Astro.props;
 const leadAward = innovations[0] ?? null;
 const supportingDelegates = innovations.slice(1);
 
-const leadPhotoAsset = leadAward
-  ? (assets.find(
-      (a) =>
-        a.entityType === 'innovation' &&
-        a.entitySourceKey === leadAward.sourceKey &&
-        (a.purpose === 'award_photo' || a.purpose === 'hero_media' || a.purpose === 'gallery')
-    ) ?? null)
-  : null;
+const leadPhotos = leadAward
+  ? assets
+      .filter(
+        (a) =>
+          a.entityType === 'innovation' &&
+          a.entitySourceKey === leadAward.sourceKey &&
+          (a.purpose === 'award_photo' || a.purpose === 'hero_media' || a.purpose === 'gallery')
+      )
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      .map((asset) => {
+        const local = getLocalImageAsset(asset.sourceKey);
+        const remoteUrl = !local && asset.publicUrl ? asset.publicUrl : null;
+        return local || remoteUrl ? { asset, local, remoteUrl } : null;
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+  : [];
 
-const leadLocalPhoto = leadPhotoAsset ? getLocalImageAsset(leadPhotoAsset.sourceKey) : null;
-const leadRemotePhotoUrl = !leadLocalPhoto && leadPhotoAsset?.publicUrl ? leadPhotoAsset.publicUrl : null;
-const hasLeadPhoto = Boolean(leadLocalPhoto || leadRemotePhotoUrl);
+const hasLeadPhoto = leadPhotos.length > 0;
+const isLeadCarousel = leadPhotos.length > 1;
 
 function formatDelegateDetail(entry: Innovation): string {
   if (entry.sourceKey === 'I-GEMASTIK') {
@@ -107,46 +114,154 @@ function formatDelegateHeading(entry: Innovation): string {
             </div>
           </div>
 
-          {hasLeadPhoto && leadPhotoAsset && (
+          {hasLeadPhoto && (
             <figure class="award-feature__media">
-              <button
-                type="button"
-                class="award-feature__photo-btn"
-                data-lightbox-trigger
-                data-lightbox-title={leadAward.title}
-                data-lightbox-caption={leadPhotoAsset.caption ?? leadAward.outcomeLabel}
-                data-lightbox-alt={leadPhotoAsset.altText}
-                aria-label={`View full-size competition photograph: ${leadPhotoAsset.altText}`}
-              >
-                {leadLocalPhoto ? (
-                  <Image
-                    src={leadLocalPhoto}
-                    alt={leadPhotoAsset.altText}
-                    widths={[520, 880]}
-                    sizes="(max-width: 959px) 100vw, 520px"
-                    format="webp"
-                    quality={88}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : (
-                  leadRemotePhotoUrl && (
-                    <img
-                      src={leadRemotePhotoUrl}
-                      alt={leadPhotoAsset.altText}
-                      width={leadPhotoAsset.width ?? undefined}
-                      height={leadPhotoAsset.height ?? undefined}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  )
-                )}
-                <span class="award-feature__zoom-hint" aria-hidden="true">
-                  <Icon name="expand" size={14} />
-                </span>
-              </button>
-              {leadPhotoAsset.caption && (
-                <figcaption class="award-feature__caption">{leadPhotoAsset.caption}</figcaption>
+              {isLeadCarousel ? (
+                <div
+                  class="award-carousel"
+                  data-award-carousel
+                  role="region"
+                  aria-roledescription="carousel"
+                  aria-label={`${leadAward.title} competition photographs`}
+                >
+                  <div class="award-carousel__track" data-carousel-track tabindex="0">
+                    {leadPhotos.map(({ asset, local, remoteUrl }, idx) => (
+                      <div
+                        class="award-carousel__slide"
+                        data-carousel-slide
+                        data-caption={asset.caption ?? ''}
+                        role="group"
+                        aria-roledescription="slide"
+                        aria-label={`Photo ${idx + 1} of ${leadPhotos.length}`}
+                      >
+                        <button
+                          type="button"
+                          class="award-feature__photo-btn"
+                          data-lightbox-trigger
+                          data-lightbox-group="home-awards"
+                          data-lightbox-title={leadAward.title}
+                          data-lightbox-caption={asset.caption ?? leadAward.outcomeLabel}
+                          data-lightbox-alt={asset.altText}
+                          aria-label={`View full-size competition photograph ${idx + 1} of ${leadPhotos.length}: ${asset.altText}`}
+                        >
+                          {local ? (
+                            <Image
+                              src={local}
+                              alt={asset.altText}
+                              widths={[520, 880]}
+                              sizes="(max-width: 959px) 100vw, 520px"
+                              format="webp"
+                              quality={88}
+                              loading={idx === 0 ? 'lazy' : 'lazy'}
+                              decoding="async"
+                            />
+                          ) : (
+                            remoteUrl && (
+                              <img
+                                src={remoteUrl}
+                                alt={asset.altText}
+                                width={asset.width ?? undefined}
+                                height={asset.height ?? undefined}
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            )
+                          )}
+                          <span class="award-feature__zoom-hint" aria-hidden="true">
+                            <Icon name="expand" size={14} />
+                          </span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div class="award-carousel__controls">
+                    <div class="award-carousel__dots" role="tablist" aria-label="Select photo">
+                      {leadPhotos.map((_, idx) => (
+                        <button
+                          type="button"
+                          class:list={['award-carousel__dot', { 'is-active': idx === 0 }]}
+                          data-carousel-dot={idx}
+                          aria-label={`Go to photo ${idx + 1} of ${leadPhotos.length}`}
+                          aria-current={idx === 0 ? 'true' : undefined}
+                        />
+                      ))}
+                    </div>
+
+                    <div class="award-carousel__nav">
+                      <span class="award-carousel__counter" data-carousel-counter aria-live="polite">
+                        1 / {leadPhotos.length}
+                      </span>
+                      <button
+                        type="button"
+                        class="award-carousel__btn"
+                        data-carousel-prev
+                        aria-label="Previous photo"
+                        disabled
+                      >
+                        <Icon name="chevron-left" size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        class="award-carousel__btn"
+                        data-carousel-next
+                        aria-label="Next photo"
+                      >
+                        <Icon name="chevron-right" size={16} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <figcaption
+                    class="award-feature__caption"
+                    data-carousel-caption
+                    hidden={!leadPhotos[0]?.asset.caption}
+                  >
+                    {leadPhotos[0]?.asset.caption ?? ''}
+                  </figcaption>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    class="award-feature__photo-btn"
+                    data-lightbox-trigger
+                    data-lightbox-title={leadAward.title}
+                    data-lightbox-caption={leadPhotos[0]!.asset.caption ?? leadAward.outcomeLabel}
+                    data-lightbox-alt={leadPhotos[0]!.asset.altText}
+                    aria-label={`View full-size competition photograph: ${leadPhotos[0]!.asset.altText}`}
+                  >
+                    {leadPhotos[0]!.local ? (
+                      <Image
+                        src={leadPhotos[0]!.local}
+                        alt={leadPhotos[0]!.asset.altText}
+                        widths={[520, 880]}
+                        sizes="(max-width: 959px) 100vw, 520px"
+                        format="webp"
+                        quality={88}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      leadPhotos[0]!.remoteUrl && (
+                        <img
+                          src={leadPhotos[0]!.remoteUrl}
+                          alt={leadPhotos[0]!.asset.altText}
+                          width={leadPhotos[0]!.asset.width ?? undefined}
+                          height={leadPhotos[0]!.asset.height ?? undefined}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      )
+                    )}
+                    <span class="award-feature__zoom-hint" aria-hidden="true">
+                      <Icon name="expand" size={14} />
+                    </span>
+                  </button>
+                  {leadPhotos[0]!.asset.caption && (
+                    <figcaption class="award-feature__caption">{leadPhotos[0]!.asset.caption}</figcaption>
+                  )}
+                </>
               )}
             </figure>
           )}
@@ -338,6 +453,130 @@ function formatDelegateHeading(entry: Innovation): string {
     color: var(--color-text-muted);
   }
 
+  .award-carousel {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .award-carousel__track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    border-radius: var(--radius-control);
+  }
+
+  .award-carousel__track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .award-carousel__track:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .award-carousel__slide {
+    flex: 0 0 100%;
+    min-width: 100%;
+    scroll-snap-align: start;
+  }
+
+  .award-carousel__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+
+  .award-carousel__dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .award-carousel__dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background-color: var(--color-border-strong);
+    cursor: pointer;
+    transition: width 160ms ease, background-color 160ms ease;
+  }
+
+  .award-carousel__dot.is-active {
+    width: 20px;
+    background-color: var(--color-accent);
+  }
+
+  .award-carousel__dot:focus-visible,
+  .award-carousel__btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .award-carousel__nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .award-carousel__counter {
+    font-size: var(--text-caption);
+    font-weight: 560;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+    margin-right: 4px;
+  }
+
+  .award-carousel__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .award-carousel__btn:hover:not(:disabled) {
+    background-color: var(--color-surface);
+    border-color: var(--color-border-strong);
+  }
+
+  .award-carousel__btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 639px) {
+    .award-carousel__btn {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .award-carousel__track {
+      scroll-behavior: auto;
+    }
+
+    .award-carousel__dot,
+    .award-carousel__btn {
+      transition: none;
+    }
+  }
+
   .delegates-wrap {
     margin-top: clamp(2rem, 4vw, 3rem);
   }
@@ -394,3 +633,93 @@ function formatDelegateHeading(entry: Innovation): string {
     }
   }
 </style>
+
+<script>
+  function initAwardCarousels(): void {
+    const carousels = document.querySelectorAll<HTMLElement>('[data-award-carousel]');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    carousels.forEach((root) => {
+      if (root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+
+      const track = root.querySelector<HTMLElement>('[data-carousel-track]');
+      const slides = Array.from(root.querySelectorAll<HTMLElement>('[data-carousel-slide]'));
+      const prevBtn = root.querySelector<HTMLButtonElement>('[data-carousel-prev]');
+      const nextBtn = root.querySelector<HTMLButtonElement>('[data-carousel-next]');
+      const counter = root.querySelector<HTMLElement>('[data-carousel-counter]');
+      const captionEl = root.querySelector<HTMLElement>('[data-carousel-caption]');
+      const dots = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-carousel-dot]'));
+
+      if (!track || slides.length < 2) return;
+
+      let activeIndex = 0;
+      let rafId = 0;
+
+      const syncUi = (index: number): void => {
+        activeIndex = Math.max(0, Math.min(slides.length - 1, index));
+        if (counter) counter.textContent = `${activeIndex + 1} / ${slides.length}`;
+        if (prevBtn) prevBtn.disabled = activeIndex === 0;
+        if (nextBtn) nextBtn.disabled = activeIndex === slides.length - 1;
+        dots.forEach((dot, i) => {
+          const isCurrent = i === activeIndex;
+          dot.classList.toggle('is-active', isCurrent);
+          if (isCurrent) {
+            dot.setAttribute('aria-current', 'true');
+          } else {
+            dot.removeAttribute('aria-current');
+          }
+        });
+        if (captionEl) {
+          const text = slides[activeIndex]?.dataset.caption?.trim() ?? '';
+          captionEl.textContent = text;
+          captionEl.hidden = !text;
+        }
+      };
+
+      const goTo = (index: number): void => {
+        const clamped = Math.max(0, Math.min(slides.length - 1, index));
+        syncUi(clamped);
+        track.scrollTo({
+          left: clamped * track.clientWidth,
+          behavior: reducedMotion ? 'auto' : 'smooth',
+        });
+      };
+
+      prevBtn?.addEventListener('click', () => goTo(activeIndex - 1));
+      nextBtn?.addEventListener('click', () => goTo(activeIndex + 1));
+      dots.forEach((dot) => {
+        dot.addEventListener('click', () => {
+          const idx = Number(dot.dataset.carouselDot ?? '0');
+          goTo(idx);
+        });
+      });
+
+      track.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          goTo(activeIndex + 1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goTo(activeIndex - 1);
+        }
+      });
+
+      track.addEventListener(
+        'scroll',
+        () => {
+          if (rafId) return;
+          rafId = window.requestAnimationFrame(() => {
+            rafId = 0;
+            const width = track.clientWidth || 1;
+            const idx = Math.round(track.scrollLeft / width);
+            if (idx !== activeIndex) syncUi(idx);
+          });
+        },
+        { passive: true }
+      );
+    });
+  }
+
+  initAwardCarousels();
+</script>

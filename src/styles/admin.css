@@ -650,6 +650,13 @@
   border-radius: var(--radius-control);
   background-color: var(--color-bg);
   overflow: hidden;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.adm-media-card--selected {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+  background-color: #f8faff;
 }
 
 .adm-media-card__thumb {

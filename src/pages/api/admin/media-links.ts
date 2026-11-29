@@ -1,8 +1,29 @@
 import type { APIRoute } from 'astro';
 import { handleApiError, jsonResponse, parseJsonBody, requireRepoContext } from '@/lib/admin/http';
-import { linkMediaAsset, unlinkMediaAsset } from '@/lib/admin/mediaRepository';
+import {
+  linkMediaAsset,
+  listLinkedMediaForEntity,
+  reorderMediaLinks,
+  unlinkMediaAsset,
+} from '@/lib/admin/mediaRepository';
 
 export const prerender = false;
+
+export const GET: APIRoute = async (context) => {
+  try {
+    const ctx = requireRepoContext(context);
+    const entityType = context.url.searchParams.get('entityType')?.trim();
+    const entitySourceKey = context.url.searchParams.get('entitySourceKey')?.trim();
+    const purpose = context.url.searchParams.get('purpose')?.trim() || undefined;
+    if (!entityType || !entitySourceKey) {
+      return jsonResponse({ error: 'entityType and entitySourceKey are required.' }, 400);
+    }
+    const items = await listLinkedMediaForEntity(ctx, entityType, entitySourceKey, purpose);
+    return jsonResponse({ items });
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
 
 export const POST: APIRoute = async (context) => {
   try {
@@ -10,6 +31,17 @@ export const POST: APIRoute = async (context) => {
     const body = await parseJsonBody(context.request);
     const link = await linkMediaAsset(ctx, body);
     return jsonResponse({ link }, 201);
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
+export const PATCH: APIRoute = async (context) => {
+  try {
+    const ctx = requireRepoContext(context);
+    const body = await parseJsonBody(context.request);
+    await reorderMediaLinks(ctx, body);
+    return jsonResponse({ ok: true });
   } catch (err) {
     return handleApiError(err);
   }

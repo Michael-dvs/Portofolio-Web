@@ -17,6 +17,7 @@ import {
 } from './testStore';
 import {
   AssetLinkPayloadSchema,
+  AssetLinkReorderSchema,
   AssetUpdateSchema,
   ASSET_KINDS,
   MEDIA_CATEGORIES,
@@ -477,6 +478,50 @@ export async function promoteMediaToPublic(
   return data as unknown as AdminAssetRecord;
 }
 
+export interface LinkedMediaItem {
+  linkId: string;
+  assetId: string;
+  sourceKey: string;
+  altText: string;
+  caption: string | null;
+  mimeType: string;
+  storageVisibility: string;
+  purpose: string;
+  sortOrder: number;
+  previewUrl: string | null;
+}
+
+export async function listLinkedMediaForEntity(
+  ctx: RepoContext,
+  entityType: string,
+  entitySourceKey: string,
+  purpose?: string
+): Promise<LinkedMediaItem[]> {
+  const allAssets = await listMediaAssets(ctx, { includeArchived: false });
+  const results: LinkedMediaItem[] = [];
+
+  for (const asset of allAssets) {
+    for (const ref of asset.references ?? []) {
+      if (ref.entity_type !== entityType || ref.entity_source_key !== entitySourceKey) continue;
+      if (purpose && ref.purpose !== purpose) continue;
+      results.push({
+        linkId: ref.id,
+        assetId: asset.id,
+        sourceKey: asset.source_key,
+        altText: asset.alt_text,
+        caption: asset.caption,
+        mimeType: asset.mime_type,
+        storageVisibility: asset.storage_visibility,
+        purpose: ref.purpose,
+        sortOrder: ref.sort_order,
+        previewUrl: asset.preview_url ?? null,
+      });
+    }
+  }
+
+  return results.sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
 export async function linkMediaAsset(
   ctx: RepoContext,
   rawInput: unknown
@@ -499,13 +544,27 @@ export async function linkMediaAsset(
         l.purpose === input.purpose
     );
     if (existing) return existing;
+    const siblingOrders = store.assetLinks
+      .filter(
+        (l) =>
+          l.entity_type === input.entityType &&
+          l.entity_source_key === input.entitySourceKey &&
+          l.purpose === input.purpose
+      )
+      .map((l) => l.sort_order);
+    const nextOrder =
+      input.sortOrder !== undefined
+        ? input.sortOrder
+        : siblingOrders.length > 0
+          ? Math.max(...siblingOrders) + 1
+          : 0;
     const created: AdminAssetLinkRecord = {
       id: randomUUID(),
       asset_id: input.assetId,
       entity_type: input.entityType,
       entity_source_key: input.entitySourceKey,
       purpose: input.purpose,
-      sort_order: input.sortOrder,
+      sort_order: nextOrder,
       editorial_state: asset.editorial_state === 'published' ? 'published' : 'draft',
     };
     store.assetLinks.push(created);
@@ -520,6 +579,19 @@ export async function linkMediaAsset(
     .single();
   if (!asset) throw new CmsHttpError(404, 'NOT_FOUND', 'Asset not found.');
 
+  let nextOrder = input.sortOrder;
+  if (nextOrder === undefined) {
+    const { data: siblings } = await supabase
+      .from('portfolio_asset_links')
+      .select('sort_order')
+      .eq('entity_type', input.entityType)
+      .eq('entity_source_key', input.entitySourceKey)
+      .eq('purpose', input.purpose)
+      .order('sort_order', { ascending: false })
+      .limit(1);
+    nextOrder = siblings && siblings.length > 0 ? (siblings[0]!.sort_order ?? 0) + 1 : 0;
+  }
+
   const { data, error } = await supabase
     .from('portfolio_asset_links')
     .upsert(
@@ -528,7 +600,7 @@ export async function linkMediaAsset(
         entity_type: input.entityType,
         entity_source_key: input.entitySourceKey,
         purpose: input.purpose,
-        sort_order: input.sortOrder,
+        sort_order: nextOrder,
         editorial_state: asset.editorial_state === 'published' ? 'published' : 'draft',
       },
       { onConflict: 'asset_id,entity_type,entity_source_key,purpose' }
@@ -537,6 +609,42 @@ export async function linkMediaAsset(
     .single();
   if (error || !data) throw new CmsHttpError(500, 'DB_ERROR', error?.message || 'Failed to link asset.');
   return data as unknown as AdminAssetLinkRecord;
+}
+
+export async function reorderMediaLinks(
+  ctx: RepoContext,
+  rawInput: unknown
+): Promise<void> {
+  const parsed = AssetLinkReorderSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new CmsHttpError(400, 'VALIDATION_ERROR', 'Invalid media link reorder payload.', parsed.error.flatten());
+  }
+  const { entityType, entitySourceKey, orderedLinkIds } = parsed.data;
+
+  if (ctx.admin.isTestMode) {
+    const store = getTestStore();
+    orderedLinkIds.forEach((linkId, idx) => {
+      const target = store.assetLinks.find(
+        (l) =>
+          l.id === linkId &&
+          l.entity_type === entityType &&
+          l.entity_source_key === entitySourceKey
+      );
+      if (target) target.sort_order = idx;
+    });
+    return;
+  }
+
+  const supabase = requireSupabase(ctx);
+  for (let idx = 0; idx < orderedLinkIds.length; idx++) {
+    const { error } = await supabase
+      .from('portfolio_asset_links')
+      .update({ sort_order: idx })
+      .eq('id', orderedLinkIds[idx]!)
+      .eq('entity_type', entityType)
+      .eq('entity_source_key', entitySourceKey);
+    if (error) throw new CmsHttpError(500, 'DB_ERROR', error.message);
+  }
 }
 
 export async function unlinkMediaAsset(ctx: RepoContext, linkId: string): Promise<void> {

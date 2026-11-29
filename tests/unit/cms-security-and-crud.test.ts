@@ -29,7 +29,9 @@ import {
 import {
   archiveOrDeleteMediaAsset,
   linkMediaAsset,
+  listLinkedMediaForEntity,
   promoteMediaToPublic,
+  reorderMediaLinks,
   unlinkMediaAsset,
   uploadPrivateMedia,
 } from '@/lib/admin/mediaRepository';
@@ -370,5 +372,63 @@ describe('CMS draft isolation, concurrency, media integrity, and publishing', ()
     await deleteProject(testCtx, sre.id, 'archive');
     const updated = await listProjects(testCtx);
     expect(updated.items.find((p) => p.id === sre.id)?.editorial_state).toBe('archived');
+  });
+
+  it('supports unlimited multi-photo linking with auto sort_order and reordering', async () => {
+    const pngA = await sharp({
+      create: { width: 100, height: 75, channels: 4, background: { r: 34, g: 57, b: 111, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+    const pngB = await sharp({
+      create: { width: 100, height: 75, channels: 4, background: { r: 16, g: 120, b: 84, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+
+    const assetA = await uploadPrivateMedia(testCtx, {
+      fileBuffer: pngA,
+      originalFilename: 'kompres-1.png',
+      claimedMime: 'image/png',
+      category: 'research',
+      kind: 'innovation_photo',
+      altText: 'KOMPRES award photo 1',
+    });
+    const assetB = await uploadPrivateMedia(testCtx, {
+      fileBuffer: pngB,
+      originalFilename: 'kompres-2.png',
+      claimedMime: 'image/png',
+      category: 'research',
+      kind: 'innovation_photo',
+      altText: 'KOMPRES award photo 2',
+    });
+
+    const linkA = await linkMediaAsset(testCtx, {
+      assetId: assetA.id,
+      entityType: 'innovation',
+      entitySourceKey: 'I-CONNEXTS',
+      purpose: 'award_photo',
+    });
+    const linkB = await linkMediaAsset(testCtx, {
+      assetId: assetB.id,
+      entityType: 'innovation',
+      entitySourceKey: 'I-CONNEXTS',
+      purpose: 'award_photo',
+    });
+
+    expect(linkA.sort_order).toBe(0);
+    expect(linkB.sort_order).toBe(1);
+
+    const beforeReorder = await listLinkedMediaForEntity(testCtx, 'innovation', 'I-CONNEXTS');
+    expect(beforeReorder.map((i) => i.assetId)).toEqual([assetA.id, assetB.id]);
+
+    await reorderMediaLinks(testCtx, {
+      entityType: 'innovation',
+      entitySourceKey: 'I-CONNEXTS',
+      orderedLinkIds: [linkB.id, linkA.id],
+    });
+
+    const afterReorder = await listLinkedMediaForEntity(testCtx, 'innovation', 'I-CONNEXTS');
+    expect(afterReorder.map((i) => i.assetId)).toEqual([assetB.id, assetA.id]);
   });
 });

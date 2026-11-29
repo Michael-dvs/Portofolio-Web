@@ -113,7 +113,9 @@ import AdminIcon from './AdminIcon.astro';
     entityType?: string;
     entitySourceKey?: string;
     purpose?: string;
+    multiSelect?: boolean;
     onSelect: (asset: PickerAsset) => void;
+    onChange?: () => void;
   }
 
   const dialog = document.getElementById('cms-media-picker') as HTMLDialogElement | null;
@@ -128,6 +130,47 @@ import AdminIcon from './AdminIcon.astro';
 
   let activeOptions: PickerOptions | null = null;
   let loadedAssets: PickerAsset[] = [];
+  let linkedByAssetId = new Map<string, { linkId: string; sortOrder: number }>();
+
+  function updateStatusSummary() {
+    if (!statusEl) return;
+    const total = loadedAssets.length;
+    const selectedCount = linkedByAssetId.size;
+    if (total === 0) {
+      statusEl.textContent = 'No matching assets found. Upload a new file above.';
+      return;
+    }
+    const base = `${total} asset${total === 1 ? '' : 's'} available`;
+    if (activeOptions?.entityType && activeOptions?.entitySourceKey) {
+      statusEl.textContent =
+        selectedCount > 0
+          ? `${base} · ${selectedCount} selected for this item`
+          : `${base} · None selected yet`;
+    } else {
+      statusEl.textContent = base;
+    }
+  }
+
+  async function loadExistingLinks() {
+    linkedByAssetId = new Map();
+    if (!activeOptions?.entityType || !activeOptions?.entitySourceKey) return;
+    const params = new URLSearchParams({
+      entityType: activeOptions.entityType,
+      entitySourceKey: activeOptions.entitySourceKey,
+    });
+    if (activeOptions.purpose) params.set('purpose', activeOptions.purpose);
+    try {
+      const res = await fetch(`/api/admin/media-links?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const items = (data.items ?? []) as Array<{ linkId: string; assetId: string; sortOrder: number }>;
+      items.forEach((item, idx) => {
+        linkedByAssetId.set(item.assetId, { linkId: item.linkId, sortOrder: idx + 1 });
+      });
+    } catch {
+      // Keep empty map if lookup fails
+    }
+  }
 
   async function loadPickerAssets() {
     if (!grid || !statusEl) return;
@@ -138,13 +181,14 @@ import AdminIcon from './AdminIcon.astro';
     if (searchEl?.value.trim()) params.set('search', searchEl.value.trim());
 
     try {
-      const res = await fetch(`/api/admin/media?${params.toString()}`);
+      const [res] = await Promise.all([
+        fetch(`/api/admin/media?${params.toString()}`),
+        loadExistingLinks(),
+      ]);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load media.');
       loadedAssets = data.items ?? [];
-      statusEl.textContent = loadedAssets.length
-        ? `${loadedAssets.length} asset${loadedAssets.length === 1 ? '' : 's'} available`
-        : 'No matching assets found. Upload a new file above.';
+      updateStatusSummary();
       renderPickerGrid();
     } catch (err) {
       statusEl.textContent = err instanceof Error ? err.message : 'Unable to load media.';
@@ -155,8 +199,13 @@ import AdminIcon from './AdminIcon.astro';
     if (!grid) return;
     grid.innerHTML = '';
     for (const asset of loadedAssets) {
+      const linkInfo = linkedByAssetId.get(asset.id);
+      const isSelected = Boolean(linkInfo);
+
       const card = document.createElement('div');
-      card.className = 'adm-media-card';
+      card.className = isSelected ? 'adm-media-card adm-media-card--selected' : 'adm-media-card';
+      card.dataset.assetId = asset.id;
+      if (isSelected) card.dataset.selected = 'true';
 
       const thumb = document.createElement('div');
       thumb.className = 'adm-media-card__thumb';
@@ -183,49 +232,99 @@ import AdminIcon from './AdminIcon.astro';
       altEl.className = 'adm-row-sub';
       altEl.textContent = asset.alt_text;
 
+      const badgeRow = document.createElement('div');
+      badgeRow.style.display = 'flex';
+      badgeRow.style.flexWrap = 'wrap';
+      badgeRow.style.gap = '0.35rem';
+
       const badge = document.createElement('span');
       badge.className = `adm-status ${asset.storage_visibility === 'public' ? 'adm-status--published' : 'adm-status--pending'}`;
       badge.textContent = asset.storage_visibility === 'public' ? 'Public' : 'Private draft';
+      badgeRow.appendChild(badge);
+
+      if (isSelected && linkInfo) {
+        const selBadge = document.createElement('span');
+        selBadge.className = 'adm-status adm-status--review';
+        selBadge.textContent = `Selected #${linkInfo.sortOrder}`;
+        badgeRow.appendChild(selBadge);
+      }
 
       const actions = document.createElement('div');
       actions.className = 'adm-media-card__actions';
-      const selectBtn = document.createElement('button');
-      selectBtn.type = 'button';
-      selectBtn.className = 'adm-btn adm-btn--primary adm-btn--sm';
-      selectBtn.textContent = 'Select';
-      selectBtn.addEventListener('click', async () => {
-        if (!activeOptions) return;
-        selectBtn.disabled = true;
-        try {
-          if (activeOptions.entityType && activeOptions.entitySourceKey && activeOptions.purpose) {
-            const linkRes = await fetch('/api/admin/media-links', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                assetId: asset.id,
-                entityType: activeOptions.entityType,
-                entitySourceKey: activeOptions.entitySourceKey,
-                purpose: activeOptions.purpose,
-                sortOrder: 0,
-              }),
+
+      if (isSelected && linkInfo) {
+        const unlinkBtn = document.createElement('button');
+        unlinkBtn.type = 'button';
+        unlinkBtn.className = 'adm-btn adm-btn--danger adm-btn--sm';
+        unlinkBtn.textContent = 'Unlink';
+        unlinkBtn.addEventListener('click', async () => {
+          unlinkBtn.disabled = true;
+          try {
+            const delRes = await fetch(`/api/admin/media-links?id=${encodeURIComponent(linkInfo.linkId)}`, {
+              method: 'DELETE',
             });
-            const linkData = await linkRes.json().catch(() => ({}));
-            if (!linkRes.ok) {
-              if (statusEl) statusEl.textContent = linkData.error || 'Failed to link selected media.';
-              selectBtn.disabled = false;
+            if (!delRes.ok) {
+              if (statusEl) statusEl.textContent = 'Failed to unlink media.';
+              unlinkBtn.disabled = false;
               return;
             }
+            await loadExistingLinks();
+            updateStatusSummary();
+            renderPickerGrid();
+            activeOptions?.onChange?.();
+          } catch {
+            if (statusEl) statusEl.textContent = 'Failed to unlink media.';
+            unlinkBtn.disabled = false;
           }
-          activeOptions.onSelect(asset);
-          dialog?.close();
-        } catch (err) {
-          if (statusEl) statusEl.textContent = err instanceof Error ? err.message : 'Failed to link selected media.';
-          selectBtn.disabled = false;
-        }
-      });
-      actions.appendChild(selectBtn);
+        });
+        actions.appendChild(unlinkBtn);
+      } else {
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.className = 'adm-btn adm-btn--primary adm-btn--sm';
+        selectBtn.textContent = activeOptions?.multiSelect ? 'Add photo' : 'Select';
+        selectBtn.addEventListener('click', async () => {
+          if (!activeOptions) return;
+          selectBtn.disabled = true;
+          try {
+            if (activeOptions.entityType && activeOptions.entitySourceKey && activeOptions.purpose) {
+              const linkRes = await fetch('/api/admin/media-links', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  assetId: asset.id,
+                  entityType: activeOptions.entityType,
+                  entitySourceKey: activeOptions.entitySourceKey,
+                  purpose: activeOptions.purpose,
+                }),
+              });
+              const linkData = await linkRes.json().catch(() => ({}));
+              if (!linkRes.ok) {
+                if (statusEl) statusEl.textContent = linkData.error || 'Failed to link selected media.';
+                selectBtn.disabled = false;
+                return;
+              }
+            }
+            if (activeOptions.multiSelect) {
+              await loadExistingLinks();
+              updateStatusSummary();
+              renderPickerGrid();
+              activeOptions.onSelect(asset);
+              activeOptions.onChange?.();
+            } else {
+              activeOptions.onSelect(asset);
+              activeOptions.onChange?.();
+              dialog?.close();
+            }
+          } catch (err) {
+            if (statusEl) statusEl.textContent = err instanceof Error ? err.message : 'Failed to link selected media.';
+            selectBtn.disabled = false;
+          }
+        });
+        actions.appendChild(selectBtn);
+      }
 
-      body.append(keyEl, altEl, badge, actions);
+      body.append(keyEl, altEl, badgeRow, actions);
       card.append(thumb, body);
       grid.appendChild(card);
     }

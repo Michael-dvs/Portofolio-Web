@@ -204,34 +204,76 @@ test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Reg
     await page.waitForLoadState('networkidle');
     await expect(page.locator('#media-library-grid')).toContainText('Automated test screenshot capture');
 
-    // Link the newly uploaded CMS photo to KOMPRES 16 (I-KOMPRES16) and verify it renders in #awards preview
-    const uploadedAssetId = await page
+    // Upload a second photo and link both to KOMPRES 16 (I-CONNEXTS) to verify Selected UI + multi-photo carousel
+    const uploadedAssetId1 = await page
       .locator('#media-library-grid .adm-media-card', { hasText: 'Automated test screenshot capture' })
       .first()
       .getAttribute('data-id');
-    expect(uploadedAssetId).toBeTruthy();
+    expect(uploadedAssetId1).toBeTruthy();
 
-    const linkRes = await page.request.post('/api/admin/media-links', {
-      data: {
-        assetId: uploadedAssetId,
-        entityType: 'innovation',
-        entitySourceKey: 'I-CONNEXTS',
-        purpose: 'award_photo',
-        sortOrder: 0,
-      },
-      headers: { Origin: baseURL! },
+    const validPng2 = await sharp({
+      create: { width: 160, height: 100, channels: 4, background: { r: 15, g: 118, b: 110, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+    await page.click('#open-upload-dialog');
+    await page.setInputFiles('#upload-files-input', {
+      name: 'cms-test-capture-2.png',
+      mimeType: 'image/png',
+      buffer: validPng2,
     });
-    expect(linkRes.status()).toBe(201);
+    await page.fill('#up-altText', 'Second KOMPRES competition photo');
+    await page.click('#upload-submit-btn');
+    await page.waitForLoadState('networkidle');
+    const uploadedAssetId2 = await page
+      .locator('#media-library-grid .adm-media-card', { hasText: 'Second KOMPRES competition photo' })
+      .first()
+      .getAttribute('data-id');
+    expect(uploadedAssetId2).toBeTruthy();
 
-    // Private Preview renders pending profile draft AND CMS-uploaded KOMPRES award photo
+    for (const assetId of [uploadedAssetId1, uploadedAssetId2]) {
+      const linkRes = await page.request.post('/api/admin/media-links', {
+        data: {
+          assetId,
+          entityType: 'innovation',
+          entitySourceKey: 'I-CONNEXTS',
+          purpose: 'award_photo',
+        },
+        headers: { Origin: baseURL! },
+      });
+      expect(linkRes.status()).toBe(201);
+    }
+
+    // Verify /admin/innovation shows Photos (2) + Linked photos panel + Selected badges in MediaPickerModal
+    await page.goto('/admin/innovation', { waitUntil: 'networkidle' });
+    const kompresPhotoBtn = page.locator('.link-inn-photo-btn[data-source-key="I-CONNEXTS"]');
+    await expect(kompresPhotoBtn).toContainText('Photos (2)');
+    await kompresPhotoBtn.click();
+    await expect(page.locator('#inn-photos-panel')).toBeVisible();
+    await expect(page.locator('#inn-photos-grid .adm-media-card--selected')).toHaveCount(2);
+    await page.screenshot({ path: `${SHOT_DIR}/21-innovation-linked-photos.png`, fullPage: true });
+
+    await page.click('#inn-add-photo-btn');
+    await expect(page.locator('#cms-media-picker')).toBeVisible();
+    await page.selectOption('#picker-category', 'all');
+    await expect(page.locator('#cms-media-picker .adm-media-card--selected')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+
+    // Private Preview renders pending profile draft AND multi-photo swipeable carousel in #awards
     await page.goto('/admin/preview', { waitUntil: 'networkidle' });
     await expect(page.locator('.cms-preview-bar')).toContainText('Private Preview');
     await expect(page.locator('#about')).toContainText('Engineering with quiet precision.');
-    const awardPhoto = page.locator('#awards .award-feature--with-media .award-feature__photo-btn img');
+    const carousel = page.locator('#awards [data-award-carousel]');
+    await expect(carousel).toBeVisible();
+    await expect(carousel.locator('[data-carousel-counter]')).toHaveText('1 / 2');
+    const awardPhoto = carousel.locator('.award-feature__photo-btn img').first();
     await expect(awardPhoto).toBeVisible();
     const awardPhotoNaturalWidth = await awardPhoto.evaluate((img: HTMLImageElement) => img.naturalWidth);
     expect(awardPhotoNaturalWidth).toBeGreaterThan(0);
+
     await page.locator('#awards').scrollIntoViewIfNeeded();
+    await carousel.locator('[data-carousel-next]').click();
+    await expect(carousel.locator('[data-carousel-counter]')).toHaveText('2 / 2');
     await page.screenshot({ path: `${SHOT_DIR}/20-preview-kompres-photo.png`, fullPage: false });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `${SHOT_DIR}/13-private-preview-desktop.png`, fullPage: false });
