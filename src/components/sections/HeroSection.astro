@@ -14,17 +14,20 @@ const localPortrait = portraitAsset ? getLocalImageAsset(portraitAsset.sourceKey
 const nameParts = profile.fullName.split(' ');
 ---
 
-<section class="hero" aria-label="Introduction">
+<section class="hero" aria-label="Introduction" data-hero-ambient>
   <div class="hero__backdrop" aria-hidden="true">
-    <svg
-      class="hero__arc"
-      viewBox="0 0 640 720"
-      fill="none"
-      preserveAspectRatio="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M310 0C140 132 54 358 88 720H640V0H310Z" fill="#e7ecf6" />
+    <svg class="hero__clip-defs" width="0" height="0" focusable="false">
+      <defs>
+        <clipPath id="hero-arc-clip" clipPathUnits="objectBoundingBox">
+          <path d="M0.484375 0 C0.21875 0.183333 0.084375 0.497222 0.1375 1 H1 V0 H0.484375 Z" />
+        </clipPath>
+      </defs>
     </svg>
+    <div class="hero__arc-surface">
+      <div class="hero__arc-base"></div>
+      <div class="hero__arc-drift hero__arc-drift--indigo"></div>
+      <div class="hero__arc-drift hero__arc-drift--lavender"></div>
+    </div>
   </div>
 
   <div class="container hero__grid">
@@ -75,6 +78,27 @@ const nameParts = profile.fullName.split(' ');
   </div>
 </section>
 
+<script>
+  function initHeroAmbientPause(): void {
+    const hero = document.querySelector<HTMLElement>('[data-hero-ambient]');
+    if (!hero || typeof IntersectionObserver === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          hero.classList.toggle('is-offscreen', !entry.isIntersecting);
+        }
+      },
+      { threshold: 0 }
+    );
+
+    observer.observe(hero);
+  }
+
+  initHeroAmbientPause();
+</script>
+
 <style>
   .hero {
     position: relative;
@@ -90,12 +114,97 @@ const nameParts = profile.fullName.split(' ');
     overflow: clip;
   }
 
-  .hero__arc {
+  .hero__clip-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  /* Preserves the exact curved arc geometry from 960px–1440px and extends smoothly on ultrawide viewports */
+  .hero__arc-surface {
     position: absolute;
     top: 0;
     right: 0;
-    width: min(46vw, 620px);
+    width: calc(min(46vw, 620px) + max(0px, 50vw - 720px));
     height: 100%;
+    overflow: hidden;
+    clip-path: url(#hero-arc-clip);
+    background-color: var(--color-hero-arc);
+    contain: paint;
+    isolation: isolate;
+  }
+
+  .hero__arc-base,
+  .hero__arc-drift {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  /* High-craft static gradient base (also acts as reduced-motion / no-animation equilibrium) */
+  .hero__arc-base {
+    inset: 0;
+    background:
+      radial-gradient(60% 56% at 22% 30%, rgba(243, 245, 251, 0.92) 0%, rgba(243, 245, 251, 0) 72%),
+      radial-gradient(64% 58% at 94% 92%, rgba(34, 57, 111, 0.34) 0%, rgba(34, 57, 111, 0) 72%),
+      linear-gradient(136deg, #f3f5fb 0%, #dce4f5 36%, #b6c3e3 70%, #8b9cc9 100%);
+  }
+
+  /* Contained GPU-composited ambient layers animated exclusively via transform */
+  .hero__arc-drift {
+    inset: -24%;
+    will-change: transform;
+  }
+
+  .hero__arc-drift--indigo {
+    background:
+      radial-gradient(56% 54% at 80% 24%, rgba(114, 135, 189, 0.62) 0%, rgba(114, 135, 189, 0) 70%),
+      radial-gradient(50% 48% at 88% 82%, rgba(34, 57, 111, 0.28) 0%, rgba(34, 57, 111, 0) 68%);
+    animation: hero-ambient-indigo 22s ease-in-out infinite alternate;
+  }
+
+  .hero__arc-drift--lavender {
+    background:
+      radial-gradient(58% 54% at 70% 70%, rgba(177, 165, 207, 0.64) 0%, rgba(177, 165, 207, 0) 72%),
+      radial-gradient(48% 48% at 30% 34%, rgba(243, 245, 251, 0.66) 0%, rgba(243, 245, 251, 0) 68%);
+    animation: hero-ambient-lavender 25s ease-in-out infinite alternate;
+  }
+
+  .hero.is-offscreen .hero__arc-drift {
+    animation-play-state: paused;
+    will-change: auto;
+  }
+
+  @keyframes hero-ambient-indigo {
+    0% {
+      transform: translate3d(-3.5%, 3%, 0) scale(1.03);
+    }
+    50% {
+      transform: translate3d(1.5%, -1.5%, 0) scale(1.01);
+    }
+    100% {
+      transform: translate3d(3.5%, -3%, 0) scale(1);
+    }
+  }
+
+  @keyframes hero-ambient-lavender {
+    0% {
+      transform: translate3d(3%, -2.5%, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(-1.5%, 1.5%, 0) scale(1.025);
+    }
+    100% {
+      transform: translate3d(-3.5%, 3%, 0) scale(1.04);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero__arc-drift {
+      animation: none;
+      transform: none;
+      will-change: auto;
+    }
   }
 
   .hero__grid {
@@ -202,11 +311,36 @@ const nameParts = profile.fullName.split(' ');
       width: 140vw;
       height: 320px;
       border-radius: 50% 50% 0 0;
+      overflow: hidden;
       background-color: var(--color-hero-arc);
     }
 
-    .hero__arc {
-      display: none;
+    .hero__arc-surface {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      clip-path: none;
+      border-radius: inherit;
+    }
+
+    /* Mobile dome is 140vw wide; center tonal washes inside the visible 14%–86% horizontal band */
+    .hero__arc-base {
+      background:
+        radial-gradient(38% 54% at 50% 18%, rgba(243, 245, 251, 0.9) 0%, rgba(243, 245, 251, 0) 74%),
+        radial-gradient(42% 62% at 72% 84%, rgba(34, 57, 111, 0.28) 0%, rgba(34, 57, 111, 0) 70%),
+        linear-gradient(155deg, #f3f5fb 0%, #dce4f5 32%, #b6c3e3 68%, #8f9fcb 100%);
+    }
+
+    .hero__arc-drift--indigo {
+      background:
+        radial-gradient(36% 56% at 68% 42%, rgba(114, 135, 189, 0.62) 0%, rgba(114, 135, 189, 0) 72%),
+        radial-gradient(32% 50% at 74% 80%, rgba(34, 57, 111, 0.26) 0%, rgba(34, 57, 111, 0) 68%);
+    }
+
+    .hero__arc-drift--lavender {
+      background:
+        radial-gradient(38% 58% at 34% 58%, rgba(177, 165, 207, 0.62) 0%, rgba(177, 165, 207, 0) 72%),
+        radial-gradient(34% 48% at 50% 24%, rgba(243, 245, 251, 0.62) 0%, rgba(243, 245, 251, 0) 68%);
     }
 
     .hero__media {

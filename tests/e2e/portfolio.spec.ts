@@ -333,6 +333,19 @@ test.describe('Visual self-review screenshot captures', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/', { waitUntil: 'networkidle' });
 
+    const reducedMotionHero = await page.evaluate(() => {
+      const driftLayers = Array.from(document.querySelectorAll('.hero__arc-drift'));
+      return driftLayers.map((el) => {
+        const cs = getComputedStyle(el);
+        return { animationName: cs.animationName, transform: cs.transform };
+      });
+    });
+    expect(reducedMotionHero).toHaveLength(2);
+    for (const layer of reducedMotionHero) {
+      expect(layer.animationName).toBe('none');
+      expect(layer.transform).toBe('none');
+    }
+
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
@@ -340,5 +353,24 @@ test.describe('Visual self-review screenshot captures', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     );
     expect(overflowAt200, 'Horizontal overflow at 200% zoom').toBe(false);
+  });
+
+  test('pauses hero ambient gradient animation when scrolled outside viewport', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    const hero = page.locator('[data-hero-ambient]');
+    const driftLayer = page.locator('.hero__arc-drift--indigo');
+
+    await expect(hero).not.toHaveClass(/is-offscreen/);
+    const runningState = await driftLayer.evaluate((el) => getComputedStyle(el).animationPlayState);
+    expect(runningState).toBe('running');
+
+    await page.evaluate(() => window.scrollTo(0, 1400));
+    await expect(hero).toHaveClass(/is-offscreen/);
+    const pausedState = await driftLayer.evaluate((el) => getComputedStyle(el).animationPlayState);
+    expect(pausedState).toBe('paused');
   });
 });
