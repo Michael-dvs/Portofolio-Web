@@ -24,10 +24,12 @@ import {
   AssetAppearancePayloadSchema,
   AssetLinkPayloadSchema,
   AssetLinkReorderSchema,
+  AssetLinkUpdateRoleSchema,
   AssetUpdateSchema,
   ASSET_KINDS,
   CUSTOM_ASSET_REF_REGEX,
   MEDIA_CATEGORIES,
+  PROJECT_SINGLETON_PURPOSES,
   REGISTRY_ASSET_KINDS,
   generateSourceKey,
 } from './validation';
@@ -985,10 +987,19 @@ export interface LinkedMediaItem {
   linkId: string;
   assetId: string;
   sourceKey: string;
+  displayName: string | null;
   altText: string;
   caption: string | null;
   mimeType: string;
+  kind: string;
+  width: number | null;
+  height: number | null;
+  normalizedWidth: number | null;
+  normalizedHeight: number | null;
   storageVisibility: string;
+  approvalState: string;
+  assetEditorialState: string;
+  linkEditorialState: string;
   purpose: string;
   sortOrder: number;
   previewUrl: string | null;
@@ -1011,10 +1022,19 @@ export async function listLinkedMediaForEntity(
         linkId: ref.id,
         assetId: asset.id,
         sourceKey: asset.source_key,
+        displayName: asset.display_name ?? null,
         altText: asset.alt_text,
         caption: asset.caption,
         mimeType: asset.mime_type,
+        kind: asset.kind,
+        width: asset.width ?? null,
+        height: asset.height ?? null,
+        normalizedWidth: asset.normalized_width ?? null,
+        normalizedHeight: asset.normalized_height ?? null,
         storageVisibility: asset.storage_visibility,
+        approvalState: asset.approval_state,
+        assetEditorialState: asset.editorial_state,
+        linkEditorialState: ref.editorial_state,
         purpose: ref.purpose,
         sortOrder: ref.sort_order,
         previewUrl: asset.preview_url ?? null,
@@ -1023,6 +1043,13 @@ export async function listLinkedMediaForEntity(
   }
 
   return results.sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+function isProjectSingletonPurpose(entityType: string, purpose: string): boolean {
+  return (
+    entityType === 'project' &&
+    (PROJECT_SINGLETON_PURPOSES as readonly string[]).includes(purpose)
+  );
 }
 
 export async function linkMediaAsset(
@@ -1034,6 +1061,7 @@ export async function linkMediaAsset(
     throw new CmsHttpError(400, 'VALIDATION_ERROR', 'Invalid asset link payload.', parsed.error.flatten());
   }
   const input = parsed.data;
+  const singleton = isProjectSingletonPurpose(input.entityType, input.purpose);
 
   if (ctx.admin.isTestMode) {
     const store = getTestStore();
@@ -1047,6 +1075,19 @@ export async function linkMediaAsset(
         l.purpose === input.purpose
     );
     if (existing) return existing;
+
+    // Enforce <= 1 active project_logo / project_cover / hero_media per project without deleting Storage objects
+    if (singleton) {
+      store.assetLinks = store.assetLinks.filter(
+        (l) =>
+          !(
+            l.entity_type === input.entityType &&
+            l.entity_source_key === input.entitySourceKey &&
+            l.purpose === input.purpose
+          )
+      );
+    }
+
     const siblingOrders = store.assetLinks
       .filter(
         (l) =>
@@ -1056,11 +1097,13 @@ export async function linkMediaAsset(
       )
       .map((l) => l.sort_order);
     const nextOrder =
-      input.sortOrder !== undefined
-        ? input.sortOrder
-        : siblingOrders.length > 0
-          ? Math.max(...siblingOrders) + 1
-          : 0;
+      singleton
+        ? 0
+        : input.sortOrder !== undefined
+          ? input.sortOrder
+          : siblingOrders.length > 0
+            ? Math.max(...siblingOrders) + 1
+            : 0;
     const created: AdminAssetLinkRecord = {
       id: randomUUID(),
       asset_id: input.assetId,
@@ -1082,7 +1125,19 @@ export async function linkMediaAsset(
     .single();
   if (!asset) throw new CmsHttpError(404, 'NOT_FOUND', 'Asset not found.');
 
-  let nextOrder = input.sortOrder;
+  // Enforce <= 1 active project_logo / project_cover / hero_media per project without deleting Storage objects
+  if (singleton) {
+    const { error: clearErr } = await supabase
+      .from('portfolio_asset_links')
+      .delete()
+      .eq('entity_type', input.entityType)
+      .eq('entity_source_key', input.entitySourceKey)
+      .eq('purpose', input.purpose)
+      .neq('asset_id', input.assetId);
+    if (clearErr) throw new CmsHttpError(500, 'DB_ERROR', clearErr.message);
+  }
+
+  let nextOrder = singleton ? 0 : input.sortOrder;
   if (nextOrder === undefined) {
     const { data: siblings } = await supabase
       .from('portfolio_asset_links')
@@ -1112,6 +1167,129 @@ export async function linkMediaAsset(
     .single();
   if (error || !data) throw new CmsHttpError(500, 'DB_ERROR', error?.message || 'Failed to link asset.');
   return data as unknown as AdminAssetLinkRecord;
+}
+
+/**
+ * Change the semantic media role (`purpose`) of an existing project/entity link without re-uploading.
+ * Automatically replaces any previous singleton role on the same project while preserving Storage objects.
+ */
+export async function updateMediaLinkRole(
+  ctx: RepoContext,
+  rawInput: unknown
+): Promise<AdminAssetLinkRecord> {
+  const parsed = AssetLinkUpdateRoleSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new CmsHttpError(400, 'VALIDATION_ERROR', 'Invalid media link role update.', parsed.error.flatten());
+  }
+  const { linkId, purpose } = parsed.data;
+
+  if (ctx.admin.isTestMode) {
+    const store = getTestStore();
+    const target = store.assetLinks.find((l) => l.id === linkId);
+    if (!target) throw new CmsHttpError(404, 'NOT_FOUND', 'Media link not found.');
+    if (target.purpose === purpose) return target;
+
+    const singleton = isProjectSingletonPurpose(target.entity_type, purpose);
+    if (singleton) {
+      store.assetLinks = store.assetLinks.filter(
+        (l) =>
+          l.id === target.id ||
+          !(
+            l.entity_type === target.entity_type &&
+            l.entity_source_key === target.entity_source_key &&
+            l.purpose === purpose
+          )
+      );
+    }
+
+    // If the same asset already has a link with the target purpose, remove the old duplicate link
+    const existingDuplicate = store.assetLinks.find(
+      (l) =>
+        l.id !== target.id &&
+        l.asset_id === target.asset_id &&
+        l.entity_type === target.entity_type &&
+        l.entity_source_key === target.entity_source_key &&
+        l.purpose === purpose
+    );
+    if (existingDuplicate) {
+      store.assetLinks = store.assetLinks.filter((l) => l.id !== target.id);
+      return existingDuplicate;
+    }
+
+    const siblingOrders = store.assetLinks
+      .filter(
+        (l) =>
+          l.id !== target.id &&
+          l.entity_type === target.entity_type &&
+          l.entity_source_key === target.entity_source_key &&
+          l.purpose === purpose
+      )
+      .map((l) => l.sort_order);
+    target.purpose = purpose;
+    target.sort_order = singleton ? 0 : siblingOrders.length > 0 ? Math.max(...siblingOrders) + 1 : 0;
+    return target;
+  }
+
+  const supabase = requireSupabase(ctx);
+  const { data: target, error: fetchErr } = await supabase
+    .from('portfolio_asset_links')
+    .select('*')
+    .eq('id', linkId)
+    .single();
+  if (fetchErr || !target) throw new CmsHttpError(404, 'NOT_FOUND', 'Media link not found.');
+  if (target.purpose === purpose) return target as unknown as AdminAssetLinkRecord;
+
+  const singleton = isProjectSingletonPurpose(target.entity_type, purpose);
+  if (singleton) {
+    const { error: clearErr } = await supabase
+      .from('portfolio_asset_links')
+      .delete()
+      .eq('entity_type', target.entity_type)
+      .eq('entity_source_key', target.entity_source_key)
+      .eq('purpose', purpose)
+      .neq('id', linkId);
+    if (clearErr) throw new CmsHttpError(500, 'DB_ERROR', clearErr.message);
+  }
+
+  // Check if same asset is already linked in the target purpose
+  const { data: duplicate } = await supabase
+    .from('portfolio_asset_links')
+    .select('*')
+    .eq('asset_id', target.asset_id)
+    .eq('entity_type', target.entity_type)
+    .eq('entity_source_key', target.entity_source_key)
+    .eq('purpose', purpose)
+    .neq('id', linkId)
+    .maybeSingle();
+
+  if (duplicate) {
+    await supabase.from('portfolio_asset_links').delete().eq('id', linkId);
+    return duplicate as unknown as AdminAssetLinkRecord;
+  }
+
+  let nextOrder = 0;
+  if (!singleton) {
+    const { data: siblings } = await supabase
+      .from('portfolio_asset_links')
+      .select('sort_order')
+      .eq('entity_type', target.entity_type)
+      .eq('entity_source_key', target.entity_source_key)
+      .eq('purpose', purpose)
+      .order('sort_order', { ascending: false })
+      .limit(1);
+    nextOrder = siblings && siblings.length > 0 ? (siblings[0]!.sort_order ?? 0) + 1 : 0;
+  }
+
+  const { data: updated, error: updErr } = await supabase
+    .from('portfolio_asset_links')
+    .update({ purpose, sort_order: nextOrder })
+    .eq('id', linkId)
+    .select('*')
+    .single();
+  if (updErr || !updated) {
+    throw new CmsHttpError(500, 'DB_ERROR', updErr?.message || 'Failed to update media role.');
+  }
+  return updated as unknown as AdminAssetLinkRecord;
 }
 
 export async function reorderMediaLinks(

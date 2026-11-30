@@ -4,12 +4,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
 import Icon from '@/components/shared/Icon.astro';
 import MediaLightbox from '@/components/shared/MediaLightbox.astro';
+import NormalizedAsset from '@/components/shared/NormalizedAsset.astro';
 import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
 import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
-import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import { refineProjectHeadline } from '@/lib/content/copyNormalize';
 import { getSiteContent } from '@/lib/content/loader';
+import { resolveProjectMedia } from '@/lib/content/projectMedia';
 import { buildRouteManifest } from '@/lib/content/routes';
 
 export async function getStaticPaths() {
@@ -36,20 +37,21 @@ const prevProject = currentIndex > 0 ? eligibleProjects[currentIndex - 1] : null
 const nextProject =
   currentIndex < eligibleProjects.length - 1 ? eligibleProjects[currentIndex + 1] : null;
 
-const heroAsset = content.assets.find(
-  (asset) =>
-    asset.entityType === 'project' &&
-    asset.entitySourceKey === project.sourceKey &&
-    asset.purpose === 'hero_media'
-);
-const localHero = heroAsset ? getLocalImageAsset(heroAsset.sourceKey) : null;
-const remoteHeroUrl = !localHero && heroAsset?.publicUrl ? heroAsset.publicUrl : null;
-const hasHeroMedia = Boolean(localHero || remoteHeroUrl);
+const media = resolveProjectMedia(project, content.assets);
+const logoSrc = media.logo?.localImage?.src ?? media.logo?.remoteUrl ?? null;
+const heroMedia = media.hero;
+const hasHeroMedia = Boolean(heroMedia);
 
 const isWindexer = project.slug === 'windexer';
 const isBotseri = project.slug === 'botseri';
 const isFinExtract = project.slug === 'finextract';
-const isMusicWails = project.slug === 'music-wails';
+const useWindexerFallback = isWindexer && !hasHeroMedia;
+const hasLightboxMedia = Boolean(
+  hasHeroMedia ||
+    media.gallery.length > 0 ||
+    media.diagrams.length > 0 ||
+    useWindexerFallback
+);
 
 // Omit separate Ownership column when roleLabel already conveys independent ownership
 const showSeparateOwnership = !detail.roleLabel
@@ -98,7 +100,22 @@ const finextractSyntheticRows = [
           )}
         </p>
 
-        <h1 class="page-title">{project.title}</h1>
+        <div class="case-title-row">
+          {media.logo && logoSrc && (
+            <span class="case-logo-badge" data-project-logo={media.logo.sourceKey}>
+              <NormalizedAsset
+                src={logoSrc}
+                alt={media.logo.alt}
+                context="project_logo"
+                width={media.logo.normalizedWidth ?? media.logo.width}
+                height={media.logo.normalizedHeight ?? media.logo.height}
+                mimeType={media.logo.mimeType}
+                appearance={media.logo.appearanceSettings}
+              />
+            </span>
+          )}
+          <h1 class="page-title">{project.title}</h1>
+        </div>
         <p class="case-subtitle">{refineProjectHeadline(project.headline)}</p>
 
         {
@@ -148,9 +165,9 @@ const finextractSyntheticRows = [
       </div>
     </header>
 
-    {/* Project-specific visual centerpiece */}
+    {/* Primary project visual — driven by shared CMS media resolver */}
     {
-      isWindexer && (
+      useWindexerFallback && (
         <section class="container case-visual" aria-label="Windexer interface and risk assessment captures">
           <figure class="windexer-case-figure">
             <div class="windexer-case-stage">
@@ -238,179 +255,36 @@ const finextractSyntheticRows = [
     }
 
     {
-      isBotseri && (
-        <section class="container case-visual" aria-label={hasHeroMedia ? 'Botseri dashboard screenshot' : 'Botseri documented system architecture'}>
-          {hasHeroMedia && heroAsset ? (
-            <figure>
-              <button
-                type="button"
-                class="case-media-frame case-media-frame--wide case-zoom-trigger"
-                data-lightbox-trigger
-                data-lightbox-title="Botseri operations dashboard"
-                data-lightbox-caption={heroAsset.caption ?? heroAsset.altText}
-                data-lightbox-alt={heroAsset.altText}
-                aria-label="Inspect full-size screenshot: Botseri dashboard"
-              >
-                {localHero ? (
-                  <Image
-                    src={localHero}
-                    alt={heroAsset.altText}
-                    widths={[720, 1120]}
-                    sizes="(max-width: 959px) 100vw, 1120px"
-                    format="webp"
-                    quality={88}
-                    loading="eager"
-                    decoding="async"
-                    fetchpriority="high"
-                  />
-                ) : (
-                  remoteHeroUrl && (
-                    <img
-                      src={remoteHeroUrl}
-                      alt={heroAsset.altText}
-                      width={heroAsset.width ?? undefined}
-                      height={heroAsset.height ?? undefined}
-                      loading="eager"
-                      decoding="async"
-                      fetchpriority="high"
-                    />
-                  )
-                )}
-                <span class="case-zoom-hint" aria-hidden="true">
-                  <Icon name="expand" size={14} />
-                </span>
-              </button>
-              <figcaption class="case-figcaption">
-                {heroAsset.caption ?? heroAsset.altText}
-              </figcaption>
-            </figure>
-          ) : (
-            <ArchitectureFlow
-              nodes={detail.architectureNodes}
-              label="Documented Botseri system topology separating WhatsApp messaging, n8n workflows, deterministic Next.js core logic, PostgreSQL, LLM failover gateway, and Google integrations."
-              projectSlug="botseri"
-            />
-          )}
+      isBotseri && !hasHeroMedia && (
+        <section class="container case-visual" aria-label="Botseri documented system architecture">
+          <ArchitectureFlow
+            nodes={detail.architectureNodes}
+            label="Documented Botseri system topology separating WhatsApp messaging, n8n workflows, deterministic Next.js core logic, PostgreSQL, LLM failover gateway, and Google integrations."
+            projectSlug="botseri"
+          />
         </section>
       )
     }
 
     {
-      isMusicWails && hasHeroMedia && heroAsset && (
-        <section class="container case-visual" aria-label="Music-Wails desktop interface">
-          <figure>
-            <button
-              type="button"
-              class="case-media-frame case-media-frame--wide case-zoom-trigger"
-              data-lightbox-trigger
-              data-lightbox-title="Music-Wails desktop interface"
-              data-lightbox-caption="Playlist view, track list, and persistent playback controls in the Go and React desktop client."
-              data-lightbox-alt={heroAsset.altText}
-              aria-label="Inspect full-size screenshot: Music-Wails desktop interface"
-            >
-              {localHero ? (
-                <Image
-                  src={localHero}
-                  alt={heroAsset.altText}
-                  widths={[720, 1120, 1262]}
-                  sizes="(max-width: 959px) 100vw, 1120px"
-                  format="webp"
-                  quality={90}
-                  loading="eager"
-                  decoding="async"
-                  fetchpriority="high"
-                />
-              ) : (
-                remoteHeroUrl && (
-                  <img
-                    src={remoteHeroUrl}
-                    alt={heroAsset.altText}
-                    width={heroAsset.width ?? undefined}
-                    height={heroAsset.height ?? undefined}
-                    loading="eager"
-                    decoding="async"
-                    fetchpriority="high"
-                  />
-                )
-              )}
-              <span class="case-zoom-hint" aria-hidden="true">
-                <Icon name="expand" size={14} />
-              </span>
-            </button>
-            <figcaption class="case-figcaption">
-              Music-Wails desktop window showing the playlist view, track list, and persistent playback controls.
-            </figcaption>
-          </figure>
-        </section>
-      )
-    }
-
-    {
-      !isWindexer && !isBotseri && !isMusicWails && !isFinExtract && hasHeroMedia && heroAsset && (
-        <section class="container case-visual" aria-label={`${project.title} preview media`}>
-          <figure>
-            <button
-              type="button"
-              class="case-media-frame case-media-frame--wide case-zoom-trigger"
-              data-lightbox-trigger
-              data-lightbox-title={project.title}
-              data-lightbox-caption={heroAsset.caption ?? heroAsset.altText}
-              data-lightbox-alt={heroAsset.altText}
-              aria-label={`Inspect full-size screenshot: ${project.title}`}
-            >
-              {localHero ? (
-                <Image
-                  src={localHero}
-                  alt={heroAsset.altText}
-                  widths={[720, 1120]}
-                  sizes="(max-width: 959px) 100vw, 1120px"
-                  format="webp"
-                  quality={88}
-                  loading="eager"
-                  decoding="async"
-                  fetchpriority="high"
-                />
-              ) : (
-                remoteHeroUrl && (
-                  <img
-                    src={remoteHeroUrl}
-                    alt={heroAsset.altText}
-                    width={heroAsset.width ?? undefined}
-                    height={heroAsset.height ?? undefined}
-                    loading="eager"
-                    decoding="async"
-                    fetchpriority="high"
-                  />
-                )
-              )}
-              <span class="case-zoom-hint" aria-hidden="true">
-                <Icon name="expand" size={14} />
-              </span>
-            </button>
-            {heroAsset.caption && <figcaption class="case-figcaption">{heroAsset.caption}</figcaption>}
-          </figure>
-        </section>
-      )
-    }
-
-    {
-      isFinExtract && hasHeroMedia && heroAsset && (
-        <section class="container case-visual" aria-label="FinExtract interface and synthetic workflow example">
+      isFinExtract && hasHeroMedia && heroMedia && (
+        <section class="container case-visual" aria-label="FinExtract interface and synthetic workflow example" data-project-hero={heroMedia.sourceKey}>
           <div class="finextract-showcase">
             <figure class="finextract-showcase__gui">
               <button
                 type="button"
                 class="case-media-frame case-zoom-trigger"
                 data-lightbox-trigger
-                data-lightbox-title="FinExtract desktop GUI"
-                data-lightbox-caption="Bank format selector for BNI, Mandiri, OCBC, BRI, and Livin' by Mandiri statements."
-                data-lightbox-alt={heroAsset.altText}
-                aria-label="Inspect full-size screenshot: FinExtract desktop GUI"
+                data-lightbox-group="project-media"
+                data-lightbox-title={heroMedia.displayName ?? 'FinExtract desktop GUI'}
+                data-lightbox-caption={heroMedia.caption ?? heroMedia.alt}
+                data-lightbox-alt={heroMedia.alt}
+                aria-label={`Inspect full-size screenshot: ${heroMedia.displayName ?? 'FinExtract desktop GUI'}`}
               >
-                {localHero ? (
+                {heroMedia.localImage ? (
                   <Image
-                    src={localHero}
-                    alt={heroAsset.altText}
+                    src={heroMedia.localImage}
+                    alt={heroMedia.alt}
                     widths={[640, 1080]}
                     sizes="(max-width: 959px) 100vw, 660px"
                     format="webp"
@@ -420,12 +294,12 @@ const finextractSyntheticRows = [
                     fetchpriority="high"
                   />
                 ) : (
-                  remoteHeroUrl && (
+                  heroMedia.remoteUrl && (
                     <img
-                      src={remoteHeroUrl}
-                      alt={heroAsset.altText}
-                      width={heroAsset.width ?? undefined}
-                      height={heroAsset.height ?? undefined}
+                      src={heroMedia.remoteUrl}
+                      alt={heroMedia.alt}
+                      width={heroMedia.width ?? undefined}
+                      height={heroMedia.height ?? undefined}
                       loading="eager"
                       decoding="async"
                       fetchpriority="high"
@@ -437,7 +311,7 @@ const finextractSyntheticRows = [
                 </span>
               </button>
               <figcaption class="case-figcaption">
-                Desktop GUI with format selection for BNI, Mandiri, OCBC, BRI, and Livin' by Mandiri statements.
+                {heroMedia.caption ?? "Desktop GUI with format selection for BNI, Mandiri, OCBC, BRI, and Livin' by Mandiri statements."}
               </figcaption>
             </figure>
 
@@ -482,20 +356,51 @@ const finextractSyntheticRows = [
     }
 
     {
-      !isWindexer && !isBotseri && !isMusicWails && !isFinExtract && localHero && heroAsset && (
-        <section class="container case-visual">
-          <figure class="case-media-frame">
-            <Image
-              src={localHero}
-              alt={heroAsset.altText}
-              widths={[720, 1120]}
-              sizes="(max-width: 959px) 100vw, 1120px"
-              format="webp"
-              quality={88}
-              loading="eager"
-              decoding="async"
-              fetchpriority="high"
-            />
+      !isFinExtract && hasHeroMedia && heroMedia && (
+        <section class="container case-visual" aria-label={`${project.title} primary screenshot`} data-project-hero={heroMedia.sourceKey}>
+          <figure>
+            <button
+              type="button"
+              class="case-media-frame case-media-frame--wide case-zoom-trigger"
+              data-lightbox-trigger
+              data-lightbox-group="project-media"
+              data-lightbox-title={heroMedia.displayName ?? project.title}
+              data-lightbox-caption={heroMedia.caption ?? heroMedia.alt}
+              data-lightbox-alt={heroMedia.alt}
+              aria-label={`Inspect full-size screenshot: ${heroMedia.displayName ?? project.title}`}
+            >
+              {heroMedia.localImage ? (
+                <Image
+                  src={heroMedia.localImage}
+                  alt={heroMedia.alt}
+                  widths={[720, 1120, 1280]}
+                  sizes="(max-width: 959px) 100vw, 1120px"
+                  format="webp"
+                  quality={88}
+                  loading="eager"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+              ) : (
+                heroMedia.remoteUrl && (
+                  <img
+                    src={heroMedia.remoteUrl}
+                    alt={heroMedia.alt}
+                    width={heroMedia.width ?? undefined}
+                    height={heroMedia.height ?? undefined}
+                    loading="eager"
+                    decoding="async"
+                    fetchpriority="high"
+                  />
+                )
+              )}
+              <span class="case-zoom-hint" aria-hidden="true">
+                <Icon name="expand" size={14} />
+              </span>
+            </button>
+            {(heroMedia.caption || heroMedia.displayName) && (
+              <figcaption class="case-figcaption">{heroMedia.caption ?? heroMedia.displayName}</figcaption>
+            )}
           </figure>
         </section>
       )
@@ -517,13 +422,64 @@ const finextractSyntheticRows = [
             <p>{detail.architectureSummary}</p>
 
             {
-              (!isBotseri || Boolean(localHero)) && (
+              (!isBotseri || hasHeroMedia) && (
                 <div class="case-diagram-inline">
                   <ArchitectureFlow
                     nodes={detail.architectureNodes}
                     label={`${project.title} component and data flow`}
                     projectSlug={project.slug}
                   />
+                </div>
+              )
+            }
+
+            {
+              media.diagrams.length > 0 && (
+                <div class="project-diagrams" aria-label={`${project.title} technical diagrams`}>
+                  {media.diagrams.map((diagram) => (
+                    <figure class="project-diagram-item">
+                      <button
+                        type="button"
+                        class="case-media-frame case-zoom-trigger"
+                        data-lightbox-trigger
+                        data-lightbox-group="project-diagrams"
+                        data-lightbox-title={diagram.displayName ?? `${project.title} architecture diagram`}
+                        data-lightbox-caption={diagram.caption ?? diagram.alt}
+                        data-lightbox-alt={diagram.alt}
+                        aria-label={`Inspect full-size diagram: ${diagram.displayName ?? diagram.alt}`}
+                      >
+                        {diagram.localImage ? (
+                          <Image
+                            src={diagram.localImage}
+                            alt={diagram.alt}
+                            widths={[560, 960]}
+                            sizes="(max-width: 959px) 100vw, 820px"
+                            format="webp"
+                            quality={88}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          diagram.remoteUrl && (
+                            <img
+                              src={diagram.remoteUrl}
+                              alt={diagram.alt}
+                              width={diagram.width ?? undefined}
+                              height={diagram.height ?? undefined}
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          )
+                        )}
+                        <span class="case-zoom-hint" aria-hidden="true">
+                          <Icon name="expand" size={14} />
+                        </span>
+                      </button>
+                      {(diagram.caption || diagram.displayName) && (
+                        <figcaption class="case-figcaption">{diagram.caption ?? diagram.displayName}</figcaption>
+                      )}
+                    </figure>
+                  ))}
                 </div>
               )
             }
@@ -552,6 +508,67 @@ const finextractSyntheticRows = [
           )
         }
       </div>
+
+      {
+        media.gallery.length > 0 && (
+          <section class="project-gallery" aria-label={`${project.title} application gallery`} data-project-gallery>
+            <div class="project-gallery__head">
+              <h2>Application gallery</h2>
+              <p class="project-gallery__sub">
+                {media.gallery.length === 1
+                  ? 'Additional interface capture. Select to inspect full size.'
+                  : `${media.gallery.length} interface captures. Select any screenshot to inspect full size.`}
+              </p>
+            </div>
+            <div class:list={['project-gallery__grid', { 'project-gallery__grid--three': media.gallery.length >= 3 }]}>
+              {media.gallery.map((item) => (
+                <figure class="project-gallery__card" data-gallery-item={item.sourceKey}>
+                  <button
+                    type="button"
+                    class="project-gallery__trigger case-zoom-trigger"
+                    data-lightbox-trigger
+                    data-lightbox-group="project-media"
+                    data-lightbox-title={item.displayName ?? project.title}
+                    data-lightbox-caption={item.caption ?? item.alt}
+                    data-lightbox-alt={item.alt}
+                    aria-label={`Inspect full-size screenshot: ${item.displayName ?? item.alt}`}
+                  >
+                    {item.localImage ? (
+                      <Image
+                        src={item.localImage}
+                        alt={item.alt}
+                        widths={[480, 840]}
+                        sizes="(max-width: 767px) 100vw, 520px"
+                        format="webp"
+                        quality={86}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      item.remoteUrl && (
+                        <img
+                          src={item.remoteUrl}
+                          alt={item.alt}
+                          width={item.width ?? undefined}
+                          height={item.height ?? undefined}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      )
+                    )}
+                    <span class="case-zoom-hint" aria-hidden="true">
+                      <Icon name="expand" size={14} />
+                    </span>
+                  </button>
+                  {(item.caption || item.displayName) && (
+                    <figcaption class="project-gallery__caption">{item.caption ?? item.displayName}</figcaption>
+                  )}
+                </figure>
+              ))}
+            </div>
+          </section>
+        )
+      }
     </div>
 
     <nav class="case-pager" aria-label="Other projects">
@@ -586,7 +603,7 @@ const finextractSyntheticRows = [
     </nav>
   </article>
 
-  {(isWindexer || Boolean(localHero)) && <MediaLightbox />}
+  {hasLightboxMedia && <MediaLightbox />}
 </BaseLayout>
 
 <style>
@@ -600,6 +617,104 @@ const finextractSyntheticRows = [
   .case-meta-top__status {
     color: var(--color-accent);
     font-weight: 560;
+  }
+
+  .case-title-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+  }
+
+  .case-logo-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .project-diagrams {
+    margin-top: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  .project-diagram-item {
+    margin: 0;
+  }
+
+  .project-gallery {
+    margin-top: clamp(2.5rem, 5vw, 3.75rem);
+    padding-top: clamp(2rem, 4vw, 3rem);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .project-gallery__head {
+    margin-bottom: var(--space-5);
+  }
+
+  .project-gallery__head h2 {
+    font-size: var(--text-h2);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+
+  .project-gallery__sub {
+    margin-top: var(--space-1);
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+  }
+
+  .project-gallery__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .project-gallery__grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .project-gallery__card {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .project-gallery__trigger {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: var(--space-3);
+    background-color: var(--color-surface-frame);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    cursor: zoom-in;
+    transition: border-color var(--transition-fast);
+  }
+
+  .project-gallery__trigger:hover,
+  .project-gallery__trigger:focus-visible {
+    border-color: var(--color-accent);
+  }
+
+  .project-gallery__trigger img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+  }
+
+  .project-gallery__caption {
+    margin-top: var(--space-2);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: var(--color-text-muted);
   }
 
   .case-subtitle {
@@ -947,13 +1062,23 @@ const finextractSyntheticRows = [
     .case-content-grid--aside {
       grid-template-columns: 1fr;
     }
+
+    .project-gallery__grid--three {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @media (max-width: 767px) {
     .case-meta-grid,
-    .case-meta-grid--three {
+    .case-meta-grid--three,
+    .project-gallery__grid,
+    .project-gallery__grid--three {
       grid-template-columns: 1fr;
       gap: var(--space-4);
+    }
+
+    .case-title-row {
+      gap: var(--space-3);
     }
 
     .case-pager__next {

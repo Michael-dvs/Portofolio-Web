@@ -2432,6 +2432,7 @@ export async function buildPrivatePreviewContent(
       const local = getLocalImageAsset(asset.source_key);
       previewAssets.push({
         sourceKey: asset.source_key,
+        displayName: asset.display_name ?? null,
         bucket: asset.public_bucket ?? asset.bucket,
         objectPath: asset.public_object_path ?? asset.object_path,
         publicUrl:
@@ -2444,6 +2445,9 @@ export async function buildPrivatePreviewContent(
         caption: asset.caption,
         width: asset.width,
         height: asset.height,
+        normalizedWidth: asset.normalized_width ?? null,
+        normalizedHeight: asset.normalized_height ?? null,
+        appearanceSettings: (asset.appearance_settings as PublicAsset['appearanceSettings']) ?? undefined,
         approvalState: 'approved',
         editorialState: 'published',
         entityType: link.entity_type as PublicAsset['entityType'],
@@ -2476,8 +2480,10 @@ export async function buildPrivatePreviewContent(
           rawAsset.public_object_path ?? rawAsset.object_path
         );
       }
+      const rawRec = rawAsset as unknown as Record<string, unknown>;
       previewAssets.push({
         sourceKey: rawAsset.source_key,
+        displayName: (rawRec.display_name as string | null | undefined) ?? null,
         bucket: rawAsset.public_bucket ?? rawAsset.bucket,
         objectPath: rawAsset.public_object_path ?? rawAsset.object_path,
         publicUrl: previewUrl,
@@ -2487,6 +2493,9 @@ export async function buildPrivatePreviewContent(
         caption: rawAsset.caption,
         width: rawAsset.width,
         height: rawAsset.height,
+        normalizedWidth: (rawRec.normalized_width as number | null | undefined) ?? null,
+        normalizedHeight: (rawRec.normalized_height as number | null | undefined) ?? null,
+        appearanceSettings: (rawRec.appearance_settings as PublicAsset['appearanceSettings']) ?? undefined,
         approvalState: 'approved',
         editorialState: 'published',
         entityType: link.entity_type as PublicAsset['entityType'],

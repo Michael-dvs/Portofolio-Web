@@ -5,8 +5,8 @@ import Icon from '@/components/shared/Icon.astro';
 import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
 import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
-import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import { refineProjectHeadline } from '@/lib/content/copyNormalize';
+import { resolveProjectMedia } from '@/lib/content/projectMedia';
 import type { Project, PublicAsset } from '@/lib/content/schema';
 
 interface Props {
@@ -16,34 +16,16 @@ interface Props {
 
 const { projects, assets } = Astro.props;
 
-function getProjectHeroAsset(project: Project) {
-  const record = assets.find(
-    (asset) =>
-      asset.entityType === 'project' &&
-      asset.entitySourceKey === project.sourceKey &&
-      asset.purpose === 'hero_media'
-  );
-  if (!record) return null;
-  const local = getLocalImageAsset(record.sourceKey);
-  const remoteUrl = !local && record.publicUrl ? record.publicUrl : null;
-  return local || remoteUrl
-    ? {
-        image: local,
-        remoteUrl,
-        alt: record.altText,
-        width: record.width ?? undefined,
-        height: record.height ?? undefined,
-      }
-    : null;
-}
-
 const leadProject = projects[0] ?? null;
 const secondProject = projects[1] ?? null;
 const secondaryProjects = projects.slice(2, 4);
 
-const leadMedia = leadProject ? getProjectHeroAsset(leadProject) : null;
-const secondMedia = secondProject ? getProjectHeroAsset(secondProject) : null;
-const isWindexerLead = leadProject?.slug === 'windexer';
+const leadResolved = leadProject ? resolveProjectMedia(leadProject, assets) : null;
+const secondResolved = secondProject ? resolveProjectMedia(secondProject, assets) : null;
+const leadMedia = leadResolved?.cover ?? null;
+const secondMedia = secondResolved?.cover ?? null;
+// Only fall back to static Windexer triptych when no CMS cover/hero/gallery screenshot is linked
+const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
 ---
 
 <section id="selected-work" class="section section--bordered">
@@ -117,7 +99,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
               </div>
             </div>
 
-            {isWindexerLead ? (
+            {useWindexerFallback ? (
               <figure class="windexer-figure">
                 <div class="windexer-stage">
                   <button
@@ -201,9 +183,9 @@ const isWindexerLead = leadProject?.slug === 'windexer';
             ) : (
               leadMedia && (
                 <div class="media-stage work-lead__fallback-media">
-                  {leadMedia.image ? (
+                  {leadMedia.localImage ? (
                     <Image
-                      src={leadMedia.image}
+                      src={leadMedia.localImage}
                       alt={leadMedia.alt}
                       widths={[640, 960, 1280]}
                       sizes="(max-width: 959px) 100vw, 1120px"
@@ -217,8 +199,8 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                       <img
                         src={leadMedia.remoteUrl}
                         alt={leadMedia.alt}
-                        width={leadMedia.width}
-                        height={leadMedia.height}
+                        width={leadMedia.width ?? undefined}
+                        height={leadMedia.height ?? undefined}
                         loading="lazy"
                         decoding="async"
                       />
@@ -237,9 +219,9 @@ const isWindexerLead = leadProject?.slug === 'windexer';
             <div class="work-split__visual">
               {secondMedia ? (
                 <div class="media-stage">
-                  {secondMedia.image ? (
+                  {secondMedia.localImage ? (
                     <Image
-                      src={secondMedia.image}
+                      src={secondMedia.localImage}
                       alt={secondMedia.alt}
                       widths={[600, 960]}
                       sizes="(max-width: 959px) 100vw, 620px"
@@ -253,8 +235,8 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                       <img
                         src={secondMedia.remoteUrl}
                         alt={secondMedia.alt}
-                        width={secondMedia.width}
-                        height={secondMedia.height}
+                        width={secondMedia.width ?? undefined}
+                        height={secondMedia.height ?? undefined}
                         loading="lazy"
                         decoding="async"
                       />
@@ -330,7 +312,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
         secondaryProjects.length > 0 && (
           <div class="work-secondary-grid">
             {secondaryProjects.map((project) => {
-              const media = getProjectHeroAsset(project);
+              const media = resolveProjectMedia(project, assets).cover;
               return (
                 <article class="work-secondary-item">
                   {media && (
@@ -343,9 +325,9 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                       data-lightbox-alt={media.alt}
                       aria-label={`Inspect full-size screenshot: ${project.title}`}
                     >
-                      {media.image ? (
+                      {media.localImage ? (
                         <Image
-                          src={media.image}
+                          src={media.localImage}
                           alt={media.alt}
                           widths={[520, 840]}
                           sizes="(max-width: 899px) 100vw, 560px"
@@ -359,8 +341,8 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                           <img
                             src={media.remoteUrl}
                             alt={media.alt}
-                            width={media.width}
-                            height={media.height}
+                            width={media.width ?? undefined}
+                            height={media.height ?? undefined}
                             loading="lazy"
                             decoding="async"
                           />

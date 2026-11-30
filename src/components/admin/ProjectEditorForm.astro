@@ -1,21 +1,45 @@
 ---
 import type { AdminDraftRecord, AdminProjectRecord } from '@/lib/admin/testStore';
+import type { LinkedMediaItem } from '@/lib/admin/mediaRepository';
+import { isLikelySquareLogoAsset } from '@/lib/content/projectMedia';
 
 interface Props {
   project?: AdminProjectRecord | null;
   draft?: AdminDraftRecord | null;
-  linkedMedia?: Array<{
-    linkId: string;
-    sourceKey: string;
-    purpose: string;
-    altText: string;
-    previewUrl: string | null;
-    storageVisibility: string;
-  }>;
+  linkedMedia?: LinkedMediaItem[];
 }
 
 const { project = null, draft = null, linkedMedia = [] } = Astro.props;
 const isEdit = Boolean(project?.id);
+
+const logoItem = linkedMedia.find((m) => m.purpose === 'project_logo') ?? null;
+const coverItem = linkedMedia.find((m) => m.purpose === 'project_cover') ?? null;
+const heroItem = linkedMedia.find((m) => m.purpose === 'hero_media') ?? null;
+const galleryItems = linkedMedia
+  .filter((m) => m.purpose === 'gallery')
+  .sort((a, b) => a.sortOrder - b.sortOrder);
+const diagramItems = linkedMedia
+  .filter((m) => m.purpose === 'architecture_diagram')
+  .sort((a, b) => a.sortOrder - b.sortOrder);
+
+const heroLooksLikeIcon = heroItem
+  ? isLikelySquareLogoAsset({
+      sourceKey: heroItem.sourceKey,
+      displayName: heroItem.displayName,
+      altText: heroItem.altText,
+      kind: heroItem.kind,
+      width: heroItem.width,
+      height: heroItem.height,
+    })
+  : false;
+
+const ROLE_OPTIONS = [
+  { value: 'project_logo', label: 'Application logo' },
+  { value: 'project_cover', label: 'Project cover' },
+  { value: 'hero_media', label: 'Hero screenshot' },
+  { value: 'gallery', label: 'Gallery screenshot' },
+  { value: 'architecture_diagram', label: 'Technical diagram' },
+] as const;
 
 const active = project && draft
   ? {
@@ -145,44 +169,268 @@ const extraBlocks = (det?.extra_blocks ?? []) as Array<Record<string, unknown>>;
   </section>
 
   {isEdit && project && (
-    <section class="admin-panel">
+    <section class="admin-panel" id="project-media-panel">
       <div class="admin-panel__head">
         <div>
-          <h2 class="admin-panel__title">Project media & gallery</h2>
-          <p class="admin-panel__sub">Attach authentic screenshots from the Media Library without copying raw URLs.</p>
-        </div>
-        <div class="adm-actions-group">
-          <button type="button" id="pick-proj-hero" class="adm-btn adm-btn--secondary adm-btn--sm">Set hero image</button>
-          <button type="button" id="pick-proj-gallery" class="adm-btn adm-btn--secondary adm-btn--sm">Add gallery image</button>
+          <h2 class="admin-panel__title">Project media &amp; gallery</h2>
+          <p class="admin-panel__sub">
+            Assign explicit roles so logos stay compact beside the title and product screenshots appear cleanly on listings, detail pages, and galleries.
+            Only <strong>Public</strong> assets render on the live website; <strong>Private</strong> assets stay visible only in Private Preview.
+          </p>
         </div>
       </div>
 
-      {linkedMedia.length === 0 ? (
-        <p class="adm-hint">No screenshots linked yet. Text-led or architecture-flow layout will render until media is linked.</p>
-      ) : (
-        <div class="adm-media-grid">
-          {linkedMedia.map((m) => (
-            <div class="adm-media-card">
-              <div class="adm-media-card__thumb">
-                {m.previewUrl ? (
-                  <img src={m.previewUrl} alt={m.altText} loading="lazy" />
-                ) : (
-                  <span class="adm-hint">No preview</span>
-                )}
+      {heroLooksLikeIcon && heroItem && (
+        <div class="adm-alert adm-alert--warning" role="alert" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem;">
+          <span>
+            <strong>Square icon detected in Hero Screenshot:</strong> "{heroItem.displayName ?? heroItem.sourceKey}" looks like an application logo ({heroItem.width}×{heroItem.height}). Move it to <strong>Application Logo</strong> so it renders cleanly beside the project title instead of as a full-width hero.
+          </span>
+          <button
+            type="button"
+            class="adm-btn adm-btn--secondary adm-btn--sm quick-move-role-btn"
+            data-link-id={heroItem.linkId}
+            data-target-purpose="project_logo"
+          >
+            Move to Application Logo
+          </button>
+        </div>
+      )}
+
+      {/* Singleton primary media slots */}
+      <div class="pm-slots-grid">
+        {/* 1. Application Logo */}
+        <div class="pm-slot" data-media-slot="project_logo">
+          <div class="pm-slot__head">
+            <div>
+              <h3 class="pm-slot__title">Application logo</h3>
+              <p class="pm-slot__hint">Shown beside the project title (48–64 px). Never enlarged into a hero screenshot.</p>
+            </div>
+            <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm pick-proj-media-btn" data-purpose="project_logo" data-category="projects" data-kind="brand_asset">
+              {logoItem ? 'Replace logo' : 'Select logo'}
+            </button>
+          </div>
+          {logoItem ? (
+            <div class="pm-card">
+              <div class="pm-card__thumb pm-card__thumb--logo">
+                {logoItem.previewUrl ? <img src={logoItem.previewUrl} alt={logoItem.altText} loading="lazy" /> : <span class="adm-hint">No preview</span>}
               </div>
-              <div class="adm-media-card__body">
-                <div class="adm-row-title adm-mono">{m.sourceKey}</div>
-                <div class="adm-row-sub">{m.purpose} · {m.storageVisibility}</div>
-                <div class="adm-media-card__actions">
-                  <button type="button" class="adm-btn adm-btn--danger adm-btn--sm unlink-media-btn" data-link-id={m.linkId}>
-                    Unlink
-                  </button>
+              <div class="pm-card__body">
+                <div class="adm-row-title">{logoItem.displayName ?? logoItem.sourceKey}</div>
+                <div class="adm-row-sub adm-mono">{logoItem.sourceKey}{logoItem.width && logoItem.height ? ` · ${logoItem.width}×${logoItem.height}` : ''}</div>
+                <div class="pm-badges">
+                  <span class={`adm-status adm-status--${logoItem.storageVisibility === 'public' ? 'published' : 'draft'}`}>
+                    {logoItem.storageVisibility === 'public' ? 'Public' : 'Private (preview only)'}
+                  </span>
+                  <span class={`adm-status adm-status--${logoItem.linkEditorialState === 'published' ? 'published' : 'review'}`}>
+                    Link: {logoItem.linkEditorialState}
+                  </span>
+                </div>
+                <div class="pm-card__controls">
+                  <select class="adm-select pm-role-select" data-link-id={logoItem.linkId} aria-label="Change media role">
+                    {ROLE_OPTIONS.map((opt) => (
+                      <option value={opt.value} selected={opt.value === logoItem.purpose}>{opt.label}</option>
+                    ))}
+                  </select>
+                  <button type="button" class="adm-btn adm-btn--danger adm-btn--sm unlink-media-btn" data-link-id={logoItem.linkId}>Unlink</button>
                 </div>
               </div>
             </div>
-          ))}
+          ) : (
+            <p class="adm-hint pm-empty">No application logo assigned. Title will render cleanly without an icon.</p>
+          )}
         </div>
-      )}
+
+        {/* 2. Project Cover */}
+        <div class="pm-slot" data-media-slot="project_cover">
+          <div class="pm-slot__head">
+            <div>
+              <h3 class="pm-slot__title">Project cover</h3>
+              <p class="pm-slot__hint">Used on Homepage Selected Work &amp; Project Archive. Falls back to Hero Screenshot if empty.</p>
+            </div>
+            <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm pick-proj-media-btn" data-purpose="project_cover" data-category="projects" data-kind="project_image">
+              {coverItem ? 'Replace cover' : 'Select cover'}
+            </button>
+          </div>
+          {coverItem ? (
+            <div class="pm-card">
+              <div class="pm-card__thumb">
+                {coverItem.previewUrl ? <img src={coverItem.previewUrl} alt={coverItem.altText} loading="lazy" /> : <span class="adm-hint">No preview</span>}
+              </div>
+              <div class="pm-card__body">
+                <div class="adm-row-title">{coverItem.displayName ?? coverItem.sourceKey}</div>
+                <div class="adm-row-sub adm-mono">{coverItem.sourceKey}{coverItem.width && coverItem.height ? ` · ${coverItem.width}×${coverItem.height}` : ''}</div>
+                <div class="pm-badges">
+                  <span class={`adm-status adm-status--${coverItem.storageVisibility === 'public' ? 'published' : 'draft'}`}>
+                    {coverItem.storageVisibility === 'public' ? 'Public' : 'Private (preview only)'}
+                  </span>
+                  <span class={`adm-status adm-status--${coverItem.linkEditorialState === 'published' ? 'published' : 'review'}`}>
+                    Link: {coverItem.linkEditorialState}
+                  </span>
+                </div>
+                <div class="pm-card__controls">
+                  <select class="adm-select pm-role-select" data-link-id={coverItem.linkId} aria-label="Change media role">
+                    {ROLE_OPTIONS.map((opt) => (
+                      <option value={opt.value} selected={opt.value === coverItem.purpose}>{opt.label}</option>
+                    ))}
+                  </select>
+                  <button type="button" class="adm-btn adm-btn--danger adm-btn--sm unlink-media-btn" data-link-id={coverItem.linkId}>Unlink</button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p class="adm-hint pm-empty">Optional. Listings will automatically use Hero Screenshot or the first Gallery screenshot.</p>
+          )}
+        </div>
+
+        {/* 3. Hero Screenshot */}
+        <div class="pm-slot" data-media-slot="hero_media">
+          <div class="pm-slot__head">
+            <div>
+              <h3 class="pm-slot__title">Hero screenshot</h3>
+              <p class="pm-slot__hint">Primary wide product capture at the top of the dedicated project case study page.</p>
+            </div>
+            <button type="button" id="pick-proj-hero" class="adm-btn adm-btn--secondary adm-btn--sm pick-proj-media-btn" data-purpose="hero_media" data-category="projects" data-kind="project_image">
+              {heroItem ? 'Replace hero' : 'Set hero image'}
+            </button>
+          </div>
+          {heroItem ? (
+            <div class="pm-card">
+              <div class="pm-card__thumb">
+                {heroItem.previewUrl ? <img src={heroItem.previewUrl} alt={heroItem.altText} loading="lazy" /> : <span class="adm-hint">No preview</span>}
+              </div>
+              <div class="pm-card__body">
+                <div class="adm-row-title">{heroItem.displayName ?? heroItem.sourceKey}</div>
+                <div class="adm-row-sub adm-mono">{heroItem.sourceKey}{heroItem.width && heroItem.height ? ` · ${heroItem.width}×${heroItem.height}` : ''}</div>
+                <div class="pm-badges">
+                  <span class={`adm-status adm-status--${heroItem.storageVisibility === 'public' ? 'published' : 'draft'}`}>
+                    {heroItem.storageVisibility === 'public' ? 'Public' : 'Private (preview only)'}
+                  </span>
+                  <span class={`adm-status adm-status--${heroItem.linkEditorialState === 'published' ? 'published' : 'review'}`}>
+                    Link: {heroItem.linkEditorialState}
+                  </span>
+                </div>
+                <div class="pm-card__controls">
+                  <select class="adm-select pm-role-select" data-link-id={heroItem.linkId} aria-label="Change media role">
+                    {ROLE_OPTIONS.map((opt) => (
+                      <option value={opt.value} selected={opt.value === heroItem.purpose}>{opt.label}</option>
+                    ))}
+                  </select>
+                  <button type="button" class="adm-btn adm-btn--danger adm-btn--sm unlink-media-btn" data-link-id={heroItem.linkId}>Unlink</button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p class="adm-hint pm-empty">No hero screenshot set. Dedicated page will fall back to Project Cover or first Gallery screenshot.</p>
+          )}
+        </div>
+      </div>
+
+      {/* 4. Screenshot Gallery */}
+      <div class="pm-multi-section" data-media-slot="gallery">
+        <div class="pm-slot__head">
+          <div>
+            <h3 class="pm-slot__title">Screenshot gallery ({galleryItems.length})</h3>
+            <p class="pm-slot__hint">Ordered screenshots displayed in the dedicated Application Gallery with zoomable lightbox.</p>
+          </div>
+          <button type="button" id="pick-proj-gallery" class="adm-btn adm-btn--secondary adm-btn--sm pick-proj-media-btn" data-purpose="gallery" data-category="projects" data-kind="project_image">
+            Add gallery image
+          </button>
+        </div>
+
+        {galleryItems.length === 0 ? (
+          <p class="adm-hint pm-empty">No gallery screenshots linked yet.</p>
+        ) : (
+          <div class="adm-media-grid pm-reorder-list" data-purpose="gallery">
+            {galleryItems.map((m, idx) => (
+              <div class="adm-media-card pm-gallery-card" data-link-id={m.linkId}>
+                <div class="adm-media-card__thumb">
+                  {m.previewUrl ? (
+                    <img src={m.previewUrl} alt={m.altText} loading="lazy" />
+                  ) : (
+                    <span class="adm-hint">No preview</span>
+                  )}
+                </div>
+                <div class="adm-media-card__body">
+                  <div class="adm-row-title">{m.displayName ?? m.sourceKey}</div>
+                  <div class="adm-row-sub adm-mono">{m.sourceKey}{m.width && m.height ? ` · ${m.width}×${m.height}` : ''}</div>
+                  <div class="pm-badges">
+                    <span class={`adm-status adm-status--${m.storageVisibility === 'public' ? 'published' : 'draft'}`}>
+                      {m.storageVisibility === 'public' ? 'Public' : 'Private (preview only)'}
+                    </span>
+                    <span class={`adm-status adm-status--${m.linkEditorialState === 'published' ? 'published' : 'review'}`}>
+                      Link: {m.linkEditorialState}
+                    </span>
+                  </div>
+                  <div class="pm-card__controls" style="margin-top:0.5rem;">
+                    <select class="adm-select pm-role-select" data-link-id={m.linkId} aria-label="Change media role">
+                      {ROLE_OPTIONS.map((opt) => (
+                        <option value={opt.value} selected={opt.value === m.purpose}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div class="adm-media-card__actions" style="margin-top:0.5rem;flex-wrap:wrap;">
+                    <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm pm-move-btn" data-dir="-1" data-link-id={m.linkId} disabled={idx === 0} title="Move earlier">←</button>
+                    <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm pm-move-btn" data-dir="1" data-link-id={m.linkId} disabled={idx === galleryItems.length - 1} title="Move later">→</button>
+                    <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm quick-move-role-btn" data-link-id={m.linkId} data-target-purpose="hero_media">Set as hero</button>
+                    <button type="button" class="adm-btn adm-btn--danger adm-btn--sm unlink-media-btn" data-link-id={m.linkId}>Unlink</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 5. Technical Diagrams */}
+      <div class="pm-multi-section" data-media-slot="architecture_diagram">
+        <div class="pm-slot__head">
+          <div>
+            <h3 class="pm-slot__title">Technical diagrams ({diagramItems.length})</h3>
+            <p class="pm-slot__hint">Optional system architecture diagrams rendered inside the Approach &amp; Architecture section.</p>
+          </div>
+          <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm pick-proj-media-btn" data-purpose="architecture_diagram" data-category="projects" data-kind="project_image">
+            Add diagram
+          </button>
+        </div>
+
+        {diagramItems.length === 0 ? (
+          <p class="adm-hint pm-empty">No technical diagrams linked yet.</p>
+        ) : (
+          <div class="adm-media-grid pm-reorder-list" data-purpose="architecture_diagram">
+            {diagramItems.map((m, idx) => (
+              <div class="adm-media-card pm-gallery-card" data-link-id={m.linkId}>
+                <div class="adm-media-card__thumb">
+                  {m.previewUrl ? <img src={m.previewUrl} alt={m.altText} loading="lazy" /> : <span class="adm-hint">No preview</span>}
+                </div>
+                <div class="adm-media-card__body">
+                  <div class="adm-row-title">{m.displayName ?? m.sourceKey}</div>
+                  <div class="adm-row-sub adm-mono">{m.sourceKey}{m.width && m.height ? ` · ${m.width}×${m.height}` : ''}</div>
+                  <div class="pm-badges">
+                    <span class={`adm-status adm-status--${m.storageVisibility === 'public' ? 'published' : 'draft'}`}>
+                      {m.storageVisibility === 'public' ? 'Public' : 'Private (preview only)'}
+                    </span>
+                    <span class={`adm-status adm-status--${m.linkEditorialState === 'published' ? 'published' : 'review'}`}>
+                      Link: {m.linkEditorialState}
+                    </span>
+                  </div>
+                  <div class="pm-card__controls" style="margin-top:0.5rem;">
+                    <select class="adm-select pm-role-select" data-link-id={m.linkId} aria-label="Change media role">
+                      {ROLE_OPTIONS.map((opt) => (
+                        <option value={opt.value} selected={opt.value === m.purpose}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div class="adm-media-card__actions" style="margin-top:0.5rem;">
+                    <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm pm-move-btn" data-dir="-1" data-link-id={m.linkId} disabled={idx === 0} title="Move earlier">←</button>
+                    <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm pm-move-btn" data-dir="1" data-link-id={m.linkId} disabled={idx === diagramItems.length - 1} title="Move later">→</button>
+                    <button type="button" class="adm-btn adm-btn--danger adm-btn--sm unlink-media-btn" data-link-id={m.linkId}>Unlink</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   )}
 
@@ -499,38 +747,95 @@ const extraBlocks = (det?.extra_blocks ?? []) as Array<Record<string, unknown>>;
     setDirty();
   });
 
-  // Media Picker integration for hero & gallery
+  // Semantic Project Media Picker, role reassignment, reordering & unlinking
   const sourceKey = form?.dataset.sourceKey;
-  document.getElementById('pick-proj-hero')?.addEventListener('click', () => {
-    if (!sourceKey) return;
-    const openPicker = (window as unknown as { openCmsMediaPicker?: (o: Record<string, unknown>) => void }).openCmsMediaPicker;
-    openPicker?.({
-      category: 'projects',
-      kind: 'project_image',
-      entityType: 'project',
-      entitySourceKey: sourceKey,
-      purpose: 'hero_media',
-      onSelect: () => window.location.reload(),
+  document.querySelectorAll('.pick-proj-media-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!sourceKey) return;
+      const el = btn as HTMLElement;
+      const purpose = el.dataset.purpose || 'hero_media';
+      const category = el.dataset.category || 'projects';
+      const kind = el.dataset.kind || 'project_image';
+      const openPicker = (window as unknown as { openCmsMediaPicker?: (o: Record<string, unknown>) => void }).openCmsMediaPicker;
+      openPicker?.({
+        category,
+        kind,
+        entityType: 'project',
+        entitySourceKey: sourceKey,
+        purpose,
+        onSelect: () => window.location.reload(),
+      });
     });
   });
 
-  document.getElementById('pick-proj-gallery')?.addEventListener('click', () => {
-    if (!sourceKey) return;
-    const openPicker = (window as unknown as { openCmsMediaPicker?: (o: Record<string, unknown>) => void }).openCmsMediaPicker;
-    openPicker?.({
-      category: 'projects',
-      kind: 'project_image',
-      entityType: 'project',
-      entitySourceKey: sourceKey,
-      purpose: 'gallery',
-      onSelect: () => window.location.reload(),
+  async function changeMediaRole(linkId: string, purpose: string) {
+    const res = await fetch('/api/admin/media-links', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ linkId, purpose }),
+    });
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      showFeedback(err.error || 'Failed to update media role.', 'error');
+    }
+  }
+
+  document.querySelectorAll('.pm-role-select').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      const select = sel as HTMLSelectElement;
+      const linkId = select.dataset.linkId;
+      if (linkId && select.value) {
+        void changeMediaRole(linkId, select.value);
+      }
+    });
+  });
+
+  document.querySelectorAll('.quick-move-role-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const el = btn as HTMLElement;
+      const linkId = el.dataset.linkId;
+      const targetPurpose = el.dataset.targetPurpose;
+      if (linkId && targetPurpose) {
+        void changeMediaRole(linkId, targetPurpose);
+      }
+    });
+  });
+
+  document.querySelectorAll('.pm-move-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!sourceKey) return;
+      const el = btn as HTMLElement;
+      const dir = Number(el.dataset.dir || '0');
+      const card = el.closest('.pm-gallery-card') as HTMLElement | null;
+      const list = el.closest('.pm-reorder-list') as HTMLElement | null;
+      if (!card || !list || !dir) return;
+      const cards = Array.from(list.querySelectorAll<HTMLElement>('.pm-gallery-card'));
+      const idx = cards.indexOf(card);
+      const nextIdx = idx + dir;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= cards.length) return;
+      const ids = cards.map((c) => c.dataset.linkId!).filter(Boolean);
+      const [moved] = ids.splice(idx, 1);
+      if (!moved) return;
+      ids.splice(nextIdx, 0, moved);
+      const res = await fetch('/api/admin/media-links', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entityType: 'project',
+          entitySourceKey: sourceKey,
+          orderedLinkIds: ids,
+        }),
+      });
+      if (res.ok) window.location.reload();
     });
   });
 
   document.querySelectorAll('.unlink-media-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const linkId = (btn as HTMLElement).dataset.linkId;
-      if (!linkId || !confirm('Unlink this media asset from this project?')) return;
+      if (!linkId || !confirm('Unlink this media asset from this project? The original file remains safely in the Media Library.')) return;
       const res = await fetch(`/api/admin/media-links?id=${encodeURIComponent(linkId)}`, { method: 'DELETE' });
       if (res.ok) window.location.reload();
     });
@@ -641,3 +946,131 @@ const extraBlocks = (det?.extra_blocks ?? []) as Array<Record<string, unknown>>;
     }
   });
 </script>
+
+<style>
+  .pm-slots-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .pm-slot {
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: 0.875rem;
+    background: var(--color-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .pm-slot__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .pm-slot__title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0;
+  }
+
+  .pm-slot__hint {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    margin: 0.2rem 0 0;
+    line-height: 1.4;
+  }
+
+  .pm-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .pm-card__thumb {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background: var(--color-surface-frame);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.375rem;
+  }
+
+  .pm-card__thumb--logo {
+    aspect-ratio: 16 / 9;
+    padding: 0.75rem;
+  }
+
+  .pm-card__thumb img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+    border-radius: 4px;
+  }
+
+  .pm-card__thumb--logo img {
+    max-width: 72px;
+    max-height: 72px;
+  }
+
+  .pm-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .pm-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.15rem;
+  }
+
+  .pm-card__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .pm-role-select {
+    min-height: 32px;
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.5rem;
+    flex: 1 1 auto;
+  }
+
+  .pm-multi-section {
+    padding-top: 1.25rem;
+    margin-top: 1.25rem;
+    border-top: 1px solid var(--color-border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  .pm-empty {
+    margin: 0;
+    padding: 0.75rem;
+    background: var(--color-surface-frame);
+    border: 1px dashed var(--color-border);
+    border-radius: 6px;
+  }
+
+  @media (max-width: 1080px) {
+    .pm-slots-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

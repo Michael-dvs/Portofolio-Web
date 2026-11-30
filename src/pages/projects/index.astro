@@ -6,38 +6,21 @@ import Icon from '@/components/shared/Icon.astro';
 import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
 import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
-import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import { refineProjectHeadline } from '@/lib/content/copyNormalize';
 import { getSiteContent } from '@/lib/content/loader';
+import { resolveProjectMedia } from '@/lib/content/projectMedia';
 import type { Project } from '@/lib/content/schema';
 
 const content = await getSiteContent();
 const leadProject = content.projects[0] ?? null;
 const otherProjects = content.projects.slice(1);
 
-function getProjectMedia(project: Project) {
-  const asset = content.assets.find(
-    (a) =>
-      a.entityType === 'project' &&
-      a.entitySourceKey === project.sourceKey &&
-      a.purpose === 'hero_media'
-  );
-  if (!asset) return null;
-  const local = getLocalImageAsset(asset.sourceKey);
-  const remoteUrl = !local && asset.publicUrl ? asset.publicUrl : null;
-  return local || remoteUrl
-    ? {
-        image: local,
-        remoteUrl,
-        alt: asset.altText,
-        width: asset.width ?? undefined,
-        height: asset.height ?? undefined,
-      }
-    : null;
+function getProjectCover(project: Project) {
+  return resolveProjectMedia(project, content.assets).cover;
 }
 
-const leadMedia = leadProject ? getProjectMedia(leadProject) : null;
-const isWindexerLead = leadProject?.slug === 'windexer';
+const leadMedia = leadProject ? getProjectCover(leadProject) : null;
+const useWindexerLeadFallback = leadProject?.slug === 'windexer' && !leadMedia;
 ---
 
 <BaseLayout
@@ -112,7 +95,7 @@ const isWindexerLead = leadProject?.slug === 'windexer';
             </div>
 
             <div class="archive-lead__visual">
-              {isWindexerLead ? (
+              {useWindexerLeadFallback ? (
                 <div class="archive-windexer-frame">
                   <Image
                     src={windexerQwenOutput}
@@ -153,9 +136,9 @@ const isWindexerLead = leadProject?.slug === 'windexer';
               ) : (
                 leadMedia && (
                   <div class="media-stage archive-lead__media">
-                    {leadMedia.image ? (
+                    {leadMedia.localImage ? (
                       <Image
-                        src={leadMedia.image}
+                        src={leadMedia.localImage}
                         alt={leadMedia.alt}
                         widths={[560, 920]}
                         sizes="(max-width: 899px) 100vw, 600px"
@@ -169,8 +152,8 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                         <img
                           src={leadMedia.remoteUrl}
                           alt={leadMedia.alt}
-                          width={leadMedia.width}
-                          height={leadMedia.height}
+                          width={leadMedia.width ?? undefined}
+                          height={leadMedia.height ?? undefined}
                           loading="eager"
                           decoding="async"
                         />
@@ -188,15 +171,15 @@ const isWindexerLead = leadProject?.slug === 'windexer';
         otherProjects.length > 0 && (
           <div class="archive-catalog">
             {otherProjects.map((project) => {
-              const media = getProjectMedia(project);
+              const media = getProjectCover(project);
               return (
                 <article class="archive-entry" data-project-card={project.slug}>
                   <div class="archive-entry__visual">
                     {media ? (
                       <div class="archive-entry__frame">
-                        {media.image ? (
+                        {media.localImage ? (
                           <Image
-                            src={media.image}
+                            src={media.localImage}
                             alt={media.alt}
                             widths={[420, 680]}
                             sizes="(max-width: 959px) 100vw, 360px"
@@ -210,8 +193,8 @@ const isWindexerLead = leadProject?.slug === 'windexer';
                             <img
                               src={media.remoteUrl}
                               alt={media.alt}
-                              width={media.width}
-                              height={media.height}
+                              width={media.width ?? undefined}
+                              height={media.height ?? undefined}
                               loading="lazy"
                               decoding="async"
                             />

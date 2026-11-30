@@ -303,8 +303,11 @@ export const PublicAssetSchema = z.object({
   purpose: z.enum([
     'hero_portrait',
     'public_cv',
+    'project_logo',
+    'project_cover',
     'hero_media',
     'gallery',
+    'architecture_diagram',
     'experience_photo',
     'award_photo',
     'certificate_preview',

@@ -5,6 +5,7 @@ import {
   listLinkedMediaForEntity,
   reorderMediaLinks,
   unlinkMediaAsset,
+  updateMediaLinkRole,
 } from '@/lib/admin/mediaRepository';
 
 export const prerender = false;
@@ -42,6 +43,17 @@ export const PATCH: APIRoute = async (context) => {
     const body = await parseJsonBody(context.request);
     await reorderMediaLinks(ctx, body);
     return jsonResponse({ ok: true });
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
+export const PUT: APIRoute = async (context) => {
+  try {
+    const ctx = requireRepoContext(context);
+    const body = await parseJsonBody(context.request);
+    const link = await updateMediaLinkRole(ctx, body);
+    return jsonResponse({ link });
   } catch (err) {
     return handleApiError(err);
   }

@@ -4,6 +4,7 @@ export type AssetRenderContext =
   | 'innovation'
   | 'credential'
   | 'skill'
+  | 'project_logo'
   | 'picker';
 
 export interface AssetCropMargins {
@@ -75,6 +76,13 @@ export const CONTEXT_SIZING_PRESETS: Record<AssetRenderContext, ContextSizingPre
     squareHeight: 24,
     wideHeight: 22,
     defaultAlignX: 'center',
+  },
+  project_logo: {
+    maxWidth: 72,
+    maxHeight: 64,
+    squareHeight: 56,
+    wideHeight: 40,
+    defaultAlignX: 'left',
   },
   picker: {
     maxWidth: 64,

@@ -244,11 +244,11 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
     client
       .from('portfolio_asset_links')
       .select(
-        'entity_type, entity_source_key, purpose, sort_order, editorial_state, portfolio_assets!inner(source_key, bucket, object_path, public_bucket, public_object_path, kind, mime_type, alt_text, caption, width, height, approval_state, editorial_state)'
+        'entity_type, entity_source_key, purpose, sort_order, editorial_state, portfolio_assets!inner(*)'
       )
       .eq('editorial_state', 'published')
       .order('sort_order', { ascending: true })
-      .limit(60),
+      .limit(120),
     client
       .from('portfolio_assets')
       .select('*')
@@ -323,8 +323,10 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
           .join('/')}`
       : null;
 
+    const rawRec = rawAsset as unknown as Record<string, unknown>;
     mappedAssets.push({
       sourceKey: rawAsset.source_key,
+      displayName: (rawRec.display_name as string | null | undefined) ?? null,
       bucket: effectiveBucket,
       objectPath: effectivePath,
       publicUrl,
@@ -334,6 +336,9 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       caption: rawAsset.caption ?? null,
       width: rawAsset.width,
       height: rawAsset.height,
+      normalizedWidth: (rawRec.normalized_width as number | null | undefined) ?? null,
+      normalizedHeight: (rawRec.normalized_height as number | null | undefined) ?? null,
+      appearanceSettings: (rawRec.appearance_settings as PublicAsset['appearanceSettings']) ?? undefined,
       approvalState: 'approved',
       editorialState: 'published',
       entityType: link.entity_type as PublicAsset['entityType'],

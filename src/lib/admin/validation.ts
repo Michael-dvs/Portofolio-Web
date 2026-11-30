@@ -130,8 +130,11 @@ export const ASSET_ENTITY_TYPES = [
 export const ASSET_PURPOSES = [
   'hero_portrait',
   'public_cv',
+  'project_logo',
+  'project_cover',
   'hero_media',
   'gallery',
+  'architecture_diagram',
   'experience_photo',
   'award_photo',
   'certificate_preview',
@@ -141,6 +144,20 @@ export const ASSET_PURPOSES = [
   'education_logo',
   'pathway_logo',
   'issuer_logo',
+] as const;
+
+export const PROJECT_MEDIA_PURPOSES = [
+  'project_logo',
+  'project_cover',
+  'hero_media',
+  'gallery',
+  'architecture_diagram',
+] as const;
+
+export const PROJECT_SINGLETON_PURPOSES = [
+  'project_logo',
+  'project_cover',
+  'hero_media',
 ] as const;
 
 /**
@@ -493,6 +510,11 @@ export const AssetLinkReorderSchema = z.object({
   entityType: z.enum(ASSET_ENTITY_TYPES),
   entitySourceKey: z.string().trim().min(1).max(80),
   orderedLinkIds: z.array(z.string().uuid()).min(1).max(100),
+});
+
+export const AssetLinkUpdateRoleSchema = z.object({
+  linkId: z.string().uuid(),
+  purpose: z.enum(ASSET_PURPOSES),
 });
 
 export const PublishTriggerSchema = z.object({

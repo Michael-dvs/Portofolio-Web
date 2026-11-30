@@ -1,8 +1,12 @@
 ---
+import { Image } from 'astro:assets';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
 import Icon from '@/components/shared/Icon.astro';
+import MediaLightbox from '@/components/shared/MediaLightbox.astro';
+import NormalizedAsset from '@/components/shared/NormalizedAsset.astro';
 import { refineProjectHeadline } from '@/lib/content/copyNormalize';
+import { resolveProjectMedia } from '@/lib/content/projectMedia';
 import { buildPrivatePreviewContent } from '@/lib/admin/repository';
 
 export const prerender = false;
@@ -19,12 +23,9 @@ if (!project) {
 }
 
 const detail = project.detail;
-const heroAsset = content.assets.find(
-  (asset) =>
-    asset.entityType === 'project' &&
-    asset.entitySourceKey === project.sourceKey &&
-    asset.purpose === 'hero_media'
-);
+const media = resolveProjectMedia(project, content.assets);
+const logoSrc = media.logo?.localImage?.src ?? media.logo?.remoteUrl ?? null;
+const hasLightbox = Boolean(media.hero || media.gallery.length > 0 || media.diagrams.length > 0);
 ---
 
 <BaseLayout
@@ -52,7 +53,22 @@ const heroAsset = content.assets.find(
         <p style="font-size:var(--text-caption);color:var(--color-text-muted);margin-bottom:0.5rem;">
           {project.categoryLabel}{project.lifecycleLabel ? ` · ${project.lifecycleLabel}` : ''}
         </p>
-        <h1 class="page-title">{project.title}</h1>
+        <div class="preview-title-row">
+          {media.logo && logoSrc && (
+            <span class="preview-logo-badge">
+              <NormalizedAsset
+                src={logoSrc}
+                alt={media.logo.alt}
+                context="project_logo"
+                width={media.logo.normalizedWidth ?? media.logo.width}
+                height={media.logo.normalizedHeight ?? media.logo.height}
+                mimeType={media.logo.mimeType}
+                appearance={media.logo.appearanceSettings}
+              />
+            </span>
+          )}
+          <h1 class="page-title">{project.title}</h1>
+        </div>
         <p class="page-intro">{refineProjectHeadline(project.headline)}</p>
         <p style="margin-top:0.75rem;color:var(--color-text-secondary);max-width:60ch;">{project.shortDescription}</p>
         <p style="margin-top:0.75rem;font-size:var(--text-meta);color:var(--color-text-muted);">
@@ -61,11 +77,37 @@ const heroAsset = content.assets.find(
       </div>
     </header>
 
-    {heroAsset?.publicUrl && (
-      <section class="container" style="margin-bottom:2.5rem;">
-        <figure style="background:var(--color-surface-frame);border:1px solid var(--color-border);border-radius:10px;padding:1rem;">
-          <img src={heroAsset.publicUrl} alt={heroAsset.altText} style="width:100%;height:auto;border-radius:6px;" />
-          {heroAsset.caption && <figcaption style="margin-top:0.5rem;font-size:var(--text-caption);color:var(--color-text-muted);">{heroAsset.caption}</figcaption>}
+    {media.hero && (
+      <section class="container" style="margin-bottom:2.5rem;" aria-label={`${project.title} primary screenshot`}>
+        <figure>
+          <button
+            type="button"
+            class="preview-media-frame"
+            data-lightbox-trigger
+            data-lightbox-group="preview-project-media"
+            data-lightbox-title={media.hero.displayName ?? project.title}
+            data-lightbox-caption={media.hero.caption ?? media.hero.alt}
+            data-lightbox-alt={media.hero.alt}
+            aria-label={`Inspect full-size screenshot: ${media.hero.displayName ?? project.title}`}
+          >
+            {media.hero.localImage ? (
+              <Image src={media.hero.localImage} alt={media.hero.alt} widths={[720, 1120]} format="webp" quality={88} />
+            ) : (
+              media.hero.remoteUrl && (
+                <img
+                  src={media.hero.remoteUrl}
+                  alt={media.hero.alt}
+                  width={media.hero.width ?? undefined}
+                  height={media.hero.height ?? undefined}
+                />
+              )
+            )}
+          </button>
+          {(media.hero.caption || media.hero.displayName) && (
+            <figcaption style="margin-top:0.625rem;font-size:var(--text-caption);color:var(--color-text-muted);">
+              {media.hero.caption ?? media.hero.displayName}
+            </figcaption>
+          )}
         </figure>
       </section>
     )}
@@ -85,6 +127,32 @@ const heroAsset = content.assets.find(
             {detail.architectureNodes.length >= 2 && (
               <div style="margin-top:1.5rem;">
                 <ArchitectureFlow nodes={detail.architectureNodes} label={`${project.title} architecture`} projectSlug={project.slug} />
+              </div>
+            )}
+            {media.diagrams.length > 0 && (
+              <div class="preview-gallery-grid" style="margin-top:1.5rem;">
+                {media.diagrams.map((item) => (
+                  <figure class="preview-gallery-card">
+                    <button
+                      type="button"
+                      class="preview-gallery-trigger"
+                      data-lightbox-trigger
+                      data-lightbox-group="preview-project-diagrams"
+                      data-lightbox-title={item.displayName ?? `${project.title} diagram`}
+                      data-lightbox-caption={item.caption ?? item.alt}
+                      data-lightbox-alt={item.alt}
+                    >
+                      {item.localImage ? (
+                        <Image src={item.localImage} alt={item.alt} widths={[560, 960]} format="webp" quality={86} />
+                      ) : (
+                        item.remoteUrl && <img src={item.remoteUrl} alt={item.alt} loading="lazy" />
+                      )}
+                    </button>
+                    {(item.caption || item.displayName) && (
+                      <figcaption class="preview-gallery-caption">{item.caption ?? item.displayName}</figcaption>
+                    )}
+                  </figure>
+                ))}
               </div>
             )}
           </section>
@@ -113,8 +181,43 @@ const heroAsset = content.assets.find(
           <p>This project currently has summary metadata only (no dedicated case study body enabled).</p>
         </div>
       )}
+
+      {media.gallery.length > 0 && (
+        <section class="preview-gallery-section" aria-label={`${project.title} application gallery`}>
+          <h2 style="font-size:var(--text-h2);margin-bottom:0.35rem;">Application gallery</h2>
+          <p style="font-size:var(--text-caption);color:var(--color-text-muted);margin-bottom:1.25rem;">
+            Includes draft/private screenshots visible only in private preview. Click any image to inspect full size.
+          </p>
+          <div class="preview-gallery-grid">
+            {media.gallery.map((item) => (
+              <figure class="preview-gallery-card">
+                <button
+                  type="button"
+                  class="preview-gallery-trigger"
+                  data-lightbox-trigger
+                  data-lightbox-group="preview-project-media"
+                  data-lightbox-title={item.displayName ?? project.title}
+                  data-lightbox-caption={item.caption ?? item.alt}
+                  data-lightbox-alt={item.alt}
+                  aria-label={`Inspect full-size screenshot: ${item.displayName ?? item.alt}`}
+                >
+                  {item.localImage ? (
+                    <Image src={item.localImage} alt={item.alt} widths={[480, 840]} format="webp" quality={86} loading="lazy" />
+                  ) : (
+                    item.remoteUrl && <img src={item.remoteUrl} alt={item.alt} loading="lazy" />
+                  )}
+                </button>
+                {(item.caption || item.displayName) && (
+                  <figcaption class="preview-gallery-caption">{item.caption ?? item.displayName}</figcaption>
+                )}
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   </article>
+  {hasLightbox && <MediaLightbox />}
 </BaseLayout>
 
 <style>
@@ -137,5 +240,70 @@ const heroAsset = content.assets.find(
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+  }
+  .preview-title-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .preview-logo-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .preview-media-frame {
+    display: block;
+    width: 100%;
+    padding: clamp(0.75rem, 2vw, 1.25rem);
+    background: var(--color-surface-frame);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    cursor: zoom-in;
+  }
+  .preview-media-frame img {
+    display: block;
+    width: 100%;
+    max-height: 640px;
+    object-fit: contain;
+    margin-inline: auto;
+    border-radius: 6px;
+  }
+  .preview-gallery-section {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--color-border);
+  }
+  .preview-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.25rem;
+  }
+  .preview-gallery-card {
+    margin: 0;
+  }
+  .preview-gallery-trigger {
+    display: block;
+    width: 100%;
+    padding: 0.5rem;
+    background: var(--color-surface-frame);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    cursor: zoom-in;
+  }
+  .preview-gallery-trigger img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+  .preview-gallery-caption {
+    margin-top: 0.5rem;
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
   }
 </style>
