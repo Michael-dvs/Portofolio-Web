@@ -6,8 +6,8 @@
  * progress, cancellation, retry, and safe non-JSON HTTP error parsing.
  */
 
-export const MAX_CLIENT_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MiB (matches portfolio-private bucket)
-export const MAX_CLIENT_UPLOAD_MB = 15;
+export const MAX_CLIENT_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MiB (matches portfolio-private bucket)
+export const MAX_CLIENT_UPLOAD_MB = 50;
 
 export interface ParsedApiResult<T = Record<string, unknown>> {
   ok: boolean;

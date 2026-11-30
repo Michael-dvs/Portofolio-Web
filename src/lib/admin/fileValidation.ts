@@ -12,7 +12,7 @@ export const ALLOWED_UPLOAD_MIMES = [
 
 export type AllowedUploadMime = (typeof ALLOWED_UPLOAD_MIMES)[number];
 
-export const PRIVATE_MAX_BYTES = 15 * 1024 * 1024; // 15 MiB (matches portfolio-private bucket)
+export const PRIVATE_MAX_BYTES = 50 * 1024 * 1024; // 50 MiB (matches portfolio-private bucket)
 export const PUBLIC_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB (matches portfolio-public bucket)
 export const SVG_MAX_BYTES = 512 * 1024; // 512 KiB for vector icons/logos
 export const MAX_IMAGE_DIMENSION = 12000; // px per side

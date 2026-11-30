@@ -142,7 +142,7 @@ describe('Non-Destructive Image Processing Pipeline', () => {
   });
 
   it('enforces explicit upload size and dimension/pixel guardrails', async () => {
-    expect(PRIVATE_MAX_BYTES).toBe(15 * 1024 * 1024);
+    expect(PRIVATE_MAX_BYTES).toBe(50 * 1024 * 1024);
     expect(MAX_IMAGE_DIMENSION).toBe(12000);
     expect(MAX_DECODED_PIXELS).toBe(64_000_000);
 
