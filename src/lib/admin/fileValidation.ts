@@ -12,9 +12,11 @@ export const ALLOWED_UPLOAD_MIMES = [
 
 export type AllowedUploadMime = (typeof ALLOWED_UPLOAD_MIMES)[number];
 
-export const PRIVATE_MAX_BYTES = 15 * 1024 * 1024; // 15 MiB
-export const PUBLIC_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB
+export const PRIVATE_MAX_BYTES = 15 * 1024 * 1024; // 15 MiB (matches portfolio-private bucket)
+export const PUBLIC_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB (matches portfolio-public bucket)
 export const SVG_MAX_BYTES = 512 * 1024; // 512 KiB for vector icons/logos
+export const MAX_IMAGE_DIMENSION = 12000; // px per side
+export const MAX_DECODED_PIXELS = 64_000_000; // 64 megapixels max decoded pixel budget
 
 export interface ValidatedUploadFile {
   detectedMime: AllowedUploadMime;
@@ -358,15 +360,21 @@ export async function validateAndProcessUpload(
     };
   }
 
-  // Image: validate via sharp, orient per EXIF, strip sensitive EXIF/GPS metadata
-  const pipeline = sharp(inputBuffer, { failOn: 'error' }).rotate();
+  // Image: validate via sharp with decoded pixel cap, orient per EXIF, strip sensitive EXIF/GPS metadata
+  const pipeline = sharp(inputBuffer, {
+    failOn: 'error',
+    limitInputPixels: MAX_DECODED_PIXELS,
+  }).rotate();
   const metadata = await pipeline.metadata();
 
   if (!metadata.width || !metadata.height) {
     throw new Error('Image dimensions could not be verified.');
   }
-  if (metadata.width > 12000 || metadata.height > 12000) {
-    throw new Error('Image dimensions exceed the maximum allowed size (12000px).');
+  if (metadata.width > MAX_IMAGE_DIMENSION || metadata.height > MAX_IMAGE_DIMENSION) {
+    throw new Error(`Image dimensions exceed the maximum allowed size (${MAX_IMAGE_DIMENSION}px).`);
+  }
+  if (metadata.width * metadata.height > MAX_DECODED_PIXELS) {
+    throw new Error('Image total pixel count exceeds the supported 64 megapixel limit.');
   }
 
   // Re-encode in its native format without EXIF metadata to strip GPS/camera metadata
@@ -420,10 +428,10 @@ export async function optimizeForPublicDelivery(
     };
   }
 
-  const outBuffer = await sharp(inputBuffer)
+  const outBuffer = await sharp(inputBuffer, { limitInputPixels: MAX_DECODED_PIXELS })
     .rotate()
     .resize({ width: 2200, height: 2200, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 86 })
+    .webp({ quality: 88, alphaQuality: 100 })
     .toBuffer();
 
   const checksum = createHash('sha256').update(outBuffer).digest('hex');
