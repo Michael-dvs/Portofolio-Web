@@ -5,6 +5,7 @@ import BrandLogo from '@/components/shared/BrandLogo.astro';
 import NormalizedAsset from '@/components/shared/NormalizedAsset.astro';
 import Icon from '@/components/shared/Icon.astro';
 import { getLocalImageAsset, LEPKOM_AUTHENTIC_PHOTOS } from '@/lib/assets/localAssets';
+import { resolveLightboxImageUrl } from '@/lib/assets/staticImage';
 import {
   groupPrimaryExperiences,
   normalizeOrganizationKey,
@@ -28,6 +29,7 @@ const supplementaryExperiences = experiences.filter((exp) => exp.isSupplementary
 interface ResolvedExpPhoto {
   local: ReturnType<typeof getLocalImageAsset>;
   remoteUrl: string | null;
+  lightboxSrc: string;
   alt: string;
   caption: string;
   width?: number;
@@ -35,9 +37,9 @@ interface ResolvedExpPhoto {
   role: 'primary' | 'supporting';
 }
 
-function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
+async function getGroupPhotos(group: ExperienceOrgGroup): Promise<ResolvedExpPhoto[]> {
   const roleOrder = new Map(group.roles.map((r, i) => [r.sourceKey, i]));
-  const cmsPhotos = assets
+  const rawCmsPhotos = assets
     .filter(
       (a) =>
         a.entityType === 'experience' &&
@@ -49,7 +51,7 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
       if (rDiff !== 0) return rDiff;
       return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
     })
-    .map((asset, idx): ResolvedExpPhoto | null => {
+    .map((asset, idx) => {
       const local = getLocalImageAsset(asset.sourceKey);
       const remoteUrl = !local && asset.publicUrl ? asset.publicUrl : null;
       if (!local && !remoteUrl) return null;
@@ -60,23 +62,56 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
         caption: asset.caption ?? asset.altText,
         width: asset.width ?? undefined,
         height: asset.height ?? undefined,
-        role: idx === 0 ? 'primary' : 'supporting',
+        mimeType: asset.mimeType,
+        role: (idx === 0 ? 'primary' : 'supporting') as 'primary' | 'supporting',
       };
     })
-    .filter((item): item is ResolvedExpPhoto => item !== null);
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  if (cmsPhotos.length > 0) return cmsPhotos;
+  if (rawCmsPhotos.length > 0) {
+    return Promise.all(
+      rawCmsPhotos.map(async (item) => ({
+        local: item.local,
+        remoteUrl: item.remoteUrl,
+        lightboxSrc: await resolveLightboxImageUrl({
+          src: (item.local ?? item.remoteUrl)!,
+          width: item.width,
+          height: item.height,
+          maxWidth: 1280,
+          quality: 84,
+          mimeType: item.mimeType,
+        }),
+        alt: item.alt,
+        caption: item.caption,
+        width: item.width,
+        height: item.height,
+        role: item.role,
+      }))
+    );
+  }
 
   if (normalizeOrganizationKey(group.organization).includes('lepkom')) {
-    return LEPKOM_AUTHENTIC_PHOTOS.map((p) => ({
-      local: p.image,
-      remoteUrl: null,
-      alt: p.alt,
-      caption: p.caption,
-      role: p.role,
-    }));
+    return Promise.all(
+      LEPKOM_AUTHENTIC_PHOTOS.map(async (p) => ({
+        local: p.image,
+        remoteUrl: null,
+        lightboxSrc: await resolveLightboxImageUrl({
+          src: p.image,
+          maxWidth: 1280,
+          quality: 84,
+        }),
+        alt: p.alt,
+        caption: p.caption,
+        role: p.role,
+      }))
+    );
   }
   return [];
+}
+
+const groupPhotosByOrg = new Map<string, ResolvedExpPhoto[]>();
+for (const group of groupedPrimary) {
+  groupPhotosByOrg.set(group.normalizedOrgKey, await getGroupPhotos(group));
 }
 ---
 
@@ -211,7 +246,7 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
               </div>
 
               {(() => {
-                const groupPhotos = getGroupPhotos(group);
+                const groupPhotos = groupPhotosByOrg.get(group.normalizedOrgKey) ?? [];
                 return groupPhotos.length > 0 ? (
                   <div class="exp-gallery" aria-label={`${group.organization} photography`}>
                     {groupPhotos.map((photo) => (
@@ -221,6 +256,7 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
                           class="exp-photo__trigger"
                           data-lightbox-trigger
                           data-lightbox-group={`experience-${groupKeyAttr}`}
+                          data-lightbox-src={photo.lightboxSrc}
                           data-lightbox-title={group.organization}
                           data-lightbox-caption={photo.caption}
                           data-lightbox-alt={photo.alt}
@@ -232,14 +268,15 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
                               alt={photo.alt}
                               width={photo.width}
                               height={photo.height}
-                              widths={photo.role === 'primary' ? [480, 760, 960] : [360, 580, 760]}
+                              widths={photo.role === 'primary' ? [380, 560, 780] : [320, 480, 640]}
                               sizes={
                                 photo.role === 'primary'
-                                  ? '(max-width: 767px) 100vw, 480px'
-                                  : '(max-width: 767px) 100vw, 320px'
+                                  ? '(max-width: 767px) 92vw, 400px'
+                                  : '(max-width: 767px) 92vw, 280px'
                               }
                               quality={80}
                               loading="lazy"
+                              fetchpriority="low"
                               decoding="async"
                               class="exp-photo__img"
                             />

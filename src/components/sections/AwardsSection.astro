@@ -3,6 +3,7 @@ import StaticImage from '@/components/shared/StaticImage.astro';
 import BrandLogo from '@/components/shared/BrandLogo.astro';
 import Icon from '@/components/shared/Icon.astro';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { resolveLightboxImageUrl } from '@/lib/assets/staticImage';
 import { normalizeDisplayPunctuation } from '@/lib/content/copyNormalize';
 import type { Innovation, PublicAsset } from '@/lib/content/schema';
 
@@ -15,7 +16,7 @@ const { innovations, assets = [] } = Astro.props;
 const leadAward = innovations[0] ?? null;
 const supportingDelegates = innovations.slice(1);
 
-const leadPhotos = leadAward
+const rawLeadPhotos = leadAward
   ? assets
       .filter(
         (a) =>
@@ -31,6 +32,20 @@ const leadPhotos = leadAward
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
   : [];
+
+const leadPhotos = await Promise.all(
+  rawLeadPhotos.map(async (item) => ({
+    ...item,
+    lightboxSrc: await resolveLightboxImageUrl({
+      src: (item.local ?? item.remoteUrl)!,
+      width: item.asset.width,
+      height: item.asset.height,
+      maxWidth: 1200,
+      quality: 82,
+      mimeType: item.asset.mimeType,
+    }),
+  }))
+);
 
 const hasLeadPhoto = leadPhotos.length > 0;
 const isLeadCarousel = leadPhotos.length > 1;
@@ -105,6 +120,7 @@ function formatDelegateHeading(entry: Innovation): string {
               <a
                 href={leadAward.detail ? `/innovation/${leadAward.slug}` : '/innovation'}
                 class="action-link"
+                data-astro-prefetch
               >
                 <span>
                   {leadAward.detail ? `View ${leadAward.title}` : 'Explore Research and Innovation'}
@@ -125,7 +141,7 @@ function formatDelegateHeading(entry: Innovation): string {
                   aria-label={`${leadAward.title} competition photographs`}
                 >
                   <div class="award-carousel__track" data-carousel-track tabindex="0">
-                    {leadPhotos.map(({ asset, local, remoteUrl }, idx) => (
+                    {leadPhotos.map(({ asset, local, remoteUrl, lightboxSrc }, idx) => (
                       <div
                         class="award-carousel__slide"
                         data-carousel-slide
@@ -139,6 +155,7 @@ function formatDelegateHeading(entry: Innovation): string {
                           class="award-feature__photo-btn"
                           data-lightbox-trigger
                           data-lightbox-group="home-awards"
+                          data-lightbox-src={lightboxSrc}
                           data-lightbox-title={leadAward.title}
                           data-lightbox-caption={asset.caption ?? leadAward.outcomeLabel}
                           data-lightbox-alt={asset.altText}
@@ -150,10 +167,11 @@ function formatDelegateHeading(entry: Innovation): string {
                               alt={asset.altText}
                               width={asset.width}
                               height={asset.height}
-                              widths={[520, 880]}
-                              sizes="(max-width: 959px) 100vw, 520px"
-                              quality={86}
+                              widths={[360, 520, 880]}
+                              sizes="(max-width: 959px) 92vw, 480px"
+                              quality={82}
                               loading="lazy"
+                              fetchpriority="low"
                               decoding="async"
                               mimeType={asset.mimeType}
                             />
@@ -217,6 +235,7 @@ function formatDelegateHeading(entry: Innovation): string {
                     type="button"
                     class="award-feature__photo-btn"
                     data-lightbox-trigger
+                    data-lightbox-src={leadPhotos[0]!.lightboxSrc}
                     data-lightbox-title={leadAward.title}
                     data-lightbox-caption={leadPhotos[0]!.asset.caption ?? leadAward.outcomeLabel}
                     data-lightbox-alt={leadPhotos[0]!.asset.altText}
@@ -228,10 +247,11 @@ function formatDelegateHeading(entry: Innovation): string {
                         alt={leadPhotos[0]!.asset.altText}
                         width={leadPhotos[0]!.asset.width}
                         height={leadPhotos[0]!.asset.height}
-                        widths={[520, 880]}
-                        sizes="(max-width: 959px) 100vw, 520px"
-                        quality={86}
+                        widths={[360, 520, 880]}
+                        sizes="(max-width: 959px) 92vw, 480px"
+                        quality={82}
                         loading="lazy"
+                        fetchpriority="low"
                         decoding="async"
                         mimeType={leadPhotos[0]!.asset.mimeType}
                       />

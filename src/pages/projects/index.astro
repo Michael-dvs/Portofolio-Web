@@ -10,6 +10,7 @@ import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
 import { refineProjectHeadline } from '@/lib/content/copyNormalize';
 import { getSiteContent } from '@/lib/content/loader';
 import { resolveProjectMedia } from '@/lib/content/projectMedia';
+import { resolveStaticImageMedia } from '@/lib/assets/staticImage';
 import type { Project } from '@/lib/content/schema';
 
 const content = await getSiteContent();
@@ -22,6 +23,20 @@ function getProjectCover(project: Project) {
 
 const leadMedia = leadProject ? getProjectCover(leadProject) : null;
 const useWindexerLeadFallback = leadProject?.slug === 'windexer' && !leadMedia;
+const resolvedLeadMedia =
+  !useWindexerLeadFallback && leadMedia && (leadMedia.localImage || leadMedia.remoteUrl)
+    ? await resolveStaticImageMedia({
+        src: (leadMedia.localImage ?? leadMedia.remoteUrl)!,
+        width: leadMedia.width,
+        height: leadMedia.height,
+        widths: [480, 640, 960, 1200],
+        sizes: '(max-width: 899px) 92vw, 605px',
+        avif: true,
+        avifQuality: 74,
+        quality: 84,
+        mimeType: leadMedia.mimeType,
+      })
+    : null;
 ---
 
 <BaseLayout
@@ -29,6 +44,7 @@ const useWindexerLeadFallback = leadProject?.slug === 'windexer' && !leadMedia;
   title="Projects — Michael Aristyo Rahadiyan"
   description="Engineering projects in local AI, business automation, desktop software, and data processing."
   pathname="/projects"
+  preloadImage={resolvedLeadMedia?.preloadHint ?? null}
 >
   <section class="page-header">
     <div class="container">
@@ -63,7 +79,7 @@ const useWindexerLeadFallback = leadProject?.slug === 'windexer' && !leadMedia;
 
               <div class="archive-actions">
                 {leadProject.detail ? (
-                  <a href={`/projects/${leadProject.slug}`} class="action-link">
+                  <a href={`/projects/${leadProject.slug}`} class="action-link" data-astro-prefetch>
                     <span>Read case study<span class="sr-only">: {leadProject.title}</span></span>
                     <Icon name="arrow-right" size={15} />
                   </a>
@@ -142,13 +158,16 @@ const useWindexerLeadFallback = leadProject?.slug === 'windexer' && !leadMedia;
                       alt={leadMedia.alt}
                       width={leadMedia.width}
                       height={leadMedia.height}
-                      widths={[560, 920]}
-                      sizes="(max-width: 899px) 100vw, 600px"
-                      quality={86}
+                      widths={[480, 640, 960, 1200]}
+                      sizes="(max-width: 899px) 92vw, 605px"
+                      avif={true}
+                      avifQuality={74}
+                      quality={84}
                       loading="eager"
                       decoding="async"
                       fetchpriority="high"
                       mimeType={leadMedia.mimeType}
+                      resolved={resolvedLeadMedia}
                     />
                   </div>
                 )
@@ -173,10 +192,13 @@ const useWindexerLeadFallback = leadProject?.slug === 'windexer' && !leadMedia;
                           alt={media.alt}
                           width={media.width}
                           height={media.height}
-                          widths={[420, 680]}
-                          sizes="(max-width: 959px) 100vw, 360px"
-                          quality={86}
+                          widths={[360, 560, 720]}
+                          sizes="(max-width: 959px) 92vw, 340px"
+                          avif={true}
+                          avifQuality={74}
+                          quality={84}
                           loading="lazy"
+                          fetchpriority="low"
                           decoding="async"
                           mimeType={media.mimeType}
                         />
@@ -214,7 +236,7 @@ const useWindexerLeadFallback = leadProject?.slug === 'windexer' && !leadMedia;
 
                     <div class="archive-actions">
                       {project.detail ? (
-                        <a href={`/projects/${project.slug}`} class="action-link">
+                        <a href={`/projects/${project.slug}`} class="action-link" data-astro-prefetch>
                           <span>Read case study<span class="sr-only">: {project.title}</span></span>
                           <Icon name="arrow-right" size={15} />
                         </a>

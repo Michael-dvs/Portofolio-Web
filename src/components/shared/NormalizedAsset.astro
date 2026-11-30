@@ -15,6 +15,7 @@ interface Props {
   mimeType?: string | null;
   appearance?: AssetAppearanceSettings | null;
   decorative?: boolean;
+  loading?: 'eager' | 'lazy';
   class?: string;
 }
 
@@ -27,6 +28,7 @@ const {
   mimeType,
   appearance,
   decorative = false,
+  loading = 'lazy',
   class: className,
 } = Astro.props;
 
@@ -57,7 +59,7 @@ const alignItems =
     widths={[Math.min(288, Math.max(48, Math.round(box.width * 2)))]}
     sizes={`${Math.round(box.width)}px`}
     quality={90}
-    loading="lazy"
+    loading={loading}
     decoding="async"
     mimeType={mimeType}
     class="norm-asset__img"

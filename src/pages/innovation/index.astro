@@ -5,20 +5,16 @@ import BrandLogo from '@/components/shared/BrandLogo.astro';
 import Icon from '@/components/shared/Icon.astro';
 import MediaLightbox from '@/components/shared/MediaLightbox.astro';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { resolveLightboxImageUrl, resolveStaticImageMedia } from '@/lib/assets/staticImage';
 import { normalizeDisplayPunctuation } from '@/lib/content/copyNormalize';
 import { getSiteContent } from '@/lib/content/loader';
-import type { PublicAsset } from '@/lib/content/schema';
 
 const content = await getSiteContent();
 const leadInnovation = content.innovations[0] ?? null;
 const supportingInnovations = content.innovations.slice(1);
 
-function getInnovationGallery(sourceKey: string): Array<{
-  asset: PublicAsset;
-  local: ReturnType<typeof getLocalImageAsset>;
-  remoteUrl: string | null;
-}> {
-  return content.assets
+async function getInnovationGallery(sourceKey: string) {
+  const raw = content.assets
     .filter(
       (a) =>
         a.entityType === 'innovation' &&
@@ -32,9 +28,36 @@ function getInnovationGallery(sourceKey: string): Array<{
       return local || remoteUrl ? { asset, local, remoteUrl } : null;
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return Promise.all(
+    raw.map(async (item, idx) => {
+      const src = (item.local ?? item.remoteUrl)!;
+      const resolved =
+        idx === 0
+          ? await resolveStaticImageMedia({
+              src,
+              width: item.asset.width,
+              height: item.asset.height,
+              widths: [480, 720, 1020],
+              sizes: '(max-width: 899px) 92vw, 1004px',
+              quality: 82,
+              mimeType: item.asset.mimeType,
+            })
+          : null;
+      const lightboxSrc = await resolveLightboxImageUrl({
+        src,
+        width: item.asset.width,
+        height: item.asset.height,
+        maxWidth: 1200,
+        quality: 82,
+        mimeType: item.asset.mimeType,
+      });
+      return { ...item, resolved, lightboxSrc };
+    })
+  );
 }
 
-const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceKey) : [];
+const leadGallery = leadInnovation ? await getInnovationGallery(leadInnovation.sourceKey) : [];
 ---
 
 <BaseLayout
@@ -42,6 +65,7 @@ const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceK
   title="Research and Innovation — Michael Aristyo Rahadiyan"
   description="Undergraduate research, applied machine learning, and university software competition records."
   pathname="/innovation"
+  preloadImage={leadGallery[0]?.resolved?.preloadHint ?? null}
 >
   <section class="page-header">
     <div class="container">
@@ -64,7 +88,7 @@ const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceK
                 <span>{normalizeDisplayPunctuation(leadInnovation.outcomeLabel)}</span>
               </div>
               <div class="inn-feature__org">
-                <BrandLogo brand="gunadarma" size="sm" />
+                <BrandLogo brand="gunadarma" size="sm" loading="eager" />
                 <span>
                   {leadInnovation.organization} · {leadInnovation.dateLabel}
                 </span>
@@ -108,13 +132,14 @@ const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceK
                 class:list={['inn-gallery', { 'inn-gallery--single': leadGallery.length === 1 }]}
                 aria-label={`${leadInnovation.title} competition documentation`}
               >
-                {leadGallery.map(({ asset, local, remoteUrl }, idx) => (
+                {leadGallery.map(({ asset, local, remoteUrl, resolved, lightboxSrc }, idx) => (
                   <figure class:list={['inn-gallery__item', { 'inn-gallery__item--lead': idx === 0 }]}>
                     <button
                       type="button"
                       class="inn-gallery__trigger"
                       data-lightbox-trigger
                       data-lightbox-group="innovation-lead"
+                      data-lightbox-src={lightboxSrc}
                       data-lightbox-title={leadInnovation.title}
                       data-lightbox-caption={asset.caption ?? leadInnovation.outcomeLabel}
                       data-lightbox-alt={asset.altText}
@@ -126,13 +151,14 @@ const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceK
                           alt={asset.altText}
                           width={asset.width}
                           height={asset.height}
-                          widths={idx === 0 ? [560, 960] : [360, 640]}
-                          sizes={idx === 0 ? '(max-width: 899px) 100vw, 680px' : '(max-width: 899px) 100vw, 380px'}
-                          quality={86}
+                          widths={idx === 0 ? [480, 720, 1020] : [360, 560, 760]}
+                          sizes={idx === 0 ? '(max-width: 899px) 92vw, 1004px' : '(max-width: 899px) 92vw, 490px'}
+                          quality={82}
                           loading={idx === 0 ? 'eager' : 'lazy'}
-                          fetchpriority={idx === 0 ? 'high' : undefined}
+                          fetchpriority={idx === 0 ? 'high' : 'low'}
                           decoding="async"
                           mimeType={asset.mimeType}
+                          resolved={resolved}
                         />
                       )}
                       <span class="inn-gallery__hint" aria-hidden="true">

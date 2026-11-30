@@ -1,6 +1,9 @@
 ---
-import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
+import {
+  resolveStaticImageMedia,
+  type ResolvedStaticImage,
+} from '@/lib/assets/staticImage';
 
 interface Props {
   src: ImageMetadata | string;
@@ -10,10 +13,13 @@ interface Props {
   width?: number | null;
   height?: number | null;
   quality?: number;
+  avif?: boolean;
+  avifQuality?: number;
   loading?: 'eager' | 'lazy';
   decoding?: 'async' | 'sync' | 'auto';
   fetchpriority?: 'high' | 'low' | 'auto';
   mimeType?: string | null;
+  resolved?: ResolvedStaticImage | null;
   class?: string;
   style?: string;
 }
@@ -25,87 +31,58 @@ const {
   sizes,
   width,
   height,
-  quality = 86,
+  quality = 84,
+  avif = false,
+  avifQuality = 72,
   loading = 'lazy',
   decoding = 'async',
   fetchpriority,
   mimeType,
+  resolved: preResolved = null,
   class: className,
   style,
 } = Astro.props;
 
-const isLocalAsset = typeof src !== 'string';
-const isSvg =
-  mimeType === 'image/svg+xml' ||
-  (typeof src === 'string' && /\.svg(?:$|\?)/i.test(src));
-
-// Bundle public Supabase raster assets at build time into /_astro/*.webp served from Edge CDN.
-// Signed private preview URLs (/object/sign/), data: URIs, SVGs, and non-allowlisted URLs fall back cleanly to <img>.
-const canBundleRemoteRaster =
-  typeof src === 'string' &&
-  !isSvg &&
-  src.startsWith('https://fjzwxziydzloptrdhfwa.supabase.co/storage/v1/object/public/');
-
-const hasExplicitDims =
-  typeof width === 'number' &&
-  width > 0 &&
-  typeof height === 'number' &&
-  height > 0;
+const media =
+  preResolved ??
+  (await resolveStaticImageMedia({
+    src,
+    widths,
+    sizes,
+    width,
+    height,
+    quality,
+    avif,
+    avifQuality,
+    mimeType,
+  }));
 ---
 
-{isLocalAsset ? (
-  <Image
-    src={src}
-    alt={alt}
-    widths={widths}
-    sizes={sizes}
-    format="webp"
-    quality={quality}
-    loading={loading}
-    decoding={decoding}
-    fetchpriority={fetchpriority}
-    class={className}
-    style={style}
-  />
-) : canBundleRemoteRaster ? (
-  hasExplicitDims ? (
-    <Image
-      src={src}
+{media.mode === 'optimized' && media.avifSrcSet ? (
+  <picture class="static-picture">
+    <source type="image/avif" srcset={media.avifSrcSet} sizes={media.sizes} />
+    <img
+      src={media.src}
+      srcset={media.webpSrcSet}
+      sizes={media.sizes}
       alt={alt}
-      width={width}
-      height={height}
-      widths={widths}
-      sizes={sizes}
-      format="webp"
-      quality={quality}
+      width={media.width}
+      height={media.height}
       loading={loading}
       decoding={decoding}
       fetchpriority={fetchpriority}
       class={className}
       style={style}
     />
-  ) : (
-    <Image
-      src={src}
-      alt={alt}
-      inferSize
-      widths={widths}
-      sizes={sizes}
-      format="webp"
-      quality={quality}
-      loading={loading}
-      decoding={decoding}
-      fetchpriority={fetchpriority}
-      class={className}
-      style={style}
-    />
-  )
+  </picture>
 ) : (
   <img
-    src={src}
+    src={media.src}
+    srcset={media.webpSrcSet}
+    sizes={media.sizes}
     alt={alt}
-    width={hasExplicitDims ? width : undefined}
-    height={hasExplicitDims ? height : undefined}
+    width={media.width}
+    height={media.height}
     loading={loading}
     decoding={decoding}
     fetchpriority={fetchpriority}
@@ -113,3 +90,9 @@ const hasExplicitDims =
     style={style}
   />
 )}
+
+<style>
+  .static-picture {
+    display: contents;
+  }
+</style>

@@ -10,6 +10,8 @@ import EducationCredentialsSection from '@/components/sections/EducationCredenti
 import ContactSection from '@/components/sections/ContactSection.astro';
 import MediaLightbox from '@/components/shared/MediaLightbox.astro';
 import CertificateViewer from '@/components/credentials/CertificateViewer.astro';
+import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import { resolveStaticImageMedia } from '@/lib/assets/staticImage';
 import { getSiteContent } from '@/lib/content/loader';
 
 const content = await getSiteContent();
@@ -17,6 +19,23 @@ const portraitAsset =
   content.assets.find(
     (asset) => asset.entityType === 'profile' && asset.purpose === 'hero_portrait'
   ) ?? null;
+
+const localPortrait = portraitAsset ? getLocalImageAsset(portraitAsset.sourceKey) : null;
+const portraitSrc = localPortrait ?? portraitAsset?.publicUrl ?? null;
+const resolvedPortrait =
+  portraitSrc && portraitAsset
+    ? await resolveStaticImageMedia({
+        src: portraitSrc,
+        width: portraitAsset.normalizedWidth ?? portraitAsset.width,
+        height: portraitAsset.normalizedHeight ?? portraitAsset.height,
+        widths: [300, 404, 540, 620, 808],
+        sizes: '(max-width: 959px) min(74vw, 300px), 404px',
+        avif: true,
+        avifQuality: 74,
+        quality: 85,
+        mimeType: portraitAsset.mimeType,
+      })
+    : null;
 
 const vis = content.profile.sectionVisibility ?? {
   about: true,
@@ -39,8 +58,13 @@ const hasHomeCertPreview = content.credentials.some(
   title={content.profile.seo.title}
   description={content.profile.seo.description}
   pathname="/"
+  preloadImage={resolvedPortrait?.preloadHint ?? null}
 >
-  <HeroSection profile={content.profile} portraitAsset={portraitAsset} />
+  <HeroSection
+    profile={content.profile}
+    portraitAsset={portraitAsset}
+    resolvedPortrait={resolvedPortrait}
+  />
   {vis.about && <AboutSection profile={content.profile} />}
   {vis.experience && <ExperienceSection experiences={content.experiences} assets={content.assets} registryAssets={content.registryAssets} />}
   {vis.selectedWork && <SelectedWorkSection projects={content.featuredProjects} assets={content.assets} />}

@@ -8,6 +8,7 @@ import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
 import { refineProjectHeadline } from '@/lib/content/copyNormalize';
 import { resolveProjectMedia } from '@/lib/content/projectMedia';
+import { resolveLightboxImageUrl } from '@/lib/assets/staticImage';
 import type { Project, PublicAsset } from '@/lib/content/schema';
 
 interface Props {
@@ -27,13 +28,31 @@ const leadMedia = leadResolved?.cover ?? null;
 const secondMedia = secondResolved?.cover ?? null;
 // Only fall back to static Windexer triptych when no CMS cover/hero/gallery screenshot is linked
 const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
+
+const secondaryWithMedia = await Promise.all(
+  secondaryProjects.map(async (project) => {
+    const media = resolveProjectMedia(project, assets).cover;
+    const lightboxSrc =
+      media && (media.localImage || media.remoteUrl)
+        ? await resolveLightboxImageUrl({
+            src: (media.localImage ?? media.remoteUrl)!,
+            width: media.width,
+            height: media.height,
+            maxWidth: 1440,
+            quality: 86,
+            mimeType: media.mimeType,
+          })
+        : undefined;
+    return { project, media, lightboxSrc };
+  })
+);
 ---
 
 <section id="selected-work" class="section section--bordered">
   <div class="container">
     <div class="work-header">
       <h2 class="section-title">Selected work</h2>
-      <a href="/projects" class="action-link">
+      <a href="/projects" class="action-link" data-astro-prefetch>
         <span>All projects</span>
         <Icon name="arrow-right" size={15} />
       </a>
@@ -66,7 +85,7 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
 
                   <div class="work-actions">
                     {leadProject.detail ? (
-                      <a href={`/projects/${leadProject.slug}`} class="action-link">
+                      <a href={`/projects/${leadProject.slug}`} class="action-link" data-astro-prefetch>
                         <span>Read case study<span class="sr-only">: {leadProject.title}</span></span>
                         <Icon name="arrow-right" size={15} />
                       </a>
@@ -189,10 +208,13 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
                     alt={leadMedia.alt}
                     width={leadMedia.width}
                     height={leadMedia.height}
-                    widths={[640, 960, 1280]}
-                    sizes="(max-width: 959px) 100vw, 1120px"
-                    quality={86}
+                    widths={[480, 760, 1100, 1440]}
+                    sizes="(max-width: 959px) 92vw, 1090px"
+                    avif={true}
+                    avifQuality={74}
+                    quality={84}
                     loading="lazy"
+                    fetchpriority="low"
                     decoding="async"
                     mimeType={leadMedia.mimeType}
                   />
@@ -214,10 +236,13 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
                     alt={secondMedia.alt}
                     width={secondMedia.width}
                     height={secondMedia.height}
-                    widths={[600, 960]}
-                    sizes="(max-width: 959px) 100vw, 620px"
-                    quality={86}
+                    widths={[480, 680, 960]}
+                    sizes="(max-width: 959px) 92vw, 620px"
+                    avif={true}
+                    avifQuality={74}
+                    quality={84}
                     loading="lazy"
+                    fetchpriority="low"
                     decoding="async"
                     mimeType={secondMedia.mimeType}
                   />
@@ -252,7 +277,7 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
 
               <div class="work-actions">
                 {secondProject.detail ? (
-                  <a href={`/projects/${secondProject.slug}`} class="action-link">
+                  <a href={`/projects/${secondProject.slug}`} class="action-link" data-astro-prefetch>
                     <span>Read case study<span class="sr-only">: {secondProject.title}</span></span>
                     <Icon name="arrow-right" size={15} />
                   </a>
@@ -288,10 +313,9 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
       }
 
       {
-        secondaryProjects.length > 0 && (
+        secondaryWithMedia.length > 0 && (
           <div class="work-secondary-grid">
-            {secondaryProjects.map((project) => {
-              const media = resolveProjectMedia(project, assets).cover;
+            {secondaryWithMedia.map(({ project, media, lightboxSrc }) => {
               return (
                 <article class="work-secondary-item">
                   {media && (
@@ -299,6 +323,7 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
                       type="button"
                       class="work-window-frame work-zoom-trigger"
                       data-lightbox-trigger
+                      data-lightbox-src={lightboxSrc}
                       data-lightbox-title={project.title}
                       data-lightbox-caption={project.shortDescription}
                       data-lightbox-alt={media.alt}
@@ -310,10 +335,13 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
                           alt={media.alt}
                           width={media.width}
                           height={media.height}
-                          widths={[520, 840]}
-                          sizes="(max-width: 899px) 100vw, 560px"
-                          quality={86}
+                          widths={[480, 680, 960]}
+                          sizes="(max-width: 899px) 92vw, 480px"
+                          avif={true}
+                          avifQuality={74}
+                          quality={84}
                           loading="lazy"
+                          fetchpriority="low"
                           decoding="async"
                           mimeType={media.mimeType}
                         />
@@ -342,7 +370,7 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
 
                     <div class="work-actions">
                       {project.detail ? (
-                        <a href={`/projects/${project.slug}`} class="action-link">
+                        <a href={`/projects/${project.slug}`} class="action-link" data-astro-prefetch>
                           <span>Read case study<span class="sr-only">: {project.title}</span></span>
                           <Icon name="arrow-right" size={15} />
                         </a>

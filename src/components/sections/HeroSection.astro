@@ -2,35 +2,22 @@
 import SocialIcons from '@/components/shared/SocialIcons.astro';
 import StaticImage from '@/components/shared/StaticImage.astro';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import type { ResolvedStaticImage } from '@/lib/assets/staticImage';
 import type { Profile, PublicAsset } from '@/lib/content/schema';
 
 interface Props {
   profile: Profile;
   portraitAsset: PublicAsset | null;
+  resolvedPortrait?: ResolvedStaticImage | null;
 }
 
-const { profile, portraitAsset } = Astro.props;
+const { profile, portraitAsset, resolvedPortrait = null } = Astro.props;
 const localPortrait = portraitAsset ? getLocalImageAsset(portraitAsset.sourceKey) : null;
 const portraitSrc = localPortrait ?? portraitAsset?.publicUrl ?? null;
 const nameParts = profile.fullName.split(' ');
 ---
 
 <section class="hero" aria-label="Introduction" data-hero-ambient>
-  <div class="hero__backdrop" aria-hidden="true">
-    <svg class="hero__clip-defs" width="0" height="0" focusable="false">
-      <defs>
-        <clipPath id="hero-arc-clip" clipPathUnits="objectBoundingBox">
-          <path d="M0.484375 0 C0.21875 0.183333 0.084375 0.497222 0.1375 1 H1 V0 H0.484375 Z" />
-        </clipPath>
-      </defs>
-    </svg>
-    <div class="hero__arc-surface">
-      <div class="hero__arc-base"></div>
-      <div class="hero__arc-drift hero__arc-drift--indigo"></div>
-      <div class="hero__arc-drift hero__arc-drift--lavender"></div>
-    </div>
-  </div>
-
   <div class="container hero__grid">
     <div class="hero__content">
       <p class="hero__eyebrow">{profile.heroEyebrow}</p>
@@ -65,13 +52,16 @@ const nameParts = profile.fullName.split(' ');
               alt={portraitAsset.altText}
               width={portraitAsset.normalizedWidth ?? portraitAsset.width}
               height={portraitAsset.normalizedHeight ?? portraitAsset.height}
-              widths={[300, 404, 808]}
-              sizes="(max-width: 959px) 300px, 404px"
-              quality={88}
+              widths={[300, 404, 540, 620, 808]}
+              sizes="(max-width: 959px) min(74vw, 300px), 404px"
+              avif={true}
+              avifQuality={74}
+              quality={85}
               loading="eager"
               decoding="async"
               fetchpriority="high"
               mimeType={portraitAsset.mimeType}
+              resolved={resolvedPortrait}
               class="hero__portrait"
             />
           </div>
@@ -79,24 +69,49 @@ const nameParts = profile.fullName.split(' ');
       }
     </div>
   </div>
+
+  {/* Rendered after hero__grid in DOM so bottom-anchored mobile backdrop never shifts during HTML streaming */}
+  <div class="hero__backdrop" aria-hidden="true">
+    <svg class="hero__clip-defs" width="0" height="0" focusable="false">
+      <defs>
+        <clipPath id="hero-arc-clip" clipPathUnits="objectBoundingBox">
+          <path d="M0.484375 0 C0.21875 0.183333 0.084375 0.497222 0.1375 1 H1 V0 H0.484375 Z" />
+        </clipPath>
+      </defs>
+    </svg>
+    <div class="hero__arc-surface">
+      <div class="hero__arc-base"></div>
+      <div class="hero__arc-drift hero__arc-drift--indigo"></div>
+      <div class="hero__arc-drift hero__arc-drift--lavender"></div>
+    </div>
+  </div>
 </section>
 
 <script>
   function initHeroAmbientPause(): void {
     const hero = document.querySelector<HTMLElement>('[data-hero-ambient]');
-    if (!hero || typeof IntersectionObserver === 'undefined') return;
+    if (!hero) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          hero.classList.toggle('is-offscreen', !entry.isIntersecting);
-        }
-      },
-      { threshold: 0 }
-    );
+    let isIntersecting = true;
+    const syncPausedState = (): void => {
+      hero.classList.toggle('is-offscreen', !isIntersecting || document.hidden);
+    };
 
-    observer.observe(hero);
+    if (typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            isIntersecting = entry.isIntersecting;
+            syncPausedState();
+          }
+        },
+        { threshold: 0 }
+      );
+      observer.observe(hero);
+    }
+
+    document.addEventListener('visibilitychange', syncPausedState);
   }
 
   initHeroAmbientPause();
@@ -113,6 +128,7 @@ const nameParts = profile.fullName.split(' ');
   .hero__backdrop {
     position: absolute;
     inset: 0;
+    z-index: 0;
     pointer-events: none;
     overflow: clip;
   }

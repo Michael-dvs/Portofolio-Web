@@ -13,6 +13,7 @@ import { refineProjectHeadline } from '@/lib/content/copyNormalize';
 import { getSiteContent } from '@/lib/content/loader';
 import { resolveProjectMedia } from '@/lib/content/projectMedia';
 import { buildRouteManifest } from '@/lib/content/routes';
+import { resolveLightboxImageUrl, resolveStaticImageMedia } from '@/lib/assets/staticImage';
 
 export async function getStaticPaths() {
   const content = await getSiteContent();
@@ -76,6 +77,38 @@ const finextractSyntheticRows = [
   { date: '05/10/2026', description: 'Client transfer (sample)', amount: '+3,500,000', balance: '8,250,000' },
   { date: '09/10/2026', description: 'Office supplies (sample)', amount: '-185,000', balance: '8,065,000' },
 ];
+
+const resolvedHeroImage =
+  hasHeroMedia && heroMedia && (heroMedia.localImage || heroMedia.remoteUrl)
+    ? await resolveStaticImageMedia({
+        src: (heroMedia.localImage ?? heroMedia.remoteUrl)!,
+        width: heroMedia.width,
+        height: heroMedia.height,
+        widths: isFinExtract ? [540, 720, 1080] : [640, 960, 1280],
+        sizes: isFinExtract ? '(max-width: 959px) 92vw, 600px' : '(max-width: 959px) 92vw, 1080px',
+        avif: true,
+        avifQuality: 76,
+        quality: 86,
+        mimeType: heroMedia.mimeType,
+      })
+    : null;
+
+const galleryWithLightbox = await Promise.all(
+  media.gallery.map(async (item) => ({
+    item,
+    lightboxSrc:
+      item.localImage || item.remoteUrl
+        ? await resolveLightboxImageUrl({
+            src: (item.localImage ?? item.remoteUrl)!,
+            width: item.width,
+            height: item.height,
+            maxWidth: 1440,
+            quality: 88,
+            mimeType: item.mimeType,
+          })
+        : undefined,
+  }))
+);
 ---
 
 <BaseLayout
@@ -83,6 +116,7 @@ const finextractSyntheticRows = [
   title={detail.seo.title}
   description={detail.seo.description}
   pathname={`/projects/${project.slug}`}
+  preloadImage={resolvedHeroImage?.preloadHint ?? null}
 >
   <article class="case-study">
     <header class="page-header">
@@ -112,6 +146,7 @@ const finextractSyntheticRows = [
                 height={media.logo.normalizedHeight ?? media.logo.height}
                 mimeType={media.logo.mimeType}
                 appearance={media.logo.appearanceSettings}
+                loading="eager"
               />
             </span>
           )}
@@ -288,13 +323,16 @@ const finextractSyntheticRows = [
                     alt={heroMedia.alt}
                     width={heroMedia.width}
                     height={heroMedia.height}
-                    widths={[640, 1080]}
-                    sizes="(max-width: 959px) 100vw, 660px"
-                    quality={88}
+                    widths={[540, 720, 1080]}
+                    sizes="(max-width: 959px) 92vw, 600px"
+                    avif={true}
+                    avifQuality={76}
+                    quality={86}
                     loading="eager"
                     decoding="async"
                     fetchpriority="high"
                     mimeType={heroMedia.mimeType}
+                    resolved={resolvedHeroImage}
                   />
                 )}
                 <span class="case-zoom-hint" aria-hidden="true">
@@ -366,13 +404,16 @@ const finextractSyntheticRows = [
                   alt={heroMedia.alt}
                   width={heroMedia.width}
                   height={heroMedia.height}
-                  widths={[720, 1120, 1280]}
-                  sizes="(max-width: 959px) 100vw, 1120px"
-                  quality={88}
+                  widths={[640, 960, 1280]}
+                  sizes="(max-width: 959px) 92vw, 1080px"
+                  avif={true}
+                  avifQuality={76}
+                  quality={86}
                   loading="eager"
                   decoding="async"
                   fetchpriority="high"
                   mimeType={heroMedia.mimeType}
+                  resolved={resolvedHeroImage}
                 />
               )}
               <span class="case-zoom-hint" aria-hidden="true">
@@ -493,13 +534,14 @@ const finextractSyntheticRows = [
               </p>
             </div>
             <div class:list={['project-gallery__grid', { 'project-gallery__grid--three': media.gallery.length >= 3 }]}>
-              {media.gallery.map((item) => (
+              {galleryWithLightbox.map(({ item, lightboxSrc }) => (
                 <figure class="project-gallery__card" data-gallery-item={item.sourceKey}>
                   <button
                     type="button"
                     class="project-gallery__trigger case-zoom-trigger"
                     data-lightbox-trigger
                     data-lightbox-group="project-media"
+                    data-lightbox-src={lightboxSrc}
                     data-lightbox-title={item.displayName ?? project.title}
                     data-lightbox-caption={item.caption ?? item.alt}
                     data-lightbox-alt={item.alt}
@@ -511,10 +553,13 @@ const finextractSyntheticRows = [
                         alt={item.alt}
                         width={item.width}
                         height={item.height}
-                        widths={[480, 840]}
-                        sizes="(max-width: 767px) 100vw, 520px"
-                        quality={86}
+                        widths={[420, 680]}
+                        sizes="(max-width: 767px) 92vw, 480px"
+                        avif={true}
+                        avifQuality={74}
+                        quality={84}
                         loading="lazy"
+                        fetchpriority="low"
                         decoding="async"
                         mimeType={item.mimeType}
                       />
@@ -539,12 +584,12 @@ const finextractSyntheticRows = [
         <div>
           {
             prevProject ? (
-              <a href={`/projects/${prevProject.slug}`} class="case-pager__link">
+              <a href={`/projects/${prevProject.slug}`} class="case-pager__link" data-astro-prefetch>
                 <span class="meta-label">Previous project</span>
                 <span class="case-pager__title">{prevProject.title}</span>
               </a>
             ) : (
-              <a href="/projects" class="case-pager__link">
+              <a href="/projects" class="case-pager__link" data-astro-prefetch>
                 <span class="meta-label">Archive</span>
                 <span class="case-pager__title">All projects</span>
               </a>
@@ -555,7 +600,7 @@ const finextractSyntheticRows = [
         <div class="case-pager__next">
           {
             nextProject && (
-              <a href={`/projects/${nextProject.slug}`} class="case-pager__link">
+              <a href={`/projects/${nextProject.slug}`} class="case-pager__link" data-astro-prefetch>
                 <span class="meta-label">Next project</span>
                 <span class="case-pager__title">{nextProject.title}</span>
               </a>
