@@ -5,6 +5,7 @@ import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
 import Icon from '@/components/shared/Icon.astro';
 import MediaLightbox from '@/components/shared/MediaLightbox.astro';
 import NormalizedAsset from '@/components/shared/NormalizedAsset.astro';
+import StaticImage from '@/components/shared/StaticImage.astro';
 import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
 import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
@@ -281,30 +282,20 @@ const finextractSyntheticRows = [
                 data-lightbox-alt={heroMedia.alt}
                 aria-label={`Inspect full-size screenshot: ${heroMedia.displayName ?? 'FinExtract desktop GUI'}`}
               >
-                {heroMedia.localImage ? (
-                  <Image
-                    src={heroMedia.localImage}
+                {(heroMedia.localImage || heroMedia.remoteUrl) && (
+                  <StaticImage
+                    src={(heroMedia.localImage ?? heroMedia.remoteUrl)!}
                     alt={heroMedia.alt}
+                    width={heroMedia.width}
+                    height={heroMedia.height}
                     widths={[640, 1080]}
                     sizes="(max-width: 959px) 100vw, 660px"
-                    format="webp"
-                    quality={90}
+                    quality={88}
                     loading="eager"
                     decoding="async"
                     fetchpriority="high"
+                    mimeType={heroMedia.mimeType}
                   />
-                ) : (
-                  heroMedia.remoteUrl && (
-                    <img
-                      src={heroMedia.remoteUrl}
-                      alt={heroMedia.alt}
-                      width={heroMedia.width ?? undefined}
-                      height={heroMedia.height ?? undefined}
-                      loading="eager"
-                      decoding="async"
-                      fetchpriority="high"
-                    />
-                  )
                 )}
                 <span class="case-zoom-hint" aria-hidden="true">
                   <Icon name="expand" size={14} />
@@ -369,30 +360,20 @@ const finextractSyntheticRows = [
               data-lightbox-alt={heroMedia.alt}
               aria-label={`Inspect full-size screenshot: ${heroMedia.displayName ?? project.title}`}
             >
-              {heroMedia.localImage ? (
-                <Image
-                  src={heroMedia.localImage}
+              {(heroMedia.localImage || heroMedia.remoteUrl) && (
+                <StaticImage
+                  src={(heroMedia.localImage ?? heroMedia.remoteUrl)!}
                   alt={heroMedia.alt}
+                  width={heroMedia.width}
+                  height={heroMedia.height}
                   widths={[720, 1120, 1280]}
                   sizes="(max-width: 959px) 100vw, 1120px"
-                  format="webp"
                   quality={88}
                   loading="eager"
                   decoding="async"
                   fetchpriority="high"
+                  mimeType={heroMedia.mimeType}
                 />
-              ) : (
-                heroMedia.remoteUrl && (
-                  <img
-                    src={heroMedia.remoteUrl}
-                    alt={heroMedia.alt}
-                    width={heroMedia.width ?? undefined}
-                    height={heroMedia.height ?? undefined}
-                    loading="eager"
-                    decoding="async"
-                    fetchpriority="high"
-                  />
-                )
               )}
               <span class="case-zoom-hint" aria-hidden="true">
                 <Icon name="expand" size={14} />
@@ -448,28 +429,19 @@ const finextractSyntheticRows = [
                         data-lightbox-alt={diagram.alt}
                         aria-label={`Inspect full-size diagram: ${diagram.displayName ?? diagram.alt}`}
                       >
-                        {diagram.localImage ? (
-                          <Image
-                            src={diagram.localImage}
+                        {(diagram.localImage || diagram.remoteUrl) && (
+                          <StaticImage
+                            src={(diagram.localImage ?? diagram.remoteUrl)!}
                             alt={diagram.alt}
+                            width={diagram.width}
+                            height={diagram.height}
                             widths={[560, 960]}
                             sizes="(max-width: 959px) 100vw, 820px"
-                            format="webp"
                             quality={88}
                             loading="lazy"
                             decoding="async"
+                            mimeType={diagram.mimeType}
                           />
-                        ) : (
-                          diagram.remoteUrl && (
-                            <img
-                              src={diagram.remoteUrl}
-                              alt={diagram.alt}
-                              width={diagram.width ?? undefined}
-                              height={diagram.height ?? undefined}
-                              loading="lazy"
-                              decoding="async"
-                            />
-                          )
                         )}
                         <span class="case-zoom-hint" aria-hidden="true">
                           <Icon name="expand" size={14} />
@@ -533,28 +505,19 @@ const finextractSyntheticRows = [
                     data-lightbox-alt={item.alt}
                     aria-label={`Inspect full-size screenshot: ${item.displayName ?? item.alt}`}
                   >
-                    {item.localImage ? (
-                      <Image
-                        src={item.localImage}
+                    {(item.localImage || item.remoteUrl) && (
+                      <StaticImage
+                        src={(item.localImage ?? item.remoteUrl)!}
                         alt={item.alt}
+                        width={item.width}
+                        height={item.height}
                         widths={[480, 840]}
                         sizes="(max-width: 767px) 100vw, 520px"
-                        format="webp"
                         quality={86}
                         loading="lazy"
                         decoding="async"
+                        mimeType={item.mimeType}
                       />
-                    ) : (
-                      item.remoteUrl && (
-                        <img
-                          src={item.remoteUrl}
-                          alt={item.alt}
-                          width={item.width ?? undefined}
-                          height={item.height ?? undefined}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      )
                     )}
                     <span class="case-zoom-hint" aria-hidden="true">
                       <Icon name="expand" size={14} />

@@ -1,6 +1,6 @@
 ---
-import { Image } from 'astro:assets';
 import SocialIcons from '@/components/shared/SocialIcons.astro';
+import StaticImage from '@/components/shared/StaticImage.astro';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
 import type { Profile, PublicAsset } from '@/lib/content/schema';
 
@@ -11,7 +11,7 @@ interface Props {
 
 const { profile, portraitAsset } = Astro.props;
 const localPortrait = portraitAsset ? getLocalImageAsset(portraitAsset.sourceKey) : null;
-const remotePortraitUrl = !localPortrait && portraitAsset?.publicUrl ? portraitAsset.publicUrl : null;
+const portraitSrc = localPortrait ?? portraitAsset?.publicUrl ?? null;
 const nameParts = profile.fullName.split(' ');
 ---
 
@@ -58,35 +58,22 @@ const nameParts = profile.fullName.split(' ');
 
     <div class="hero__media">
       {
-        (localPortrait || remotePortraitUrl) && portraitAsset && (
+        portraitSrc && portraitAsset && (
           <div class="hero__portrait-frame">
-            {localPortrait ? (
-              <Image
-                src={localPortrait}
-                alt={portraitAsset.altText}
-                widths={[300, 404]}
-                sizes="(max-width: 959px) 300px, 404px"
-                format="webp"
-                quality={92}
-                loading="eager"
-                decoding="async"
-                fetchpriority="high"
-                class="hero__portrait"
-              />
-            ) : (
-              remotePortraitUrl && (
-                <img
-                  src={remotePortraitUrl}
-                  alt={portraitAsset.altText}
-                  width={portraitAsset.width ?? undefined}
-                  height={portraitAsset.height ?? undefined}
-                  loading="eager"
-                  decoding="async"
-                  fetchpriority="high"
-                  class="hero__portrait"
-                />
-              )
-            )}
+            <StaticImage
+              src={portraitSrc}
+              alt={portraitAsset.altText}
+              width={portraitAsset.normalizedWidth ?? portraitAsset.width}
+              height={portraitAsset.normalizedHeight ?? portraitAsset.height}
+              widths={[300, 404, 808]}
+              sizes="(max-width: 959px) 300px, 404px"
+              quality={88}
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
+              mimeType={portraitAsset.mimeType}
+              class="hero__portrait"
+            />
           </div>
         )
       }

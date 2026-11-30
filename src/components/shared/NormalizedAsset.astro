@@ -1,4 +1,5 @@
 ---
+import StaticImage from '@/components/shared/StaticImage.astro';
 import {
   computeOpticalBox,
   type AssetAppearanceSettings,
@@ -48,13 +49,17 @@ const alignItems =
   style={`justify-content:${justify};align-items:${alignItems};max-width:${box.maxWidth}px;max-height:${box.maxHeight}px;`}
   aria-hidden={decorative ? 'true' : undefined}
 >
-  <img
+  <StaticImage
     src={src}
     alt={decorative ? '' : alt}
     width={width ?? undefined}
     height={height ?? undefined}
+    widths={[Math.min(288, Math.max(48, Math.round(box.width * 2)))]}
+    sizes={`${Math.round(box.width)}px`}
+    quality={90}
     loading="lazy"
     decoding="async"
+    mimeType={mimeType}
     class="norm-asset__img"
     style={`width:${box.width}px;height:${box.height}px;max-width:${box.maxWidth}px;max-height:${box.maxHeight}px;object-position:${box.objectPosition};`}
   />

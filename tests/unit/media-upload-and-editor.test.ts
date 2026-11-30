@@ -151,4 +151,19 @@ describe('Non-Destructive Image Processing Pipeline', () => {
       validateAndProcessUpload(fakeBuf, 'fake.png', 'image/png')
     ).rejects.toThrow(/Unsupported or unrecognized file format/i);
   });
+
+  it('caps portrait derivatives at <= 1200px while preserving aspect ratio and transparency', async () => {
+    const tallPortrait = await createSampleTransparentPng(1400, 2400);
+    const out = await normalizeLogoOrIconAsset({
+      originalBuffer: tallPortrait,
+      detectedMime: 'image/png',
+      appearance: { mode: 'photo', autoTrim: false },
+      outputFormat: 'webp',
+      assetKind: 'portrait',
+    });
+    expect(out.height).toBeLessThanOrEqual(1200);
+    expect(out.width).toBeLessThanOrEqual(700);
+    const meta = await sharp(out.buffer).metadata();
+    expect(meta.hasAlpha).toBe(true);
+  });
 });

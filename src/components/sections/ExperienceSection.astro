@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import StaticImage from '@/components/shared/StaticImage.astro';
 import BrandLogo from '@/components/shared/BrandLogo.astro';
 import NormalizedAsset from '@/components/shared/NormalizedAsset.astro';
 import Icon from '@/components/shared/Icon.astro';
@@ -225,34 +226,23 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
                           data-lightbox-alt={photo.alt}
                           aria-label={`View full-size photograph: ${photo.caption}`}
                         >
-                          {photo.local ? (
-                            <Image
-                              src={photo.local}
+                          {(photo.local || photo.remoteUrl) && (
+                            <StaticImage
+                              src={(photo.local ?? photo.remoteUrl)!}
                               alt={photo.alt}
+                              width={photo.width}
+                              height={photo.height}
                               widths={photo.role === 'primary' ? [480, 760, 960] : [360, 580, 760]}
                               sizes={
                                 photo.role === 'primary'
                                   ? '(max-width: 767px) 100vw, 480px'
                                   : '(max-width: 767px) 100vw, 320px'
                               }
-                              format="webp"
                               quality={80}
                               loading="lazy"
                               decoding="async"
                               class="exp-photo__img"
                             />
-                          ) : (
-                            photo.remoteUrl && (
-                              <img
-                                src={photo.remoteUrl}
-                                alt={photo.alt}
-                                width={photo.width}
-                                height={photo.height}
-                                loading="lazy"
-                                decoding="async"
-                                class="exp-photo__img"
-                              />
-                            )
                           )}
                           <span class="exp-photo__hint" aria-hidden="true">
                             <Icon name="expand" size={14} />

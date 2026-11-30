@@ -410,7 +410,8 @@ export async function validateAndProcessUpload(
  */
 export async function optimizeForPublicDelivery(
   inputBuffer: Buffer,
-  detectedMime: AllowedUploadMime
+  detectedMime: AllowedUploadMime,
+  options?: { kind?: string | null }
 ): Promise<{ buffer: Buffer; mime: AllowedUploadMime; extension: string; checksum: string }> {
   if (detectedMime === 'application/pdf') {
     const checksum = createHash('sha256').update(inputBuffer).digest('hex');
@@ -428,9 +429,10 @@ export async function optimizeForPublicDelivery(
     };
   }
 
+  const maxDim = options?.kind === 'portrait' ? 1200 : 2200;
   const outBuffer = await sharp(inputBuffer, { limitInputPixels: MAX_DECODED_PIXELS })
     .rotate()
-    .resize({ width: 2200, height: 2200, fit: 'inside', withoutEnlargement: true })
+    .resize({ width: maxDim, height: maxDim, fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 88, alphaQuality: 100 })
     .toBuffer();
 

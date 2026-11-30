@@ -22,6 +22,7 @@ export interface NormalizedAssetOutput {
 }
 
 const MAX_NORMALIZED_LOGO_DIMENSION = 1200;
+const MAX_NORMALIZED_PORTRAIT_DIMENSION = 1200;
 const MAX_NORMALIZED_PHOTO_DIMENSION = 2200;
 
 /**
@@ -90,7 +91,8 @@ async function inspectCornerBackground(
 async function normalizeRasterLogoOrIcon(
   originalBuffer: Buffer,
   settings: ReturnType<typeof normalizeAppearanceSettings>,
-  outputFormat: 'png' | 'webp'
+  outputFormat: 'png' | 'webp',
+  assetKind?: string | null
 ): Promise<NormalizedAssetOutput> {
   // 1. Start from untouched original: auto-orient per EXIF (strips EXIF/GPS), then apply user rotation & flips
   let transformPipeline = sharp(originalBuffer, {
@@ -227,7 +229,11 @@ async function normalizeRasterLogoOrIcon(
 
   // 4. Context-aware resize (never upscale) & compression preserving alpha transparency
   const maxDim =
-    settings.mode === 'photo' ? MAX_NORMALIZED_PHOTO_DIMENSION : MAX_NORMALIZED_LOGO_DIMENSION;
+    assetKind === 'portrait'
+      ? MAX_NORMALIZED_PORTRAIT_DIMENSION
+      : settings.mode === 'photo'
+        ? MAX_NORMALIZED_PHOTO_DIMENSION
+        : MAX_NORMALIZED_LOGO_DIMENSION;
   const webpQuality = settings.mode === 'photo' ? 88 : 92;
 
   const finalPipeline = sharp(workingBuf).resize({
@@ -387,6 +393,7 @@ export async function normalizeLogoOrIconAsset(params: {
   detectedMime: AllowedUploadMime;
   appearance?: AssetAppearanceSettings | null;
   outputFormat?: 'png' | 'webp';
+  assetKind?: string | null;
 }): Promise<NormalizedAssetOutput> {
   const settings = normalizeAppearanceSettings(params.appearance);
   if (params.detectedMime === 'image/svg+xml') {
@@ -395,6 +402,7 @@ export async function normalizeLogoOrIconAsset(params: {
   return normalizeRasterLogoOrIcon(
     params.originalBuffer,
     settings,
-    params.outputFormat ?? 'png'
+    params.outputFormat ?? 'png',
+    params.assetKind
   );
 }

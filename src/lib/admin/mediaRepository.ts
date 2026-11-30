@@ -795,10 +795,12 @@ export async function promoteMediaToPublic(
           detectedMime: asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1],
           appearance: asset.appearance_settings as AssetAppearanceSettings | null,
           outputFormat: 'webp',
+          assetKind: asset.kind,
         })
       : await optimizeForPublicDelivery(
           rawBuf,
-          asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1]
+          asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1],
+          { kind: asset.kind }
         );
     const baseName = sanitizeBaseFilename(asset.original_filename ?? asset.source_key);
     publicPath = buildVersionedObjectPath(asset.category, baseName, opt.checksum, opt.extension);

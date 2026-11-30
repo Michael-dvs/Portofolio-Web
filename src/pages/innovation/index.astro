@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets';
+import StaticImage from '@/components/shared/StaticImage.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import BrandLogo from '@/components/shared/BrandLogo.astro';
 import Icon from '@/components/shared/Icon.astro';
@@ -120,28 +120,20 @@ const leadGallery = leadInnovation ? getInnovationGallery(leadInnovation.sourceK
                       data-lightbox-alt={asset.altText}
                       aria-label={`View full-size documentation: ${asset.altText}`}
                     >
-                      {local ? (
-                        <Image
-                          src={local}
+                      {(local || remoteUrl) && (
+                        <StaticImage
+                          src={(local ?? remoteUrl)!}
                           alt={asset.altText}
+                          width={asset.width}
+                          height={asset.height}
                           widths={idx === 0 ? [560, 960] : [360, 640]}
                           sizes={idx === 0 ? '(max-width: 899px) 100vw, 680px' : '(max-width: 899px) 100vw, 380px'}
-                          format="webp"
-                          quality={88}
+                          quality={86}
                           loading={idx === 0 ? 'eager' : 'lazy'}
+                          fetchpriority={idx === 0 ? 'high' : undefined}
                           decoding="async"
+                          mimeType={asset.mimeType}
                         />
-                      ) : (
-                        remoteUrl && (
-                          <img
-                            src={remoteUrl}
-                            alt={asset.altText}
-                            width={asset.width ?? undefined}
-                            height={asset.height ?? undefined}
-                            loading={idx === 0 ? 'eager' : 'lazy'}
-                            decoding="async"
-                          />
-                        )
                       )}
                       <span class="inn-gallery__hint" aria-hidden="true">
                         <Icon name="expand" size={14} />

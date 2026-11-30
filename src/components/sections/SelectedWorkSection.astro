@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import ArchitectureFlow from '@/components/shared/ArchitectureFlow.astro';
 import Icon from '@/components/shared/Icon.astro';
+import StaticImage from '@/components/shared/StaticImage.astro';
 import windexerQwenOutput from '@/assets/projects/windexer-qwen-output.png';
 import windexerRiskSafe from '@/assets/projects/windexer-risk-safe.png';
 import windexerRiskCritical from '@/assets/projects/windexer-risk-critical.png';
@@ -181,31 +182,20 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
                 </figcaption>
               </figure>
             ) : (
-              leadMedia && (
+              leadMedia && (leadMedia.localImage || leadMedia.remoteUrl) && (
                 <div class="media-stage work-lead__fallback-media">
-                  {leadMedia.localImage ? (
-                    <Image
-                      src={leadMedia.localImage}
-                      alt={leadMedia.alt}
-                      widths={[640, 960, 1280]}
-                      sizes="(max-width: 959px) 100vw, 1120px"
-                      format="webp"
-                      quality={88}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  ) : (
-                    leadMedia.remoteUrl && (
-                      <img
-                        src={leadMedia.remoteUrl}
-                        alt={leadMedia.alt}
-                        width={leadMedia.width ?? undefined}
-                        height={leadMedia.height ?? undefined}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    )
-                  )}
+                  <StaticImage
+                    src={(leadMedia.localImage ?? leadMedia.remoteUrl)!}
+                    alt={leadMedia.alt}
+                    width={leadMedia.width}
+                    height={leadMedia.height}
+                    widths={[640, 960, 1280]}
+                    sizes="(max-width: 959px) 100vw, 1120px"
+                    quality={86}
+                    loading="lazy"
+                    decoding="async"
+                    mimeType={leadMedia.mimeType}
+                  />
                 </div>
               )
             )}
@@ -217,31 +207,20 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
         secondProject && (
           <article class="work-split">
             <div class="work-split__visual">
-              {secondMedia ? (
+              {secondMedia && (secondMedia.localImage || secondMedia.remoteUrl) ? (
                 <div class="media-stage">
-                  {secondMedia.localImage ? (
-                    <Image
-                      src={secondMedia.localImage}
-                      alt={secondMedia.alt}
-                      widths={[600, 960]}
-                      sizes="(max-width: 959px) 100vw, 620px"
-                      format="webp"
-                      quality={88}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  ) : (
-                    secondMedia.remoteUrl && (
-                      <img
-                        src={secondMedia.remoteUrl}
-                        alt={secondMedia.alt}
-                        width={secondMedia.width ?? undefined}
-                        height={secondMedia.height ?? undefined}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    )
-                  )}
+                  <StaticImage
+                    src={(secondMedia.localImage ?? secondMedia.remoteUrl)!}
+                    alt={secondMedia.alt}
+                    width={secondMedia.width}
+                    height={secondMedia.height}
+                    widths={[600, 960]}
+                    sizes="(max-width: 959px) 100vw, 620px"
+                    quality={86}
+                    loading="lazy"
+                    decoding="async"
+                    mimeType={secondMedia.mimeType}
+                  />
                 </div>
               ) : (
                 secondProject.detail && (
@@ -325,28 +304,19 @@ const useWindexerFallback = leadProject?.slug === 'windexer' && !leadMedia;
                       data-lightbox-alt={media.alt}
                       aria-label={`Inspect full-size screenshot: ${project.title}`}
                     >
-                      {media.localImage ? (
-                        <Image
-                          src={media.localImage}
+                      {(media.localImage || media.remoteUrl) && (
+                        <StaticImage
+                          src={(media.localImage ?? media.remoteUrl)!}
                           alt={media.alt}
+                          width={media.width}
+                          height={media.height}
                           widths={[520, 840]}
                           sizes="(max-width: 899px) 100vw, 560px"
-                          format="webp"
-                          quality={88}
+                          quality={86}
                           loading="lazy"
                           decoding="async"
+                          mimeType={media.mimeType}
                         />
-                      ) : (
-                        media.remoteUrl && (
-                          <img
-                            src={media.remoteUrl}
-                            alt={media.alt}
-                            width={media.width ?? undefined}
-                            height={media.height ?? undefined}
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        )
                       )}
                       <span class="work-zoom-hint" aria-hidden="true">
                         <Icon name="expand" size={14} />
