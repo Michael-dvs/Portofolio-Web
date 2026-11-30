@@ -304,9 +304,11 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
   .exp-org__custom-logo {
     display: block;
     width: auto;
-    height: 28px;
+    height: auto;
+    max-height: 44px;
     max-width: 160px;
     object-fit: contain;
+    object-position: left center;
   }
 
   .exp-org__name {
