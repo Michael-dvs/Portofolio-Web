@@ -7,23 +7,38 @@ import gunadarmaEmblem from '@/assets/brands/gunadarma-emblem.png';
 interface Props {
   brand: 'bni' | 'gunadarma' | 'ibm';
   size?: 'sm' | 'md' | 'lg';
+  loading?: 'eager' | 'lazy';
   class?: string;
 }
 
-const { brand, size = 'md', class: className } = Astro.props;
+const { brand, size = 'md', loading = 'lazy', class: className } = Astro.props;
 
-// Clean XML headers and ensure explicit responsive SVG attributes without altering brand artwork
+// Strip editor metadata and unused defs while keeping exact vector paths and brand artwork intact
 function cleanSvg(raw: string): string {
-  return raw
+  const withoutEditorMetadata = raw
     .replace(/<\?xml[\s\S]*?\?>/gi, '')
     .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
     .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<metadata[\s\S]*?<\/metadata>/gi, '')
+    .replace(/<sodipodi:namedview[\s\S]*?\/>/gi, '')
+    .replace(/<title[\s\S]*?<\/title>/gi, '');
+
+  // Remove <defs> block when nothing inside the SVG references url(#...)
+  const cleanedDefs = /\burl\(#/i.test(withoutEditorMetadata)
+    ? withoutEditorMetadata
+    : withoutEditorMetadata.replace(/<defs[\s\S]*?<\/defs>/gi, '');
+
+  return cleanedDefs
+    .replace(/\s+(?:xmlns:(?:inkscape|sodipodi|rdf|cc|dc|svg|xlink)|inkscape:[a-z0-9_-]+|sodipodi:[a-z0-9_-]+|xml:space|enable-background)="[^"]*"/gi, '')
+    .replace(/\s+id="[^"]*"/gi, '')
     .replace(/<svg\b([^>]*)>/i, (_match, attrs: string) => {
       const cleaned = attrs
-        .replace(/\s+(?:width|height)="[^"]*"/gi, '')
+        .replace(/\s+(?:width|height|x|y|version)="[^"]*"/gi, '')
         .replace(/\s+class="[^"]*"/gi, '');
       return `<svg${cleaned} aria-hidden="true" focusable="false">`;
     })
+    .replace(/>\s+</g, '><')
+    .replace(/\s{2,}/g, ' ')
     .trim();
 }
 
@@ -40,11 +55,13 @@ const ugWidths = size === 'sm' ? [28, 56] : size === 'lg' ? [44, 88] : [36, 72];
       <Image
         src={gunadarmaEmblem}
         alt=""
+        width={ugWidths[ugWidths.length - 1]}
+        height={ugWidths[ugWidths.length - 1]}
         widths={ugWidths}
         sizes={size === 'sm' ? '28px' : size === 'lg' ? '44px' : '36px'}
         format="webp"
         quality={92}
-        loading="lazy"
+        loading={loading}
         decoding="async"
         class="brand-mark__img"
       />

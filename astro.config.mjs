@@ -21,9 +21,13 @@ export default defineConfig({
   security: {
     checkOrigin: false,
   },
+  prefetch: {
+    prefetchAll: false,
+    defaultStrategy: 'hover',
+  },
   build: {
     format: 'directory',
-    inlineStylesheets: 'auto',
+    inlineStylesheets: 'always',
   },
   image: {
     domains: ['fjzwxziydzloptrdhfwa.supabase.co'],

@@ -1,11 +1,13 @@
 ---
-import '@fontsource-variable/inter';
+import '@/styles/fonts.css';
 import '@/styles/tokens.css';
 import '@/styles/base.css';
 import '@/styles/layout.css';
+import interLatinWoff2Url from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import SiteHeader from '@/components/navigation/SiteHeader.astro';
 import SiteFooter from '@/components/navigation/SiteFooter.astro';
 import { buildPageMeta } from '@/lib/seo/meta';
+import type { PreloadImageHint } from '@/lib/assets/staticImage';
 import type { PublicSiteContent } from '@/lib/content/schema';
 
 interface Props {
@@ -14,9 +16,17 @@ interface Props {
   description: string;
   pathname: string;
   noindex?: boolean;
+  preloadImage?: PreloadImageHint | null;
 }
 
-const { content, title, description, pathname, noindex = false } = Astro.props;
+const {
+  content,
+  title,
+  description,
+  pathname,
+  noindex = false,
+  preloadImage = null,
+} = Astro.props;
 const meta = buildPageMeta({ title, description, pathname, noindex });
 ---
 
@@ -38,6 +48,26 @@ const meta = buildPageMeta({ title, description, pathname, noindex });
     <meta name="twitter:title" content={meta.title} />
     <meta name="twitter:description" content={meta.description} />
     <meta name="theme-color" content="#ffffff" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href={interLatinWoff2Url}
+      crossorigin="anonymous"
+    />
+    {
+      preloadImage && (preloadImage.imageSrcSet || preloadImage.href) && (
+        <link
+          rel="preload"
+          as="image"
+          href={preloadImage.imageSrcSet ? undefined : preloadImage.href}
+          imagesrcset={preloadImage.imageSrcSet}
+          imagesizes={preloadImage.imageSizes}
+          type={preloadImage.type}
+          fetchpriority="high"
+        />
+      )
+    }
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body id="top">

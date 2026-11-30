@@ -80,6 +80,7 @@ const isShowcaseActive =
                         class:list={['disclosure-link', { 'is-current': isCurrent }]}
                         aria-current={isCurrent ? 'page' : undefined}
                         data-nav-close
+                        data-astro-prefetch={item.match !== null ? '' : undefined}
                       >
                         {item.label}
                       </a>
@@ -179,6 +180,7 @@ const isShowcaseActive =
                   class:list={['mobile-nav__link', { 'is-current': isCurrent }]}
                   aria-current={isCurrent ? 'page' : undefined}
                   data-mobile-close
+                  data-astro-prefetch={item.match !== null ? '' : undefined}
                 >
                   {item.label}
                 </a>
