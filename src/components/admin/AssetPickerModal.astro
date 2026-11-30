@@ -255,6 +255,8 @@ import { BUILT_IN_INSTITUTION_LOGOS, BUILT_IN_TECH_ICONS } from '@/lib/content/a
 </style>
 
 <script>
+  import { uploadAdminMediaFile } from '@/lib/admin/clientUpload';
+
   interface CustomPickerAsset {
     id: string;
     source_key: string;
@@ -628,19 +630,18 @@ import { BUILT_IN_INSTITUTION_LOGOS, BUILT_IN_TECH_ICONS } from '@/lib/content/a
     if (upSubmitBtn) upSubmitBtn.disabled = true;
     if (upStatus) upStatus.textContent = 'Validating & uploading to private staging...';
 
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('category', category);
-    fd.append('kind', kind);
-    fd.append('displayName', displayName);
-    fd.append('altText', altText);
-    if (attributionUrl) fd.append('attributionUrl', attributionUrl);
-
     try {
-      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed.');
-      const created = data.asset as CustomPickerAsset;
+      const created = await uploadAdminMediaFile<CustomPickerAsset>({
+        file,
+        category,
+        kind,
+        displayName,
+        altText,
+        attributionUrl: attributionUrl || null,
+        onProgress: (pct, label) => {
+          if (upStatus) upStatus.textContent = `${label} (${pct}%)`;
+        },
+      });
       uploadForm.reset();
       clearPreviewObjectUrl();
       if (uploadPanel) uploadPanel.hidden = true;

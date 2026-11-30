@@ -304,6 +304,7 @@ export async function uploadPrivateMedia(
     caption?: string | null;
     attributionUrl?: string | null;
     replaceAssetId?: string | null;
+    initialAppearance?: Record<string, unknown> | null;
   }
 ): Promise<AdminAssetRecord> {
   if (!MEDIA_CATEGORIES.includes(params.category as (typeof MEDIA_CATEGORIES)[number])) {
@@ -342,17 +343,43 @@ export async function uploadPrivateMedia(
   const isRegistryGraphic = isSvgEligibleAsset(params.category, params.kind);
   let normalized: NormalizedAssetOutput | null = null;
   let defaultAppearance: AssetAppearanceSettings | null = null;
-  if (isRegistryGraphic && validated.isImage) {
-    const defaultAlignX = params.category === 'icons' || params.kind === 'tech_icon' || params.kind === 'functional_icon'
-      ? 'center'
-      : 'left';
-    defaultAppearance = {
-      autoTrim: true,
-      opticalScale: 1,
-      alignX: defaultAlignX,
-      alignY: 'center',
-      crop: null,
-    };
+  const hasPreUploadEdit = Boolean(
+    params.initialAppearance &&
+      typeof params.initialAppearance === 'object' &&
+      Object.keys(params.initialAppearance).length > 0
+  );
+
+  if ((isRegistryGraphic || hasPreUploadEdit) && validated.isImage) {
+    const defaultAlignX =
+      params.category === 'icons' || params.kind === 'tech_icon' || params.kind === 'functional_icon'
+        ? 'center'
+        : 'left';
+    const rawPre = hasPreUploadEdit
+      ? normalizeAppearanceSettings(params.initialAppearance, defaultAlignX)
+      : null;
+    defaultAppearance = rawPre
+      ? {
+          autoTrim: isRegistryGraphic ? rawPre.autoTrim : false,
+          opticalScale: rawPre.opticalScale,
+          alignX: rawPre.alignX,
+          alignY: rawPre.alignY,
+          crop: rawPre.crop,
+          cropRect: rawPre.cropRect,
+          rotation: rawPre.rotation,
+          flipX: rawPre.flipX,
+          flipY: rawPre.flipY,
+          zoom: rawPre.zoom,
+          aspectPreset: rawPre.aspectPreset,
+          mode: rawPre.mode ?? (isRegistryGraphic ? 'logo' : 'photo'),
+        }
+      : {
+          autoTrim: true,
+          opticalScale: 1,
+          alignX: defaultAlignX,
+          alignY: 'center',
+          crop: null,
+          mode: 'logo',
+        };
     normalized = await normalizeLogoOrIconAsset({
       originalBuffer: validated.buffer,
       detectedMime: validated.detectedMime,
@@ -755,8 +782,14 @@ export async function promoteMediaToPublic(
     }
 
     const rawBuf = Buffer.from(await blob.arrayBuffer());
-    const useLogoNorm = isSvgEligibleAsset(asset.category, asset.kind) && asset.mime_type !== 'application/pdf';
-    const opt = useLogoNorm
+    const hasCustomAppearance =
+      asset.appearance_settings &&
+      typeof asset.appearance_settings === 'object' &&
+      Object.keys(asset.appearance_settings).length > 0;
+    const useNonDestructiveProcessor =
+      (isSvgEligibleAsset(asset.category, asset.kind) || hasCustomAppearance) &&
+      asset.mime_type !== 'application/pdf';
+    const opt = useNonDestructiveProcessor
       ? await normalizeLogoOrIconAsset({
           originalBuffer: rawBuf,
           detectedMime: asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1],
@@ -830,12 +863,21 @@ export async function updateAssetAppearance(
     throw new CmsHttpError(409, 'VERSION_CONFLICT', 'Asset was updated in another session.');
   }
 
+  const isRegistryGraphic = isSvgEligibleAsset(asset.category, asset.kind);
+  const effectiveMode = input.mode ?? (isRegistryGraphic ? 'logo' : 'photo');
   const appearance: AssetAppearanceSettings = {
-    autoTrim: input.autoTrim,
+    autoTrim: effectiveMode === 'logo' ? input.autoTrim : false,
     opticalScale: input.opticalScale,
     alignX: input.alignX,
     alignY: input.alignY,
     crop: input.crop ?? null,
+    cropRect: input.cropRect ?? null,
+    rotation: input.rotation ?? 0,
+    flipX: Boolean(input.flipX),
+    flipY: Boolean(input.flipY),
+    zoom: input.zoom ?? 1,
+    aspectPreset: input.aspectPreset ?? null,
+    mode: effectiveMode,
   };
 
   if (ctx.admin.isTestMode) {

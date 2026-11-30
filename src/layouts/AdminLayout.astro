@@ -6,6 +6,7 @@ import AdminIcon from '@/components/admin/AdminIcon.astro';
 import type { AdminIconName } from '@/lib/admin/icons';
 import MediaPickerModal from '@/components/admin/MediaPickerModal.astro';
 import AssetPickerModal from '@/components/admin/AssetPickerModal.astro';
+import ImageEditorModal from '@/components/admin/ImageEditorModal.astro';
 import { listDrafts } from '@/lib/admin/repository';
 
 interface Props {
@@ -186,6 +187,7 @@ const opsNav: NavItem[] = [
     <div id="admin-toast" class="adm-toast" role="status" aria-live="polite" hidden></div>
     <MediaPickerModal />
     <AssetPickerModal />
+    <ImageEditorModal />
 
     <script>
       const sidebar = document.getElementById('admin-sidebar');

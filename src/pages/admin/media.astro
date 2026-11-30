@@ -133,6 +133,9 @@ function formatBytes(bytes: number | null | undefined): string {
               </div>
 
               <div class="adm-media-card__actions">
+                {asset.mime_type !== 'application/pdf' && (
+                  <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm edit-visual-asset-btn">Edit image</button>
+                )}
                 <button type="button" class="adm-btn adm-btn--secondary adm-btn--sm inspect-asset-btn">Inspect</button>
                 {asset.storage_visibility === 'private' && (
                   <button type="button" class="adm-btn adm-btn--primary adm-btn--sm promote-asset-btn">Publish asset</button>
@@ -442,7 +445,8 @@ function formatBytes(bytes: number | null | undefined): string {
             </details>
           </div>
           <div class="adm-field adm-field--full" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
-            <button type="submit" id="ins-save-appearance-btn" class="adm-btn adm-btn--primary adm-btn--sm">Save appearance</button>
+            <button type="button" id="ins-open-visual-editor-btn" class="adm-btn adm-btn--primary adm-btn--sm">Open visual image editor</button>
+            <button type="submit" id="ins-save-appearance-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Save appearance</button>
             <button type="button" id="ins-reset-appearance-btn" class="adm-btn adm-btn--ghost adm-btn--sm">Reset to default</button>
             <span id="ins-appearance-status" class="adm-hint" aria-live="polite"></span>
           </div>
@@ -470,6 +474,8 @@ function formatBytes(bytes: number | null | undefined): string {
   </dialog>
 
   <script>
+    import { parseApiResponse, uploadAdminMediaFile } from '@/lib/admin/clientUpload';
+
     const uploadDialog = document.getElementById('upload-dialog') as HTMLDialogElement | null;
     const inspectDialog = document.getElementById('asset-inspect-dialog') as HTMLDialogElement | null;
     const feedback = document.getElementById('media-feedback');
@@ -570,23 +576,22 @@ function formatBytes(bytes: number | null | undefined): string {
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i]!;
-        if (progressLog) progressLog.textContent = `Uploading ${i + 1} of ${files.length}: ${file.name}...`;
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('category', category);
-        fd.append('kind', kind);
-        if (displayName) fd.append('displayName', files.length > 1 ? `${displayName} (${i + 1})` : displayName);
-        fd.append('altText', files.length > 1 ? `${altBase} (${i + 1})` : altBase);
-        if (caption) fd.append('caption', caption);
-        if (attributionUrl) fd.append('attributionUrl', attributionUrl);
-
         try {
-          const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
-          const data = await res.json();
-          if (!res.ok) errors.push(`${file.name}: ${data.error || 'Upload failed'}`);
-          else uploadedCount++;
-        } catch {
-          errors.push(`${file.name}: Network error`);
+          await uploadAdminMediaFile({
+            file,
+            category,
+            kind,
+            displayName: displayName ? (files.length > 1 ? `${displayName} (${i + 1})` : displayName) : null,
+            altText: files.length > 1 ? `${altBase} (${i + 1})` : altBase,
+            caption: caption || null,
+            attributionUrl: attributionUrl || null,
+            onProgress: (pct, label) => {
+              if (progressLog) progressLog.textContent = `[${i + 1}/${files.length}] ${file.name}: ${label} (${pct}%)`;
+            },
+          });
+          uploadedCount++;
+        } catch (err) {
+          errors.push(`${file.name}: ${err instanceof Error ? err.message : 'Upload failed'}`);
         }
       }
 
@@ -599,6 +604,35 @@ function formatBytes(bytes: number | null | undefined): string {
       }
     });
 
+    // Open Universal Visual Image Editor directly from Media Library cards
+    document.querySelectorAll('.edit-visual-asset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = btn.closest('article')?.dataset.asset;
+        if (!raw) return;
+        const asset = JSON.parse(raw);
+        const openEditor = (window as unknown as { openCmsImageEditor?: (o: Record<string, unknown>) => void }).openCmsImageEditor;
+        openEditor?.({
+          asset,
+          onApply: () => window.location.reload(),
+        });
+      });
+    });
+
+    document.getElementById('ins-open-visual-editor-btn')?.addEventListener('click', () => {
+      const id = (document.getElementById('ins-id') as HTMLInputElement | null)?.value;
+      if (!id) return;
+      const card = document.querySelector(`article[data-id="${CSS.escape(id)}"]`) as HTMLElement | null;
+      const raw = card?.dataset.asset;
+      if (!raw) return;
+      const asset = JSON.parse(raw);
+      inspectDialog?.close();
+      const openEditor = (window as unknown as { openCmsImageEditor?: (o: Record<string, unknown>) => void }).openCmsImageEditor;
+      openEditor?.({
+        asset,
+        onApply: () => window.location.reload(),
+      });
+    });
+
     // Promote to portfolio-public
     document.querySelectorAll('.promote-asset-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -609,9 +643,9 @@ function formatBytes(bytes: number | null | undefined): string {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id, action: 'promote' }),
         });
-        const data = await res.json();
-        if (!res.ok) {
-          showFeedback(data.error || 'Unable to publish media.', 'error');
+        const parsed = await parseApiResponse(res);
+        if (!parsed.ok) {
+          showFeedback(parsed.error || 'Unable to publish media.', 'error');
           return;
         }
         window.location.reload();

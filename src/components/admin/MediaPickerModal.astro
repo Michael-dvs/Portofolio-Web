@@ -41,8 +41,13 @@ import AdminIcon from './AdminIcon.astro';
     <div id="picker-upload-panel" class="admin-panel" hidden style="margin-bottom:1rem;background:var(--color-surface);">
       <form id="picker-upload-form" class="adm-form-grid">
         <div class="adm-field adm-field--full">
-          <label class="adm-label" for="picker-file">File (JPEG, PNG, WebP, AVIF, or PDF)<span class="adm-label__req">*</span></label>
+          <label class="adm-label" for="picker-file">File (JPEG, PNG, WebP, AVIF, or PDF · max 15 MB)<span class="adm-label__req">*</span></label>
           <input id="picker-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,application/pdf" class="adm-input" required />
+          <div id="picker-edit-preupload-row" hidden style="display:flex;align-items:center;gap:0.625rem;margin-top:0.5rem;">
+            <img id="picker-preupload-thumb" alt="Selected preview" style="width:48px;height:48px;object-fit:contain;border-radius:6px;border:1px solid var(--color-border);background:#f3f4f6;" />
+            <button type="button" id="picker-edit-preupload-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Edit image before upload</button>
+            <span id="picker-preupload-badge" class="adm-hint">Original untouched</span>
+          </div>
         </div>
         <div class="adm-field">
           <label class="adm-label" for="picker-alt">Alt text / description<span class="adm-label__req">*</span></label>
@@ -77,8 +82,9 @@ import AdminIcon from './AdminIcon.astro';
             <option value="institution_logo">Institution logo</option>
           </select>
         </div>
-        <div class="adm-field adm-field--full" style="display:flex;flex-direction:row;gap:0.5rem;align-items:center;">
+        <div class="adm-field adm-field--full" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
           <button type="submit" class="adm-btn adm-btn--primary adm-btn--sm" id="picker-upload-submit">Upload to private storage</button>
+          <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="picker-upload-cancel" hidden>Cancel</button>
           <span id="picker-upload-status" class="adm-hint" aria-live="polite"></span>
         </div>
       </form>
@@ -94,17 +100,23 @@ import AdminIcon from './AdminIcon.astro';
 </dialog>
 
 <script>
+  import { parseApiResponse, uploadAdminMediaFile } from '@/lib/admin/clientUpload';
+
   interface PickerAsset {
     id: string;
     source_key: string;
+    display_name?: string | null;
     alt_text: string;
     caption: string | null;
     category: string;
     kind: string;
     mime_type: string;
+    version?: number;
     storage_visibility: string;
     approval_state: string;
     preview_url: string | null;
+    original_preview_url?: string | null;
+    appearance_settings?: Record<string, unknown> | null;
   }
 
   interface PickerOptions {
@@ -185,9 +197,9 @@ import AdminIcon from './AdminIcon.astro';
         fetch(`/api/admin/media?${params.toString()}`),
         loadExistingLinks(),
       ]);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to load media.');
-      loadedAssets = data.items ?? [];
+      const parsed = await parseApiResponse<{ items?: PickerAsset[]; error?: string }>(res);
+      if (!parsed.ok || !parsed.data) throw new Error(parsed.error || 'Failed to load media.');
+      loadedAssets = parsed.data.items ?? [];
       updateStatusSummary();
       renderPickerGrid();
     } catch (err) {
@@ -324,6 +336,24 @@ import AdminIcon from './AdminIcon.astro';
         actions.appendChild(selectBtn);
       }
 
+      if (asset.mime_type !== 'application/pdf') {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'adm-btn adm-btn--secondary adm-btn--sm';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => {
+          const openEditor = (window as unknown as { openCmsImageEditor?: (o: Record<string, unknown>) => void }).openCmsImageEditor;
+          openEditor?.({
+            asset,
+            onApply: () => {
+              void loadPickerAssets();
+              activeOptions?.onChange?.();
+            },
+          });
+        });
+        actions.appendChild(editBtn);
+      }
+
       body.append(keyEl, altEl, badgeRow, actions);
       card.append(thumb, body);
       grid.appendChild(card);
@@ -342,21 +372,99 @@ import AdminIcon from './AdminIcon.astro';
     void loadPickerAssets();
   });
 
+  const pickerFileInput = document.getElementById('picker-file') as HTMLInputElement | null;
+  const preUploadRow = document.getElementById('picker-edit-preupload-row');
+  const preUploadThumb = document.getElementById('picker-preupload-thumb') as HTMLImageElement | null;
+  const preUploadBtn = document.getElementById('picker-edit-preupload-btn');
+  const preUploadBadge = document.getElementById('picker-preupload-badge');
+  const cancelUploadBtn = document.getElementById('picker-upload-cancel') as HTMLButtonElement | null;
+  const submitUploadBtn = document.getElementById('picker-upload-submit') as HTMLButtonElement | null;
+
+  let pendingEditSpec: Record<string, unknown> | null = null;
+  let preUploadObjectUrl: string | null = null;
+  let activeUploadAbort: AbortController | null = null;
+
+  pickerFileInput?.addEventListener('change', () => {
+    pendingEditSpec = null;
+    if (preUploadObjectUrl) {
+      URL.revokeObjectURL(preUploadObjectUrl);
+      preUploadObjectUrl = null;
+    }
+    const file = pickerFileInput.files?.[0];
+    if (file && file.type.startsWith('image/') && file.type !== 'image/svg+xml' && preUploadRow && preUploadThumb) {
+      preUploadObjectUrl = URL.createObjectURL(file);
+      preUploadThumb.src = preUploadObjectUrl;
+      if (preUploadBadge) preUploadBadge.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB · Original untouched`;
+      preUploadRow.hidden = false;
+    } else if (preUploadRow) {
+      preUploadRow.hidden = true;
+    }
+  });
+
+  preUploadBtn?.addEventListener('click', () => {
+    const file = pickerFileInput?.files?.[0];
+    if (!file) return;
+    const upKind = (document.getElementById('picker-upload-kind') as HTMLSelectElement | null)?.value || 'project_image';
+    const openEditor = (window as unknown as { openCmsImageEditor?: (o: Record<string, unknown>) => void }).openCmsImageEditor;
+    openEditor?.({
+      localFile: file,
+      context: upKind === 'portrait' ? 'hero' : upKind === 'institution_logo' ? 'experience' : 'card',
+      initialEditSpec: pendingEditSpec,
+      onApply: (res: { editSpec: Record<string, unknown>; previewDataUrl: string }) => {
+        pendingEditSpec = res.editSpec;
+        if (preUploadThumb && res.previewDataUrl) preUploadThumb.src = res.previewDataUrl;
+        if (preUploadBadge) preUploadBadge.textContent = 'Visual crop/edits ready to apply on upload';
+      },
+    });
+  });
+
+  cancelUploadBtn?.addEventListener('click', () => {
+    activeUploadAbort?.abort();
+  });
+
   uploadForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!uploadForm || !uploadStatus) return;
-    uploadStatus.textContent = 'Uploading and validating file...';
-    const formData = new FormData(uploadForm);
+    if (!uploadForm || !uploadStatus || !pickerFileInput) return;
+    const file = pickerFileInput.files?.[0];
+    if (!file) {
+      uploadStatus.textContent = 'Please select a file to upload.';
+      return;
+    }
+
+    const fd = new FormData(uploadForm);
+    activeUploadAbort = new AbortController();
+    if (submitUploadBtn) submitUploadBtn.disabled = true;
+    if (cancelUploadBtn) cancelUploadBtn.hidden = false;
+
     try {
-      const res = await fetch('/api/admin/media', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed.');
-      uploadStatus.textContent = `Uploaded ${data.asset.source_key} to private storage.`;
+      const asset = await uploadAdminMediaFile<{ source_key: string }>({
+        file,
+        category: String(fd.get('category') ?? 'projects'),
+        kind: String(fd.get('kind') ?? 'project_image'),
+        altText: String(fd.get('altText') ?? ''),
+        caption: fd.get('caption') ? String(fd.get('caption')) : null,
+        editSpec: pendingEditSpec,
+        signal: activeUploadAbort.signal,
+        onProgress: (pct, label) => {
+          uploadStatus.textContent = `${label} (${pct}%)`;
+        },
+      });
+      uploadStatus.textContent = `Uploaded ${asset.source_key} to private storage.`;
       uploadForm.reset();
+      pendingEditSpec = null;
+      if (preUploadRow) preUploadRow.hidden = true;
       if (uploadPanel) uploadPanel.hidden = true;
       await loadPickerAssets();
     } catch (err) {
-      uploadStatus.textContent = err instanceof Error ? err.message : 'Upload failed.';
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        uploadStatus.textContent = 'Upload cancelled. Your selected file and edits are preserved.';
+      } else {
+        uploadStatus.textContent = err instanceof Error ? err.message : 'Upload failed. Please retry.';
+      }
+    } finally {
+      activeUploadAbort = null;
+      if (submitUploadBtn) submitUploadBtn.disabled = false;
+      if (cancelUploadBtn) cancelUploadBtn.hidden = true;
     }
   });
 

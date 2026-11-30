@@ -485,6 +485,23 @@ export const AssetAppearancePayloadSchema = z.object({
     .refine((c) => c.top + c.bottom < 0.85 && c.left + c.right < 0.85, 'Crop margins are too large.')
     .nullable()
     .optional(),
+  cropRect: z
+    .object({
+      x: z.number().min(0).max(0.95),
+      y: z.number().min(0).max(0.95),
+      width: z.number().min(0.05).max(1),
+      height: z.number().min(0.05).max(1),
+    })
+    .refine((r) => r.x + r.width <= 1.005 && r.y + r.height <= 1.005, 'Crop rectangle exceeds image bounds.')
+    .nullable()
+    .optional(),
+  rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).default(0),
+  flipX: z.boolean().default(false),
+  flipY: z.boolean().default(false),
+  zoom: z.number().min(0.5).max(4).default(1),
+  aspectPreset: z.string().trim().max(24).nullable().optional(),
+  mode: z.enum(['photo', 'logo']).optional(),
+  linkId: z.string().uuid().nullable().optional(),
   expectedVersion: z.number().int().positive().optional(),
 });
 

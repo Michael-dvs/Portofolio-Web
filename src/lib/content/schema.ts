@@ -251,6 +251,21 @@ export const AssetAppearanceSchema = z
       })
       .nullable()
       .optional(),
+    cropRect: z
+      .object({
+        x: z.number().min(0).max(0.95),
+        y: z.number().min(0).max(0.95),
+        width: z.number().min(0.05).max(1),
+        height: z.number().min(0.05).max(1),
+      })
+      .nullable()
+      .optional(),
+    rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
+    flipX: z.boolean().optional(),
+    flipY: z.boolean().optional(),
+    zoom: z.number().min(0.5).max(4).optional(),
+    aspectPreset: z.string().max(24).nullable().optional(),
+    mode: z.enum(['photo', 'logo']).optional(),
     detectedBbox: z
       .object({
         left: z.number(),

@@ -48,6 +48,15 @@ export const POST: APIRoute = async (context) => {
     const caption = form.get('caption') ? String(form.get('caption')) : null;
     const attributionUrl = form.get('attributionUrl') ? String(form.get('attributionUrl')) : null;
     const replaceAssetId = form.get('replaceAssetId') ? String(form.get('replaceAssetId')) : null;
+    let initialAppearance: Record<string, unknown> | null = null;
+    const rawEditSpec = form.get('editSpec');
+    if (typeof rawEditSpec === 'string' && rawEditSpec.trim()) {
+      try {
+        initialAppearance = JSON.parse(rawEditSpec) as Record<string, unknown>;
+      } catch {
+        return jsonResponse({ error: 'Invalid image edit configuration payload.' }, 400);
+      }
+    }
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const asset = await uploadPrivateMedia(ctx, {
@@ -61,6 +70,7 @@ export const POST: APIRoute = async (context) => {
       caption,
       attributionUrl,
       replaceAssetId,
+      initialAppearance,
     });
 
     return jsonResponse({ asset }, replaceAssetId ? 200 : 201);

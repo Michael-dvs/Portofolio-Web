@@ -5,7 +5,11 @@ import {
   type DetectedArtworkBbox,
   normalizeAppearanceSettings,
 } from '@/lib/content/opticalSizing';
-import { type AllowedUploadMime, validateAndSanitizeSvg } from './fileValidation';
+import {
+  type AllowedUploadMime,
+  MAX_DECODED_PIXELS,
+  validateAndSanitizeSvg,
+} from './fileValidation';
 
 export interface NormalizedAssetOutput {
   buffer: Buffer;
@@ -17,7 +21,8 @@ export interface NormalizedAssetOutput {
   detectedBbox: DetectedArtworkBbox | null;
 }
 
-const MAX_NORMALIZED_DIMENSION = 1200;
+const MAX_NORMALIZED_LOGO_DIMENSION = 1200;
+const MAX_NORMALIZED_PHOTO_DIMENSION = 2200;
 
 /**
  * Check whether all 4 corners of an RGBA image are transparent or share a uniform
@@ -87,12 +92,27 @@ async function normalizeRasterLogoOrIcon(
   settings: ReturnType<typeof normalizeAppearanceSettings>,
   outputFormat: 'png' | 'webp'
 ): Promise<NormalizedAssetOutput> {
-  const baseImg = sharp(originalBuffer, { failOn: 'error' }).rotate();
-  const origMeta = await baseImg.metadata();
-  const origW = origMeta.width ?? 1;
-  const origH = origMeta.height ?? 1;
+  // 1. Start from untouched original: auto-orient per EXIF (strips EXIF/GPS), then apply user rotation & flips
+  let transformPipeline = sharp(originalBuffer, {
+    failOn: 'error',
+    limitInputPixels: MAX_DECODED_PIXELS,
+  }).rotate();
 
-  let workingBuf = await baseImg.ensureAlpha().png().toBuffer();
+  if (settings.rotation) {
+    transformPipeline = transformPipeline.rotate(settings.rotation);
+  }
+  if (settings.flipX) {
+    transformPipeline = transformPipeline.flop();
+  }
+  if (settings.flipY) {
+    transformPipeline = transformPipeline.flip();
+  }
+
+  let workingBuf = await transformPipeline.ensureAlpha().png().toBuffer();
+  const postTransformMeta = await sharp(workingBuf).metadata();
+  const origW = postTransformMeta.width ?? 1;
+  const origH = postTransformMeta.height ?? 1;
+
   let curW = origW;
   let curH = origH;
   let detectedBbox: DetectedArtworkBbox = {
@@ -105,8 +125,32 @@ async function normalizeRasterLogoOrIcon(
     trimmed: false,
   };
 
-  // 1. Apply manual crop margins if provided
-  if (settings.crop) {
+  // 2. Apply canonical visual crop rectangle (0..1 fractions relative to post-rotation/flip image)
+  if (settings.cropRect) {
+    const left = Math.min(origW - 8, Math.max(0, Math.round(origW * settings.cropRect.x)));
+    const top = Math.min(origH - 8, Math.max(0, Math.round(origH * settings.cropRect.y)));
+    const cropW = Math.min(origW - left, Math.max(8, Math.round(origW * settings.cropRect.width)));
+    const cropH = Math.min(origH - top, Math.max(8, Math.round(origH * settings.cropRect.height)));
+
+    if (left + cropW <= origW && top + cropH <= origH) {
+      workingBuf = await sharp(workingBuf)
+        .extract({ left, top, width: cropW, height: cropH })
+        .png()
+        .toBuffer();
+      curW = cropW;
+      curH = cropH;
+      detectedBbox = {
+        left,
+        top,
+        width: cropW,
+        height: cropH,
+        originalWidth: origW,
+        originalHeight: origH,
+        trimmed: true,
+      };
+    }
+  } else if (settings.crop) {
+    // Legacy percentage margin crop fallback
     const left = Math.round(origW * settings.crop.left);
     const top = Math.round(origH * settings.crop.top);
     const right = Math.round(origW * settings.crop.right);
@@ -131,8 +175,8 @@ async function normalizeRasterLogoOrIcon(
         trimmed: true,
       };
     }
-  } else if (settings.autoTrim) {
-    // 2. Conservative automatic outer whitespace trimming
+  } else if (settings.autoTrim && settings.mode !== 'photo') {
+    // 3. Conservative automatic outer whitespace trimming (Mode B logos/icons only)
     const cornerInfo = await inspectCornerBackground(workingBuf);
     if (cornerInfo.mode !== 'none' && cornerInfo.bg) {
       try {
@@ -150,7 +194,6 @@ async function normalizeRasterLogoOrIcon(
         const savedMargin =
           origW - trimW >= Math.max(4, origW * 0.04) || origH - trimH >= Math.max(4, origH * 0.04);
 
-        // Only accept trim if meaningful whitespace was removed and artwork wasn't collapsed
         if (trimW >= 8 && trimH >= 8 && areaRatio >= 0.015 && savedMargin) {
           const pad = Math.min(12, Math.max(2, Math.round(Math.max(trimW, trimH) * 0.03)));
           workingBuf = await sharp(trimmed.data)
@@ -177,15 +220,19 @@ async function normalizeRasterLogoOrIcon(
           };
         }
       } catch {
-        // If trim fails (e.g. uniform single-color canvas), retain original safely
+        // Retain original safely
       }
     }
   }
 
-  // 3. Resize down only if exceeding MAX_NORMALIZED_DIMENSION (never upscale low-res logos!)
-  let finalPipeline = sharp(workingBuf).resize({
-    width: MAX_NORMALIZED_DIMENSION,
-    height: MAX_NORMALIZED_DIMENSION,
+  // 4. Context-aware resize (never upscale) & compression preserving alpha transparency
+  const maxDim =
+    settings.mode === 'photo' ? MAX_NORMALIZED_PHOTO_DIMENSION : MAX_NORMALIZED_LOGO_DIMENSION;
+  const webpQuality = settings.mode === 'photo' ? 88 : 92;
+
+  const finalPipeline = sharp(workingBuf).resize({
+    width: maxDim,
+    height: maxDim,
     fit: 'inside',
     withoutEnlargement: true,
   });
@@ -194,7 +241,7 @@ async function normalizeRasterLogoOrIcon(
   let mime: AllowedUploadMime;
   let extension: string;
   if (outputFormat === 'webp') {
-    outBuffer = await finalPipeline.webp({ quality: 92, alphaQuality: 100 }).toBuffer();
+    outBuffer = await finalPipeline.webp({ quality: webpQuality, alphaQuality: 100 }).toBuffer();
     mime = 'image/webp';
     extension = 'webp';
   } else {

@@ -1,0 +1,1070 @@
+---
+import AdminIcon from './AdminIcon.astro';
+---
+
+<dialog id="cms-image-editor" class="adm-dialog img-ed-dialog" aria-labelledby="img-ed-title">
+  <div class="adm-dialog__head">
+    <div style="min-width:0;">
+      <h2 id="img-ed-title" class="admin-panel__title">Visual Image Editor</h2>
+      <p id="img-ed-subtitle" class="admin-panel__sub">
+        Non-destructive editing — original file stays untouched in private storage.
+      </p>
+    </div>
+    <div style="display:flex;align-items:center;gap:0.5rem;">
+      <span id="img-ed-scope-badge" class="adm-status adm-status--review">Reusable asset</span>
+      <button type="button" class="admin-icon-btn" id="img-ed-close" aria-label="Close image editor">
+        <AdminIcon name="close" size={18} />
+      </button>
+    </div>
+  </div>
+
+  <div class="adm-dialog__body img-ed-body">
+    <div id="img-ed-feedback" class="adm-alert" role="status" aria-live="polite" hidden></div>
+
+    <div class="img-ed-workspace">
+      {/* Left: Interactive Visual Crop & Transform Canvas */}
+      <div class="img-ed-stage-col">
+        <div class="img-ed-toolbar" role="toolbar" aria-label="Image transform tools">
+          <div class="img-ed-toolgroup">
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-rot-ccw" title="Rotate 90° counterclockwise" aria-label="Rotate 90 degrees counterclockwise">↺ 90°</button>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-rot-cw" title="Rotate 90° clockwise" aria-label="Rotate 90 degrees clockwise">↻ 90°</button>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-flip-x" title="Flip horizontal" aria-label="Flip horizontal">⇄ Flip H</button>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-flip-y" title="Flip vertical" aria-label="Flip vertical">⇅ Flip V</button>
+          </div>
+          <div class="img-ed-toolgroup">
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-undo" disabled title="Undo">Undo</button>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-redo" disabled title="Redo">Redo</button>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-compare" aria-pressed="false" title="Compare original">Original</button>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-reset" title="Reset all edits">Reset</button>
+          </div>
+        </div>
+
+        <div class="img-ed-viewport" id="img-ed-viewport">
+          <div class="img-ed-canvas-wrap" id="img-ed-canvas-wrap">
+            <canvas id="img-ed-source-canvas" class="img-ed-source-canvas"></canvas>
+            <div
+              id="img-ed-crop-box"
+              class="img-ed-crop-box"
+              tabindex="0"
+              role="region"
+              aria-label="Crop selection area. Drag to move or use arrow keys to nudge."
+            >
+              <div class="img-ed-thirds" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+              </div>
+              <button type="button" class="img-ed-handle img-ed-handle--nw" data-handle="nw" aria-label="Resize top-left corner"></button>
+              <button type="button" class="img-ed-handle img-ed-handle--n" data-handle="n" aria-label="Resize top edge"></button>
+              <button type="button" class="img-ed-handle img-ed-handle--ne" data-handle="ne" aria-label="Resize top-right corner"></button>
+              <button type="button" class="img-ed-handle img-ed-handle--e" data-handle="e" aria-label="Resize right edge"></button>
+              <button type="button" class="img-ed-handle img-ed-handle--se" data-handle="se" aria-label="Resize bottom-right corner"></button>
+              <button type="button" class="img-ed-handle img-ed-handle--s" data-handle="s" aria-label="Resize bottom edge"></button>
+              <button type="button" class="img-ed-handle img-ed-handle--sw" data-handle="sw" aria-label="Resize bottom-left corner"></button>
+              <button type="button" class="img-ed-handle img-ed-handle--w" data-handle="w" aria-label="Resize left edge"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="img-ed-zoombar">
+          <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-zoom-out" aria-label="Zoom out">−</button>
+          <input type="range" id="img-ed-zoom" min="50" max="300" step="5" value="100" aria-label="Zoom level" style="flex:1;" />
+          <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" id="img-ed-zoom-in" aria-label="Zoom in">+</button>
+          <span id="img-ed-zoom-label" class="adm-mono" style="font-size:0.75rem;min-width:44px;text-align:right;">100%</span>
+          <span id="img-ed-dims" class="adm-hint adm-mono" style="margin-left:auto;">—</span>
+        </div>
+      </div>
+
+      {/* Right: Aspect Ratio Presets, Mode-Specific Controls & Live Contextual Preview */}
+      <aside class="img-ed-sidebar">
+        <div class="img-ed-panel">
+          <div class="img-ed-panel__label">Aspect ratio</div>
+          <div class="img-ed-ratios" id="img-ed-ratios" role="group" aria-label="Aspect ratio presets">
+            <button type="button" class="img-ed-chip is-active" data-ratio="original">Original</button>
+            <button type="button" class="img-ed-chip" data-ratio="free">Free</button>
+            <button type="button" class="img-ed-chip" data-ratio="1:1">1:1</button>
+            <button type="button" class="img-ed-chip" data-ratio="3:4">3:4</button>
+            <button type="button" class="img-ed-chip" data-ratio="4:5">4:5</button>
+            <button type="button" class="img-ed-chip" data-ratio="4:3">4:3</button>
+            <button type="button" class="img-ed-chip" data-ratio="3:2">3:2</button>
+            <button type="button" class="img-ed-chip" data-ratio="16:9">16:9</button>
+          </div>
+        </div>
+
+        {/* Mode B: Logo & Icon Normalization Controls */}
+        <div class="img-ed-panel" id="img-ed-logo-controls" hidden>
+          <div class="img-ed-panel__label">Logo &amp; icon normalization</div>
+          <label class="adm-checkbox-row" style="margin-bottom:0.5rem;">
+            <input type="checkbox" id="img-ed-autotrim" checked />
+            <span style="font-size:0.8125rem;">Auto-trim transparent / uniform outer margin</span>
+          </label>
+          <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+            <label for="img-ed-optical-scale" style="font-size:0.75rem;color:var(--color-text-muted);white-space:nowrap;">Optical scale</label>
+            <input type="range" id="img-ed-optical-scale" min="60" max="140" step="2" value="100" style="flex:1;" />
+            <span id="img-ed-optical-label" class="adm-mono" style="font-size:0.75rem;min-width:38px;text-align:right;">100%</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.5rem;">
+            <label for="img-ed-align-x" style="font-size:0.75rem;color:var(--color-text-muted);">Align</label>
+            <select id="img-ed-align-x" class="adm-select" style="min-height:30px;font-size:0.8125rem;">
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Live Contextual Preview */}
+        <div class="img-ed-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.5rem;">
+            <span class="img-ed-panel__label" style="margin:0;">Live preview</span>
+            <select id="img-ed-preview-ctx" class="adm-select" style="width:auto;min-height:28px;font-size:0.75rem;padding:0.15rem 0.5rem;" aria-label="Preview context">
+              <option value="card">Project cover / card</option>
+              <option value="hero">Homepage hero portrait</option>
+              <option value="experience">Experience institution logo</option>
+              <option value="skill">Technical skill icon</option>
+            </select>
+          </div>
+
+          <div class="img-ed-preview-stage" id="img-ed-preview-stage" data-ctx="card">
+            <canvas id="img-ed-preview-canvas" class="img-ed-preview-canvas"></canvas>
+            <div id="img-ed-preview-meta" class="img-ed-preview-meta" hidden></div>
+          </div>
+          <p class="adm-hint" style="margin:0.5rem 0 0;font-size:0.71875rem;">
+            Transparency preserved. Non-destructive derivative regenerated from original on save.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="adm-dialog__foot" style="justify-content:space-between;">
+    <span id="img-ed-footer-note" class="adm-hint">Drag corners or frame to crop directly.</span>
+    <div style="display:flex;gap:0.5rem;">
+      <button type="button" class="adm-btn adm-btn--secondary" id="img-ed-cancel">Cancel</button>
+      <button type="button" class="adm-btn adm-btn--primary" id="img-ed-apply">Apply changes</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { parseApiResponse } from '@/lib/admin/clientUpload';
+
+  interface CropRect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }
+
+  interface EditorState {
+    cropRect: CropRect;
+    rotation: 0 | 90 | 180 | 270;
+    flipX: boolean;
+    flipY: boolean;
+    zoom: number;
+    aspectPreset: string;
+    autoTrim: boolean;
+    opticalScale: number;
+    alignX: 'left' | 'center' | 'right';
+  }
+
+  interface OpenImageEditorOptions {
+    mode?: 'photo' | 'logo';
+    context?: 'card' | 'hero' | 'experience' | 'skill';
+    scopeLabel?: string;
+    localFile?: File;
+    asset?: {
+      id: string;
+      source_key: string;
+      display_name?: string | null;
+      category?: string;
+      kind?: string;
+      mime_type?: string;
+      version?: number;
+      preview_url?: string | null;
+      original_preview_url?: string | null;
+      appearance_settings?: Record<string, unknown> | null;
+    };
+    initialEditSpec?: Record<string, unknown> | null;
+    onApply?: (result: {
+      editSpec: Record<string, unknown>;
+      previewDataUrl: string;
+      asset?: Record<string, unknown>;
+    }) => void;
+  }
+
+  const RATIO_MAP: Record<string, number | null> = {
+    original: null,
+    free: null,
+    '1:1': 1,
+    '3:4': 3 / 4,
+    '4:5': 4 / 5,
+    '4:3': 4 / 3,
+    '3:2': 3 / 2,
+    '16:9': 16 / 9,
+  };
+
+  const dialog = document.getElementById('cms-image-editor') as HTMLDialogElement | null;
+  const titleEl = document.getElementById('img-ed-title');
+  const subtitleEl = document.getElementById('img-ed-subtitle');
+  const scopeBadge = document.getElementById('img-ed-scope-badge');
+  const feedbackEl = document.getElementById('img-ed-feedback');
+  const sourceCanvas = document.getElementById('img-ed-source-canvas') as HTMLCanvasElement | null;
+  const canvasWrap = document.getElementById('img-ed-canvas-wrap') as HTMLElement | null;
+  const cropBox = document.getElementById('img-ed-crop-box') as HTMLElement | null;
+  const previewCanvas = document.getElementById('img-ed-preview-canvas') as HTMLCanvasElement | null;
+  const previewStage = document.getElementById('img-ed-preview-stage') as HTMLElement | null;
+  const previewMeta = document.getElementById('img-ed-preview-meta') as HTMLElement | null;
+  const previewCtxSelect = document.getElementById('img-ed-preview-ctx') as HTMLSelectElement | null;
+  const dimsEl = document.getElementById('img-ed-dims');
+  const zoomInput = document.getElementById('img-ed-zoom') as HTMLInputElement | null;
+  const zoomLabel = document.getElementById('img-ed-zoom-label');
+  const logoControls = document.getElementById('img-ed-logo-controls');
+  const autoTrimInput = document.getElementById('img-ed-autotrim') as HTMLInputElement | null;
+  const opticalInput = document.getElementById('img-ed-optical-scale') as HTMLInputElement | null;
+  const opticalLabel = document.getElementById('img-ed-optical-label');
+  const alignXSelect = document.getElementById('img-ed-align-x') as HTMLSelectElement | null;
+  const undoBtn = document.getElementById('img-ed-undo') as HTMLButtonElement | null;
+  const redoBtn = document.getElementById('img-ed-redo') as HTMLButtonElement | null;
+  const compareBtn = document.getElementById('img-ed-compare') as HTMLButtonElement | null;
+  const applyBtn = document.getElementById('img-ed-apply') as HTMLButtonElement | null;
+
+  let activeOpts: OpenImageEditorOptions | null = null;
+  let loadedImg: HTMLImageElement | null = null;
+  let activeObjectUrl: string | null = null;
+  let showOriginal = false;
+  let history: EditorState[] = [];
+  let historyIndex = -1;
+
+  let state: EditorState = {
+    cropRect: { x: 0, y: 0, width: 1, height: 1 },
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    zoom: 1,
+    aspectPreset: 'original',
+    autoTrim: false,
+    opticalScale: 1,
+    alignX: 'left',
+  };
+
+  function cloneState(s: EditorState): EditorState {
+    return { ...s, cropRect: { ...s.cropRect } };
+  }
+
+  function pushHistory() {
+    history = history.slice(0, historyIndex + 1);
+    history.push(cloneState(state));
+    if (history.length > 40) history.shift();
+    historyIndex = history.length - 1;
+    syncHistoryButtons();
+  }
+
+  function syncHistoryButtons() {
+    if (undoBtn) undoBtn.disabled = historyIndex <= 0;
+    if (redoBtn) redoBtn.disabled = historyIndex >= history.length - 1;
+  }
+
+  function showEditorFeedback(msg: string, kind: 'error' | 'success' = 'error') {
+    if (!feedbackEl) return;
+    feedbackEl.textContent = msg;
+    feedbackEl.className = `adm-alert adm-alert--${kind}`;
+    feedbackEl.hidden = false;
+  }
+
+  function clearEditorFeedback() {
+    if (feedbackEl) feedbackEl.hidden = true;
+  }
+
+  function getTransformedDimensions(): { w: number; h: number } {
+    if (!loadedImg) return { w: 1, h: 1 };
+    const swapped = state.rotation === 90 || state.rotation === 270;
+    return {
+      w: swapped ? loadedImg.naturalHeight : loadedImg.naturalWidth,
+      h: swapped ? loadedImg.naturalWidth : loadedImg.naturalHeight,
+    };
+  }
+
+  function renderSourceCanvas() {
+    if (!sourceCanvas || !loadedImg || !canvasWrap) return;
+    const { w, h } = getTransformedDimensions();
+    // Fit nicely inside viewport at crisp DPR while keeping canvas lightweight
+    const maxStageW = Math.min(620, Math.max(280, (canvasWrap.parentElement?.clientWidth || 560) - 24));
+    const maxStageH = 420;
+    const fitScale = Math.min(maxStageW / w, maxStageH / h, 1) * state.zoom;
+    const dispW = Math.max(120, Math.round(w * fitScale));
+    const dispH = Math.max(80, Math.round(h * fitScale));
+
+    sourceCanvas.width = dispW;
+    sourceCanvas.height = dispH;
+    sourceCanvas.style.width = `${dispW}px`;
+    sourceCanvas.style.height = `${dispH}px`;
+
+    const ctx = sourceCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, dispW, dispH);
+    ctx.save();
+    ctx.translate(dispW / 2, dispH / 2);
+    ctx.rotate((state.rotation * Math.PI) / 180);
+    ctx.scale(state.flipX ? -1 : 1, state.flipY ? -1 : 1);
+    const drawW = state.rotation === 90 || state.rotation === 270 ? dispH : dispW;
+    const drawH = state.rotation === 90 || state.rotation === 270 ? dispW : dispH;
+    ctx.drawImage(loadedImg, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+
+    syncCropOverlay();
+    renderContextualPreview();
+  }
+
+  function syncCropOverlay() {
+    if (!cropBox || !sourceCanvas) return;
+    if (showOriginal) {
+      cropBox.style.display = 'none';
+      return;
+    }
+    cropBox.style.display = 'block';
+    const r = state.cropRect;
+    cropBox.style.left = `${r.x * 100}%`;
+    cropBox.style.top = `${r.y * 100}%`;
+    cropBox.style.width = `${r.width * 100}%`;
+    cropBox.style.height = `${r.height * 100}%`;
+
+    const { w, h } = getTransformedDimensions();
+    const outW = Math.max(1, Math.round(w * r.width));
+    const outH = Math.max(1, Math.round(h * r.height));
+    if (dimsEl) dimsEl.textContent = `${outW} × ${outH} px`;
+  }
+
+  function renderContextualPreview(): string {
+    if (!previewCanvas || !loadedImg || !previewStage) return '';
+    const { w, h } = getTransformedDimensions();
+    // Draw transformed full image onto an offscreen canvas first
+    const maxWork = 1000;
+    const scale = Math.min(1, maxWork / Math.max(w, h));
+    const tw = Math.max(1, Math.round(w * scale));
+    const th = Math.max(1, Math.round(h * scale));
+
+    const off = document.createElement('canvas');
+    off.width = tw;
+    off.height = th;
+    const octx = off.getContext('2d');
+    if (!octx) return '';
+    octx.translate(tw / 2, th / 2);
+    octx.rotate((state.rotation * Math.PI) / 180);
+    octx.scale(state.flipX ? -1 : 1, state.flipY ? -1 : 1);
+    const dw = state.rotation === 90 || state.rotation === 270 ? th : tw;
+    const dh = state.rotation === 90 || state.rotation === 270 ? tw : th;
+    octx.drawImage(loadedImg, -dw / 2, -dh / 2, dw, dh);
+
+    const r = showOriginal ? { x: 0, y: 0, width: 1, height: 1 } : state.cropRect;
+    const sx = Math.round(r.x * tw);
+    const sy = Math.round(r.y * th);
+    const sw = Math.max(1, Math.round(r.width * tw));
+    const sh = Math.max(1, Math.round(r.height * th));
+
+    previewCanvas.width = sw;
+    previewCanvas.height = sh;
+    const pctx = previewCanvas.getContext('2d');
+    if (!pctx) return '';
+    pctx.clearRect(0, 0, sw, sh);
+    pctx.drawImage(off, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    const ctxMode = previewCtxSelect?.value || 'card';
+    previewStage.dataset.ctx = ctxMode;
+    if (previewMeta) {
+      if (ctxMode === 'experience') {
+        previewMeta.hidden = false;
+        previewMeta.innerHTML = '<strong>Organization preview</strong><span>Software Engineer · Present</span>';
+      } else if (ctxMode === 'skill') {
+        previewMeta.hidden = false;
+        previewMeta.innerHTML = '<strong>Technology</strong>';
+      } else {
+        previewMeta.hidden = true;
+      }
+    }
+
+    try {
+      return previewCanvas.toDataURL('image/png');
+    } catch {
+      return '';
+    }
+  }
+
+  function applyAspectRatio(preset: string) {
+    state.aspectPreset = preset;
+    document.querySelectorAll('#img-ed-ratios .img-ed-chip').forEach((btn) => {
+      btn.classList.toggle('is-active', (btn as HTMLElement).dataset.ratio === preset);
+    });
+
+    if (preset === 'original') {
+      state.cropRect = { x: 0, y: 0, width: 1, height: 1 };
+      pushHistory();
+      syncCropOverlay();
+      renderContextualPreview();
+      return;
+    }
+
+    const ratio = RATIO_MAP[preset];
+    if (!ratio) return; // 'free' keeps current crop box
+
+    const { w, h } = getTransformedDimensions();
+    const imgAspect = w / h;
+    // Target normalized width/height ratio: (normW * w) / (normH * h) = ratio => normW / normH = ratio / imgAspect
+    const normRatio = ratio / imgAspect;
+    const cx = state.cropRect.x + state.cropRect.width / 2;
+    const cy = state.cropRect.y + state.cropRect.height / 2;
+
+    let nw = state.cropRect.width;
+    let nh = nw / normRatio;
+    if (nh > 1) {
+      nh = 1;
+      nw = nh * normRatio;
+    }
+    if (nw > 1) {
+      nw = 1;
+      nh = nw / normRatio;
+    }
+    const nx = Math.min(1 - nw, Math.max(0, cx - nw / 2));
+    const ny = Math.min(1 - nh, Math.max(0, cy - nh / 2));
+    state.cropRect = { x: nx, y: ny, width: nw, height: nh };
+    pushHistory();
+    syncCropOverlay();
+    renderContextualPreview();
+  }
+
+  // Direct pointer drag & resize on crop box
+  let dragMode: string | null = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragStartRect: CropRect = { x: 0, y: 0, width: 1, height: 1 };
+
+  cropBox?.addEventListener('pointerdown', (e) => {
+    const target = e.target as HTMLElement;
+    const handle = target.dataset.handle || 'move';
+    dragMode = handle;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragStartRect = { ...state.cropRect };
+    cropBox.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  cropBox?.addEventListener('pointermove', (e) => {
+    if (!dragMode || !sourceCanvas) return;
+    const bounds = sourceCanvas.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+    const dx = (e.clientX - dragStartX) / bounds.width;
+    const dy = (e.clientY - dragStartY) / bounds.height;
+    const minSize = 0.08;
+    const r = { ...dragStartRect };
+
+    if (dragMode === 'move') {
+      r.x = Math.min(1 - r.width, Math.max(0, dragStartRect.x + dx));
+      r.y = Math.min(1 - r.height, Math.max(0, dragStartRect.y + dy));
+    } else {
+      if (dragMode.includes('e')) {
+        r.width = Math.min(1 - r.x, Math.max(minSize, dragStartRect.width + dx));
+      }
+      if (dragMode.includes('s')) {
+        r.height = Math.min(1 - r.y, Math.max(minSize, dragStartRect.height + dy));
+      }
+      if (dragMode.includes('w')) {
+        const nextX = Math.min(dragStartRect.x + dragStartRect.width - minSize, Math.max(0, dragStartRect.x + dx));
+        r.width = dragStartRect.width + (dragStartRect.x - nextX);
+        r.x = nextX;
+      }
+      if (dragMode.includes('n')) {
+        const nextY = Math.min(dragStartRect.y + dragStartRect.height - minSize, Math.max(0, dragStartRect.y + dy));
+        r.height = dragStartRect.height + (dragStartRect.y - nextY);
+        r.y = nextY;
+      }
+
+      // Lock fixed aspect ratio if active
+      const ratio = RATIO_MAP[state.aspectPreset];
+      if (ratio) {
+        const { w, h } = getTransformedDimensions();
+        const normRatio = ratio / (w / h);
+        const targetH = r.width / normRatio;
+        if (r.y + targetH <= 1 && targetH >= minSize) {
+          r.height = targetH;
+        } else {
+          r.height = Math.min(1 - r.y, Math.max(minSize, r.height));
+          r.width = Math.min(1 - r.x, r.height * normRatio);
+        }
+      }
+    }
+
+    state.cropRect = r;
+    syncCropOverlay();
+    renderContextualPreview();
+  });
+
+  cropBox?.addEventListener('pointerup', (e) => {
+    if (!dragMode) return;
+    dragMode = null;
+    try {
+      cropBox.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore if not captured
+    }
+    pushHistory();
+  });
+
+  // Keyboard accessible nudging on crop box
+  cropBox?.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 0.05 : 0.01;
+    if (e.key === 'ArrowLeft') {
+      state.cropRect.x = Math.max(0, state.cropRect.x - step);
+    } else if (e.key === 'ArrowRight') {
+      state.cropRect.x = Math.min(1 - state.cropRect.width, state.cropRect.x + step);
+    } else if (e.key === 'ArrowUp') {
+      state.cropRect.y = Math.max(0, state.cropRect.y - step);
+    } else if (e.key === 'ArrowDown') {
+      state.cropRect.y = Math.min(1 - state.cropRect.height, state.cropRect.y + step);
+    } else {
+      return;
+    }
+    e.preventDefault();
+    pushHistory();
+    syncCropOverlay();
+    renderContextualPreview();
+  });
+
+  // Toolbar bindings
+  document.querySelectorAll('#img-ed-ratios .img-ed-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ratio = (btn as HTMLElement).dataset.ratio || 'free';
+      applyAspectRatio(ratio);
+    });
+  });
+
+  document.getElementById('img-ed-rot-ccw')?.addEventListener('click', () => {
+    state.rotation = (((state.rotation - 90) + 360) % 360) as 0 | 90 | 180 | 270;
+    state.cropRect = { x: 0, y: 0, width: 1, height: 1 };
+    pushHistory();
+    renderSourceCanvas();
+  });
+
+  document.getElementById('img-ed-rot-cw')?.addEventListener('click', () => {
+    state.rotation = ((state.rotation + 90) % 360) as 0 | 90 | 180 | 270;
+    state.cropRect = { x: 0, y: 0, width: 1, height: 1 };
+    pushHistory();
+    renderSourceCanvas();
+  });
+
+  document.getElementById('img-ed-flip-x')?.addEventListener('click', () => {
+    state.flipX = !state.flipX;
+    pushHistory();
+    renderSourceCanvas();
+  });
+
+  document.getElementById('img-ed-flip-y')?.addEventListener('click', () => {
+    state.flipY = !state.flipY;
+    pushHistory();
+    renderSourceCanvas();
+  });
+
+  function setZoom(pct: number) {
+    const clamped = Math.min(300, Math.max(50, Math.round(pct)));
+    state.zoom = clamped / 100;
+    if (zoomInput) zoomInput.value = String(clamped);
+    if (zoomLabel) zoomLabel.textContent = `${clamped}%`;
+    renderSourceCanvas();
+  }
+
+  zoomInput?.addEventListener('input', () => setZoom(Number(zoomInput.value)));
+  document.getElementById('img-ed-zoom-out')?.addEventListener('click', () => setZoom(state.zoom * 100 - 15));
+  document.getElementById('img-ed-zoom-in')?.addEventListener('click', () => setZoom(state.zoom * 100 + 15));
+
+  autoTrimInput?.addEventListener('change', () => {
+    state.autoTrim = autoTrimInput.checked;
+    pushHistory();
+  });
+  opticalInput?.addEventListener('input', () => {
+    state.opticalScale = Number(opticalInput.value) / 100;
+    if (opticalLabel) opticalLabel.textContent = `${opticalInput.value}%`;
+  });
+  alignXSelect?.addEventListener('change', () => {
+    state.alignX = alignXSelect.value as 'left' | 'center' | 'right';
+  });
+  previewCtxSelect?.addEventListener('change', () => renderContextualPreview());
+
+  compareBtn?.addEventListener('click', () => {
+    showOriginal = !showOriginal;
+    compareBtn.setAttribute('aria-pressed', String(showOriginal));
+    compareBtn.classList.toggle('is-active', showOriginal);
+    syncCropOverlay();
+    renderContextualPreview();
+  });
+
+  undoBtn?.addEventListener('click', () => {
+    if (historyIndex <= 0) return;
+    historyIndex -= 1;
+    state = cloneState(history[historyIndex]!);
+    syncControlsFromState();
+    syncHistoryButtons();
+    renderSourceCanvas();
+  });
+
+  redoBtn?.addEventListener('click', () => {
+    if (historyIndex >= history.length - 1) return;
+    historyIndex += 1;
+    state = cloneState(history[historyIndex]!);
+    syncControlsFromState();
+    syncHistoryButtons();
+    renderSourceCanvas();
+  });
+
+  document.getElementById('img-ed-reset')?.addEventListener('click', () => {
+    state.cropRect = { x: 0, y: 0, width: 1, height: 1 };
+    state.rotation = 0;
+    state.flipX = false;
+    state.flipY = false;
+    state.zoom = 1;
+    state.aspectPreset = 'original';
+    state.opticalScale = 1;
+    showOriginal = false;
+    compareBtn?.setAttribute('aria-pressed', 'false');
+    pushHistory();
+    syncControlsFromState();
+    renderSourceCanvas();
+  });
+
+  function syncControlsFromState() {
+    if (zoomInput) zoomInput.value = String(Math.round(state.zoom * 100));
+    if (zoomLabel) zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+    if (autoTrimInput) autoTrimInput.checked = state.autoTrim;
+    if (opticalInput) opticalInput.value = String(Math.round(state.opticalScale * 100));
+    if (opticalLabel) opticalLabel.textContent = `${Math.round(state.opticalScale * 100)}%`;
+    if (alignXSelect) alignXSelect.value = state.alignX;
+    document.querySelectorAll('#img-ed-ratios .img-ed-chip').forEach((btn) => {
+      btn.classList.toggle('is-active', (btn as HTMLElement).dataset.ratio === state.aspectPreset);
+    });
+  }
+
+  function closeEditor() {
+    if (activeObjectUrl) {
+      URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = null;
+    }
+    dialog?.close();
+  }
+
+  document.getElementById('img-ed-close')?.addEventListener('click', closeEditor);
+  document.getElementById('img-ed-cancel')?.addEventListener('click', closeEditor);
+
+  applyBtn?.addEventListener('click', async () => {
+    if (!activeOpts || !applyBtn) return;
+    clearEditorFeedback();
+
+    const mode = activeOpts.mode ?? 'photo';
+    const r = state.cropRect;
+    const isFullFrame = r.x < 0.002 && r.y < 0.002 && r.width > 0.996 && r.height > 0.996;
+    const editSpec: Record<string, unknown> = {
+      mode,
+      autoTrim: mode === 'logo' ? state.autoTrim : false,
+      opticalScale: state.opticalScale,
+      alignX: state.alignX,
+      alignY: 'center',
+      rotation: state.rotation,
+      flipX: state.flipX,
+      flipY: state.flipY,
+      zoom: state.zoom,
+      aspectPreset: state.aspectPreset,
+      cropRect: isFullFrame
+        ? null
+        : {
+            x: Math.round(r.x * 10000) / 10000,
+            y: Math.round(r.y * 10000) / 10000,
+            width: Math.round(r.width * 10000) / 10000,
+            height: Math.round(r.height * 10000) / 10000,
+          },
+      crop: null,
+    };
+
+    const previewDataUrl = renderContextualPreview();
+
+    // Local pre-upload mode: return editSpec directly to uploader without network call
+    if (activeOpts.localFile || !activeOpts.asset?.id) {
+      activeOpts.onApply?.({ editSpec, previewDataUrl });
+      closeEditor();
+      return;
+    }
+
+    // Existing CMS asset: persist non-destructive appearance & regenerate derivative on backend
+    applyBtn.disabled = true;
+    applyBtn.textContent = 'Processing...';
+    try {
+      const res = await fetch('/api/admin/media', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: activeOpts.asset.id,
+          action: 'appearance',
+          expectedVersion: activeOpts.asset.version,
+          ...editSpec,
+        }),
+      });
+      const parsed = await parseApiResponse<{ asset?: Record<string, unknown>; error?: string }>(res);
+      if (!parsed.ok || !parsed.data?.asset) {
+        showEditorFeedback(parsed.error || 'Failed to save image edits.');
+        return;
+      }
+      activeOpts.onApply?.({ editSpec, previewDataUrl, asset: parsed.data.asset });
+      (window as unknown as { showAdminToast?: (m: string) => void }).showAdminToast?.(
+        'Image edits saved non-destructively.'
+      );
+      closeEditor();
+    } catch (err) {
+      showEditorFeedback(err instanceof Error ? err.message : 'Network error while saving image edits.');
+    } finally {
+      applyBtn.disabled = false;
+      applyBtn.textContent = 'Apply changes';
+    }
+  });
+
+  (window as unknown as { openCmsImageEditor: (opts: OpenImageEditorOptions) => void }).openCmsImageEditor = (
+    opts
+  ) => {
+    if (!dialog) return;
+    clearEditorFeedback();
+    activeOpts = opts;
+    showOriginal = false;
+    compareBtn?.setAttribute('aria-pressed', 'false');
+
+    const isLogoMode =
+      opts.mode === 'logo' ||
+      opts.asset?.category === 'logos' ||
+      opts.asset?.category === 'icons' ||
+      ['institution_logo', 'company_logo', 'issuer_logo', 'brand_asset', 'tech_icon', 'functional_icon'].includes(
+        opts.asset?.kind || ''
+      );
+    activeOpts.mode = isLogoMode ? 'logo' : 'photo';
+
+    if (logoControls) logoControls.hidden = !isLogoMode;
+    if (scopeBadge) {
+      scopeBadge.textContent =
+        opts.scopeLabel || (opts.localFile ? 'Pre-upload edit' : 'Reusable asset default');
+    }
+    if (titleEl) {
+      titleEl.textContent = opts.localFile
+        ? `Edit before upload: ${opts.localFile.name}`
+        : `Edit image: ${opts.asset?.display_name || opts.asset?.source_key || 'Asset'}`;
+    }
+    if (subtitleEl) {
+      subtitleEl.textContent = isLogoMode
+        ? 'Logo & icon normalization mode — direct crop, rotation, auto-trim, and optical sizing.'
+        : 'Photo & screenshot mode — direct visual crop, zoom, rotation, and live contextual preview.';
+    }
+
+    if (previewCtxSelect) {
+      previewCtxSelect.value =
+        opts.context ||
+        (opts.asset?.kind === 'portrait'
+          ? 'hero'
+          : opts.asset?.kind === 'tech_icon' || opts.asset?.kind === 'functional_icon'
+            ? 'skill'
+            : isLogoMode
+              ? 'experience'
+              : 'card');
+    }
+
+    // Restore saved non-destructive state if present
+    const saved = (opts.initialEditSpec ?? opts.asset?.appearance_settings ?? {}) as Record<string, unknown>;
+    const savedRect = saved.cropRect as CropRect | undefined;
+    const savedRot = Number(saved.rotation);
+    state = {
+      cropRect:
+        savedRect && typeof savedRect.width === 'number' && typeof savedRect.height === 'number'
+          ? { x: savedRect.x, y: savedRect.y, width: savedRect.width, height: savedRect.height }
+          : { x: 0, y: 0, width: 1, height: 1 },
+      rotation: savedRot === 90 || savedRot === 180 || savedRot === 270 ? savedRot : 0,
+      flipX: Boolean(saved.flipX),
+      flipY: Boolean(saved.flipY),
+      zoom: typeof saved.zoom === 'number' && saved.zoom >= 0.5 ? saved.zoom : 1,
+      aspectPreset: typeof saved.aspectPreset === 'string' ? saved.aspectPreset : 'original',
+      autoTrim: saved.autoTrim !== undefined ? Boolean(saved.autoTrim) : isLogoMode,
+      opticalScale: typeof saved.opticalScale === 'number' ? saved.opticalScale : 1,
+      alignX:
+        saved.alignX === 'center' || saved.alignX === 'right' || saved.alignX === 'left'
+          ? saved.alignX
+          : opts.asset?.category === 'icons'
+            ? 'center'
+            : 'left',
+    };
+
+    history = [];
+    historyIndex = -1;
+    pushHistory();
+    syncControlsFromState();
+
+    // Load original image (prefer untouched original_preview_url over already-cropped preview_url!)
+    let srcUrl = '';
+    if (opts.localFile) {
+      if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = URL.createObjectURL(opts.localFile);
+      srcUrl = activeObjectUrl;
+    } else {
+      srcUrl = opts.asset?.original_preview_url || opts.asset?.preview_url || '';
+    }
+
+    dialog.showModal();
+
+    if (!srcUrl) {
+      showEditorFeedback('Original image preview is unavailable for this asset.');
+      return;
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      loadedImg = img;
+      renderSourceCanvas();
+    };
+    img.onerror = () => {
+      showEditorFeedback('Could not load image into the visual editor.');
+    };
+    img.src = srcUrl;
+  };
+</script>
+
+<style>
+  .img-ed-dialog {
+    width: min(1080px, calc(100vw - 1.5rem));
+    max-width: 1080px;
+  }
+
+  .img-ed-body {
+    padding: 1rem 1.25rem;
+  }
+
+  .img-ed-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.95fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .img-ed-stage-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .img-ed-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .img-ed-toolgroup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .img-ed-viewport {
+    position: relative;
+    min-height: 300px;
+    max-height: 460px;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    /* Checkerboard for transparent PNG/WebP portraits & logos */
+    background-color: #f3f4f6;
+    background-image:
+      linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+      linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+      linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  }
+
+  .img-ed-canvas-wrap {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .img-ed-source-canvas {
+    display: block;
+    max-width: none;
+  }
+
+  .img-ed-crop-box {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.54), inset 0 0 0 1px rgba(15, 23, 42, 0.35);
+    cursor: move;
+    touch-action: none;
+  }
+
+  .img-ed-crop-box:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .img-ed-thirds {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, transparent 33.3%, rgba(255, 255, 255, 0.4) 33.3%, rgba(255, 255, 255, 0.4) 33.6%, transparent 33.6%, transparent 66.6%, rgba(255, 255, 255, 0.4) 66.6%, rgba(255, 255, 255, 0.4) 66.9%, transparent 66.9%),
+      linear-gradient(to bottom, transparent 33.3%, rgba(255, 255, 255, 0.4) 33.3%, rgba(255, 255, 255, 0.4) 33.6%, transparent 33.6%, transparent 66.6%, rgba(255, 255, 255, 0.4) 66.6%, rgba(255, 255, 255, 0.4) 66.9%, transparent 66.9%);
+  }
+
+  .img-ed-handle {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: 2px solid #22396f;
+    background: #ffffff;
+    border-radius: 2px;
+    transform: translate(-50%, -50%);
+    touch-action: none;
+  }
+
+  .img-ed-handle--nw { top: 0; left: 0; cursor: nwse-resize; }
+  .img-ed-handle--n  { top: 0; left: 50%; cursor: ns-resize; }
+  .img-ed-handle--ne { top: 0; left: 100%; cursor: nesw-resize; }
+  .img-ed-handle--e  { top: 50%; left: 100%; cursor: ew-resize; }
+  .img-ed-handle--se { top: 100%; left: 100%; cursor: nwse-resize; }
+  .img-ed-handle--s  { top: 100%; left: 50%; cursor: ns-resize; }
+  .img-ed-handle--sw { top: 100%; left: 0; cursor: nesw-resize; }
+  .img-ed-handle--w  { top: 50%; left: 0; cursor: ew-resize; }
+
+  .img-ed-zoombar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .img-ed-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .img-ed-panel {
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: 0.75rem;
+    background: var(--color-surface);
+  }
+
+  .img-ed-panel__label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .img-ed-ratios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .img-ed-chip {
+    min-height: 32px;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid var(--color-border-strong);
+    background: #ffffff;
+    color: var(--color-text);
+    font-size: 0.75rem;
+    font-weight: 520;
+    cursor: pointer;
+  }
+
+  .img-ed-chip.is-active {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #ffffff;
+  }
+
+  .img-ed-preview-stage {
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: #ffffff;
+    padding: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 150px;
+    overflow: hidden;
+  }
+
+  .img-ed-preview-stage[data-ctx='hero'] {
+    background: radial-gradient(circle at 50% 85%, #dce6fa 0%, #faf9f6 65%);
+    min-height: 180px;
+  }
+
+  .img-ed-preview-stage[data-ctx='experience'] {
+    justify-content: flex-start;
+    gap: 0.75rem;
+    min-height: 76px;
+  }
+
+  .img-ed-preview-stage[data-ctx='experience'] .img-ed-preview-canvas {
+    max-width: 96px;
+    max-height: 40px;
+  }
+
+  .img-ed-preview-stage[data-ctx='skill'] {
+    justify-content: flex-start;
+    gap: 0.5rem;
+    min-height: 56px;
+  }
+
+  .img-ed-preview-stage[data-ctx='skill'] .img-ed-preview-canvas {
+    max-width: 24px;
+    max-height: 24px;
+  }
+
+  .img-ed-preview-canvas {
+    max-width: 100%;
+    max-height: 170px;
+    object-fit: contain;
+    display: block;
+    border-radius: 4px;
+  }
+
+  .img-ed-preview-meta {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+
+  .img-ed-preview-meta span {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+
+  @media (max-width: 899px) {
+    .img-ed-workspace {
+      grid-template-columns: 1fr;
+    }
+
+    .img-ed-viewport {
+      min-height: 240px;
+      max-height: 360px;
+    }
+  }
+</style>

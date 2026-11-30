@@ -24,12 +24,26 @@ export interface DetectedArtworkBbox {
   trimmed: boolean;
 }
 
+export interface AssetCropRect {
+  x: number;      // 0..1 fraction of post-rotation/flip image width
+  y: number;      // 0..1 fraction of post-rotation/flip image height
+  width: number;  // 0.05..1 fraction
+  height: number; // 0.05..1 fraction
+}
+
 export interface AssetAppearanceSettings {
   autoTrim?: boolean;
   opticalScale?: number; // 0.6..1.4
   alignX?: 'left' | 'center' | 'right';
   alignY?: 'top' | 'center' | 'bottom';
   crop?: AssetCropMargins | null;
+  cropRect?: AssetCropRect | null;
+  rotation?: 0 | 90 | 180 | 270;
+  flipX?: boolean;
+  flipY?: boolean;
+  zoom?: number; // 0.5..4
+  aspectPreset?: string | null;
+  mode?: 'photo' | 'logo';
   detectedBbox?: DetectedArtworkBbox | null;
 }
 
@@ -111,8 +125,11 @@ export function clampOpticalScale(raw: number | undefined | null): number {
 export function normalizeAppearanceSettings(
   raw: unknown,
   defaultAlignX: 'left' | 'center' | 'right' = 'left'
-): Required<Pick<AssetAppearanceSettings, 'autoTrim' | 'opticalScale' | 'alignX' | 'alignY'>> & {
+): Required<Pick<AssetAppearanceSettings, 'autoTrim' | 'opticalScale' | 'alignX' | 'alignY' | 'rotation' | 'flipX' | 'flipY' | 'zoom'>> & {
   crop: AssetCropMargins | null;
+  cropRect: AssetCropRect | null;
+  aspectPreset: string | null;
+  mode: 'photo' | 'logo' | undefined;
   detectedBbox: DetectedArtworkBbox | null;
 } {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -142,12 +159,45 @@ export function normalizeAppearanceSettings(
     }
   }
 
+  let cropRect: AssetCropRect | null = null;
+  if (obj.cropRect && typeof obj.cropRect === 'object') {
+    const r = obj.cropRect as Record<string, unknown>;
+    const x = Math.min(0.95, Math.max(0, Number(r.x) || 0));
+    const y = Math.min(0.95, Math.max(0, Number(r.y) || 0));
+    const width = Math.min(1 - x, Math.max(0.05, Number(r.width) || 1));
+    const height = Math.min(1 - y, Math.max(0.05, Number(r.height) || 1));
+    if (width > 0.04 && height > 0.04 && (x > 0.001 || y > 0.001 || width < 0.999 || height < 0.999)) {
+      cropRect = {
+        x: Math.round(x * 10000) / 10000,
+        y: Math.round(y * 10000) / 10000,
+        width: Math.round(width * 10000) / 10000,
+        height: Math.round(height * 10000) / 10000,
+      };
+    }
+  }
+
+  const rawRot = Number(obj.rotation);
+  const rotation: 0 | 90 | 180 | 270 =
+    rawRot === 90 || rawRot === 180 || rawRot === 270 ? rawRot : 0;
+  const rawZoom = Number(obj.zoom);
+  const zoom =
+    Number.isFinite(rawZoom) && rawZoom > 0
+      ? Math.min(4, Math.max(0.5, Math.round(rawZoom * 100) / 100))
+      : 1;
+
   return {
     autoTrim: obj.autoTrim === undefined ? true : Boolean(obj.autoTrim),
     opticalScale: clampOpticalScale(typeof obj.opticalScale === 'number' ? obj.opticalScale : 1),
     alignX,
     alignY,
     crop,
+    cropRect,
+    rotation,
+    flipX: Boolean(obj.flipX),
+    flipY: Boolean(obj.flipY),
+    zoom,
+    aspectPreset: typeof obj.aspectPreset === 'string' && obj.aspectPreset.trim() ? obj.aspectPreset.trim() : null,
+    mode: obj.mode === 'photo' || obj.mode === 'logo' ? obj.mode : undefined,
     detectedBbox:
       obj.detectedBbox && typeof obj.detectedBbox === 'object'
         ? (obj.detectedBbox as DetectedArtworkBbox)
