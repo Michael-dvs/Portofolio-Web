@@ -120,6 +120,7 @@ const isShowcaseActive =
       >
         <span class="mobile-menu-btn__label" data-mobile-label>Menu</span>
         <svg
+          class="mobile-menu-btn__icon mobile-menu-btn__icon--open"
           width="18"
           height="18"
           viewBox="0 0 18 18"
@@ -130,6 +131,21 @@ const isShowcaseActive =
             d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5"
             stroke="currentColor"
             stroke-width="1.7"
+            stroke-linecap="round"
+          />
+        </svg>
+        <svg
+          class="mobile-menu-btn__icon mobile-menu-btn__icon--close"
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M4.25 4.25L13.75 13.75M13.75 4.25L4.25 13.75"
+            stroke="currentColor"
+            stroke-width="1.75"
             stroke-linecap="round"
           />
         </svg>
@@ -260,14 +276,24 @@ const isShowcaseActive =
       if (mobileLabel) {
         mobileLabel.textContent = open ? 'Close' : 'Menu';
       }
-      mobilePanel.hidden = !open;
+      header?.classList.toggle('is-mobile-open', open);
+      if (open) {
+        mobilePanel.hidden = false;
+        requestAnimationFrame(() => {
+          mobilePanel.classList.add('is-open');
+        });
+      } else {
+        mobilePanel.classList.remove('is-open');
+        mobilePanel.hidden = true;
+      }
       if (!open && returnFocus) {
         mobileTrigger.focus();
       }
     };
 
     if (mobileTrigger && mobilePanel) {
-      mobileTrigger.addEventListener('click', () => {
+      mobileTrigger.addEventListener('click', (event) => {
+        event.stopPropagation();
         const isOpen = mobileTrigger.getAttribute('aria-expanded') === 'true';
         setMobileOpen(!isOpen);
       });
@@ -276,12 +302,30 @@ const isShowcaseActive =
         el.addEventListener('click', () => setMobileOpen(false));
       });
 
+      document.addEventListener('click', (event) => {
+        if (
+          mobileTrigger.getAttribute('aria-expanded') === 'true' &&
+          header &&
+          !header.contains(event.target as Node)
+        ) {
+          setMobileOpen(false);
+        }
+      });
+
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && mobileTrigger.getAttribute('aria-expanded') === 'true') {
           event.preventDefault();
           setMobileOpen(false, true);
         }
       });
+
+      const desktopMq = window.matchMedia('(min-width: 768px)');
+      const handleViewportChange = (e: MediaQueryListEvent | MediaQueryList): void => {
+        if (e.matches && mobileTrigger.getAttribute('aria-expanded') === 'true') {
+          setMobileOpen(false);
+        }
+      };
+      desktopMq.addEventListener('change', handleViewportChange);
     }
   }
 
@@ -307,6 +351,16 @@ const isShowcaseActive =
     backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-header));
     border-bottom-color: var(--glass-border);
     box-shadow: var(--glass-highlight), var(--glass-shadow-header);
+  }
+
+  /* When mobile dropdown is open, force a 100% opaque header surface with zero backdrop blur seam */
+  .site-header.is-mobile-open,
+  .site-header.is-mobile-open.is-scrolled {
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom-color: var(--color-border-subtle);
+    box-shadow: none;
   }
 
   .site-header__inner {
@@ -455,39 +509,68 @@ const isShowcaseActive =
   .mobile-menu-btn {
     display: none;
     align-items: center;
+    justify-content: center;
     gap: var(--space-2);
     min-height: 44px;
+    min-width: 44px;
     padding: 0.5rem 0.75rem;
-    background-color: var(--color-bg);
+    background-color: #ffffff;
     color: var(--color-text);
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-control);
     font-size: var(--text-meta);
-    font-weight: 500;
+    font-weight: 540;
     cursor: pointer;
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard);
   }
 
-  .mobile-menu-btn:hover {
+  .mobile-menu-btn:hover,
+  .mobile-menu-btn[aria-expanded='true'] {
     border-color: var(--color-accent);
     color: var(--color-accent);
   }
 
+  .mobile-menu-btn__icon--close {
+    display: none;
+  }
+
+  .mobile-menu-btn[aria-expanded='true'] .mobile-menu-btn__icon--open {
+    display: none;
+  }
+
+  .mobile-menu-btn[aria-expanded='true'] .mobile-menu-btn__icon--close {
+    display: block;
+  }
+
+  /* Fully opaque white mobile dropdown — zero glassmorphism, zero bleed-through */
   .mobile-nav {
     position: absolute;
     top: 100%;
     left: 0;
     right: 0;
-    z-index: 110;
-    background-color: var(--glass-bg-overlay);
-    -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-overlay));
-    backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur-overlay));
-    border-top: 1px solid var(--glass-border);
-    border-bottom: 1px solid var(--glass-border);
-    box-shadow: var(--glass-highlight), var(--glass-shadow-overlay);
+    z-index: 120;
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-top: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: 0 12px 24px rgba(17, 24, 39, 0.08);
+    max-height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateY(-6px);
+    transition: transform 180ms var(--ease-standard);
+  }
+
+  .mobile-nav.is-open {
+    transform: translateY(0);
   }
 
   .mobile-nav__inner {
-    padding-block: var(--space-3) var(--space-5);
+    padding-block: var(--space-2) var(--space-5);
   }
 
   .mobile-nav__list {
@@ -498,13 +581,14 @@ const isShowcaseActive =
   .mobile-nav__link {
     display: flex;
     align-items: center;
-    min-height: 44px;
-    padding: 0.5rem 0.25rem;
+    min-height: 48px;
+    padding: 0.625rem 0;
     font-size: 1rem;
     font-weight: 500;
     color: var(--color-text);
     text-decoration: none;
     border-bottom: 1px solid var(--color-border-subtle);
+    transition: color var(--duration-fast) var(--ease-standard);
   }
 
   .mobile-nav__list li:last-child .mobile-nav__link {
@@ -512,13 +596,30 @@ const isShowcaseActive =
   }
 
   .mobile-nav__link:hover,
+  .mobile-nav__link:active,
   .mobile-nav__link.is-current {
     color: var(--color-accent);
+  }
+
+  .mobile-nav__link.is-current {
     font-weight: 600;
   }
 
   .mobile-nav__cta {
     margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .mobile-nav__cta .btn-primary {
+    width: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-nav {
+      transition: none;
+      transform: none;
+    }
   }
 
   @media (max-width: 767px) {
@@ -535,16 +636,14 @@ const isShowcaseActive =
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .site-header.is-scrolled,
-    .disclosure-panel,
-    .mobile-nav {
+    .disclosure-panel {
       background-color: var(--glass-bg-fallback);
     }
   }
 
   @media (prefers-reduced-transparency: reduce) {
     .site-header.is-scrolled,
-    .disclosure-panel,
-    .mobile-nav {
+    .disclosure-panel {
       background-color: var(--color-bg);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;

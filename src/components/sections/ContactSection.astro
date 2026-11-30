@@ -43,8 +43,8 @@ const contactHeading = refineSectionHeading(profile.contact.heading);
         <a href={`mailto:${profile.contact.email}`} class="contact-email">
           {profile.contact.email}
         </a>
-        <span aria-hidden="true"> · </span>
-        <span>{profile.contact.location}</span>
+        <span class="contact-direct__sep" aria-hidden="true"> · </span>
+        <span class="contact-location">{profile.contact.location}</span>
       </p>
 
       <ul class="contact-links" aria-label="External profiles">
@@ -104,14 +104,20 @@ const contactHeading = refineSectionHeading(profile.contact.heading);
   }
 
   .contact-direct {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.45rem;
     font-size: var(--text-meta);
     color: var(--color-text-muted);
+    line-height: 1.5;
   }
 
   .contact-email {
     color: var(--color-text);
     font-weight: 520;
     text-decoration: none;
+    overflow-wrap: anywhere;
   }
 
   .contact-email:hover {
@@ -157,6 +163,15 @@ const contactHeading = refineSectionHeading(profile.contact.heading);
     .contact-actions .btn-primary,
     .contact-actions .btn-secondary {
       width: 100%;
+    }
+
+    .contact-direct {
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .contact-direct__sep {
+      display: none;
     }
   }
 </style>

@@ -1,4 +1,5 @@
 ---
+import Icon from '@/components/shared/Icon.astro';
 import type { Profile } from '@/lib/content/schema';
 
 interface Props {
@@ -10,10 +11,19 @@ interface Props {
 
 const { wordmark, fullName, socialLinks, publicCvUrl } = Astro.props;
 const currentYear = new Date().getFullYear();
+
+const mobileNavLinks = [
+  { label: 'Home', href: '/' },
+  { label: 'Projects', href: '/projects' },
+  { label: 'Innovation', href: '/innovation' },
+  { label: 'Credentials', href: '/credentials' },
+  { label: 'Contact', href: '/#contact' },
+];
 ---
 
 <footer class="site-footer">
-  <div class="container site-footer__inner">
+  {/* Preserved approved desktop footer (>= 768px) */}
+  <div class="container site-footer__inner site-footer__desktop">
     <div class="site-footer__identity">
       <a href="/" class="footer-wordmark">{wordmark}</a>
       <p class="footer-copy">© {currentYear} {fullName}</p>
@@ -50,6 +60,94 @@ const currentYear = new Date().getFullYear();
       }
       <a href="#top" class="footer-link footer-link--top">Top ↑</a>
     </nav>
+  </div>
+
+  {/* Intentional mobile footer composition (< 768px) */}
+  <div class="container site-footer__mobile">
+    <div class="footer-mobile__brand">
+      <a href="/" class="footer-wordmark">{wordmark}</a>
+    </div>
+
+    <div class="footer-mobile__columns">
+      <nav class="footer-mobile__col" aria-label="Footer navigation">
+        <h2 class="footer-mobile__heading">Navigation</h2>
+        <ul class="footer-mobile__list">
+          {
+            mobileNavLinks.map((item) => (
+              <li>
+                <a href={item.href} class="footer-mobile__link">
+                  {item.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <div class="footer-mobile__col" aria-label="Social and contact links">
+        <h2 class="footer-mobile__heading">Connect</h2>
+        <ul class="footer-mobile__list">
+          {
+            socialLinks.map((link) => {
+              const isExternal = link.url.startsWith('https://');
+              return (
+                <li>
+                  <a
+                    href={link.url}
+                    class="footer-mobile__link footer-mobile__link--social"
+                    target={isExternal ? '_blank' : undefined}
+                    rel={isExternal ? 'noopener noreferrer' : undefined}
+                  >
+                    <span class="footer-mobile__icon" aria-hidden="true">
+                      {link.platform === 'linkedin' && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z" />
+                        </svg>
+                      )}
+                      {link.platform === 'github' && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                        </svg>
+                      )}
+                      {link.platform === 'email' && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                          <rect width="20" height="16" x="2" y="4" rx="2" />
+                          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                        </svg>
+                      )}
+                      {link.platform === 'huggingface' && <Icon name="huggingface" size={16} />}
+                    </span>
+                    <span>{link.label}</span>
+                    {isExternal && <span class="sr-only"> (opens in new tab)</span>}
+                  </a>
+                </li>
+              );
+            })
+          }
+          {
+            publicCvUrl && (
+              <li>
+                <a
+                  href={publicCvUrl}
+                  download="Michael-Aristyo-Rahadiyan-CV.pdf"
+                  class="footer-mobile__link"
+                >
+                  Download CV
+                </a>
+              </li>
+            )
+          }
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-mobile__bottom">
+      <p class="footer-copy footer-mobile__copy">© {currentYear} {fullName}</p>
+      <a href="#top" class="footer-mobile__top" aria-label="Back to top">
+        <span>Top</span>
+        <span aria-hidden="true">↑</span>
+      </a>
+    </div>
   </div>
 </footer>
 
@@ -94,6 +192,7 @@ const currentYear = new Date().getFullYear();
   .footer-copy {
     font-size: var(--text-caption);
     color: var(--color-text-muted);
+    line-height: 1.5;
   }
 
   .site-footer__links {
@@ -123,5 +222,125 @@ const currentYear = new Date().getFullYear();
 
   .footer-link--top {
     color: var(--color-text-muted);
+  }
+
+  /* Mobile-only footer composition */
+  .site-footer__mobile {
+    display: none;
+  }
+
+  @media (max-width: 767px) {
+    .site-footer {
+      padding-top: var(--space-8);
+      padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+    }
+
+    .site-footer__desktop {
+      display: none;
+    }
+
+    .site-footer__mobile {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+    }
+
+    .footer-mobile__brand .footer-wordmark {
+      min-height: 36px;
+      font-size: 1.0625rem;
+    }
+
+    .footer-mobile__columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-6);
+      align-items: start;
+    }
+
+    .footer-mobile__col {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
+    .footer-mobile__heading {
+      font-size: var(--text-caption);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--color-text-muted);
+      margin: 0;
+    }
+
+    .footer-mobile__list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .footer-mobile__link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 44px;
+      font-size: var(--text-meta);
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      text-decoration: none;
+      transition: color var(--duration-fast) var(--ease-standard);
+    }
+
+    .footer-mobile__link:hover,
+    .footer-mobile__link:active {
+      color: var(--color-accent);
+    }
+
+    .footer-mobile__icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: var(--color-text-muted);
+    }
+
+    .footer-mobile__link:hover .footer-mobile__icon,
+    .footer-mobile__link:active .footer-mobile__icon {
+      color: var(--color-accent);
+    }
+
+    .footer-mobile__bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--color-border-subtle);
+    }
+
+    .footer-mobile__copy {
+      margin: 0;
+      min-width: 0;
+    }
+
+    .footer-mobile__top {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.25rem;
+      min-height: 44px;
+      min-width: 44px;
+      flex-shrink: 0;
+      font-size: var(--text-meta);
+      font-weight: 520;
+      color: var(--color-text-muted);
+      text-decoration: none;
+      transition: color var(--duration-fast) var(--ease-standard);
+    }
+
+    .footer-mobile__top:hover,
+    .footer-mobile__top:active {
+      color: var(--color-accent);
+    }
   }
 </style>
