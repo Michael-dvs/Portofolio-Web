@@ -453,6 +453,24 @@ export const OtpVerifySchema = z.object({
   next: z.string().optional(),
 });
 
+export const AssetAppearancePayloadSchema = z.object({
+  autoTrim: z.boolean().default(true),
+  opticalScale: z.number().min(0.6).max(1.4).default(1),
+  alignX: z.enum(['left', 'center', 'right']).default('left'),
+  alignY: z.enum(['top', 'center', 'bottom']).default('center'),
+  crop: z
+    .object({
+      top: z.number().min(0).max(0.45),
+      right: z.number().min(0).max(0.45),
+      bottom: z.number().min(0).max(0.45),
+      left: z.number().min(0).max(0.45),
+    })
+    .refine((c) => c.top + c.bottom < 0.85 && c.left + c.right < 0.85, 'Crop margins are too large.')
+    .nullable()
+    .optional(),
+  expectedVersion: z.number().int().positive().optional(),
+});
+
 export const AssetUpdateSchema = z.object({
   displayName: SafeOptionalText(120),
   altText: SafeText(300),

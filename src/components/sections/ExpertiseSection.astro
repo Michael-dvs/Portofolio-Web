@@ -1,5 +1,6 @@
 ---
 import TechIcon from '@/components/shared/TechIcon.astro';
+import NormalizedAsset from '@/components/shared/NormalizedAsset.astro';
 import type { TechIconKey } from '@/lib/ui/icons';
 import type { ExpertiseGroup, Project, RegistryAsset } from '@/lib/content/schema';
 import { isBuiltInTechIcon, resolveRegistryAssetByRef } from '@/lib/content/assetRegistry';
@@ -48,7 +49,15 @@ function getSkillIconKey(label: string): TechIconKey {
 
 type ResolvedSkillIcon =
   | { kind: 'builtin'; key: TechIconKey }
-  | { kind: 'custom'; url: string; alt: string }
+  | {
+      kind: 'custom';
+      url: string;
+      alt: string;
+      width: number | null;
+      height: number | null;
+      mimeType: string;
+      appearance?: RegistryAsset['appearanceSettings'];
+    }
   | { kind: 'none' };
 
 function resolveSkillIcon(label: string, explicitRef?: string): ResolvedSkillIcon {
@@ -59,7 +68,15 @@ function resolveSkillIcon(label: string, explicitRef?: string): ResolvedSkillIco
   if (ref) {
     const custom = resolveRegistryAssetByRef(ref, registryAssets);
     if (custom && custom.publicUrl) {
-      return { kind: 'custom', url: custom.publicUrl, alt: '' };
+      return {
+        kind: 'custom',
+        url: custom.publicUrl,
+        alt: '',
+        width: custom.normalizedWidth ?? custom.width,
+        height: custom.normalizedHeight ?? custom.height,
+        mimeType: custom.mimeType,
+        appearance: custom.appearanceSettings,
+      };
     }
     if (isBuiltInTechIcon(ref)) {
       return { kind: 'builtin', key: ref };
@@ -101,15 +118,16 @@ const enrichedGroups = groups.map((group) => ({
                     <TechIcon tech={item.icon.key} size={24} class="tech-item__icon" />
                   )}
                   {item.icon.kind === 'custom' && (
-                    <img
+                    <NormalizedAsset
                       src={item.icon.url}
                       alt=""
-                      width={24}
-                      height={24}
+                      context="skill"
+                      width={item.icon.width}
+                      height={item.icon.height}
+                      mimeType={item.icon.mimeType}
+                      appearance={item.icon.appearance}
+                      decorative={true}
                       class="tech-item__icon tech-item__custom-img"
-                      loading="lazy"
-                      decoding="async"
-                      aria-hidden="true"
                     />
                   )}
                   <span class="tech-item__name">{item.label}</span>

@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '@/lib/supabase/database.types';
+import type { Database, Json } from '@/lib/supabase/database.types';
 import { buildStoragePublicUrl } from '@/lib/supabase/server';
 import { getLocalImageAsset } from '@/lib/assets/localAssets';
+import {
+  type AssetAppearanceSettings,
+  normalizeAppearanceSettings,
+} from '@/lib/content/opticalSizing';
+import { normalizeLogoOrIconAsset, type NormalizedAssetOutput } from './assetNormalization';
 import {
   buildVersionedObjectPath,
   optimizeForPublicDelivery,
@@ -16,6 +21,7 @@ import {
   type AdminAssetRecord,
 } from './testStore';
 import {
+  AssetAppearancePayloadSchema,
   AssetLinkPayloadSchema,
   AssetLinkReorderSchema,
   AssetUpdateSchema,
@@ -226,25 +232,44 @@ export async function listMediaAssets(
     }
 
     let previewUrl: string | null = null;
+    let originalPreviewUrl: string | null = null;
     if (ctx.admin.isTestMode) {
-      const blob = getTestStore().blobData.get(asset.id);
-      if (blob) {
-        previewUrl = blob.dataUri;
+      const store = getTestStore();
+      const origBlob = store.blobData.get(asset.id);
+      const normBlob = store.normalizedBlobData.get(asset.id);
+      if (origBlob) {
+        originalPreviewUrl = origBlob.dataUri;
+        previewUrl = normBlob?.dataUri ?? origBlob.dataUri;
       } else {
         const local = getLocalImageAsset(asset.source_key);
         previewUrl = local?.src ?? buildStoragePublicUrl(asset.public_bucket ?? asset.bucket, asset.public_object_path ?? asset.object_path);
+        originalPreviewUrl = previewUrl;
       }
     } else if (asset.storage_visibility === 'private') {
       const supabase = requireSupabase(ctx);
-      const { data: signed } = await supabase.storage
-        .from(asset.bucket)
-        .createSignedUrl(asset.object_path, 300);
-      previewUrl = signed?.signedUrl ?? null;
+      const normPath = asset.normalized_object_path || asset.object_path;
+      const [normSigned, origSigned] = await Promise.all([
+        supabase.storage.from(asset.bucket).createSignedUrl(normPath, 300),
+        normPath !== asset.object_path
+          ? supabase.storage.from(asset.bucket).createSignedUrl(asset.object_path, 300)
+          : Promise.resolve({ data: null }),
+      ]);
+      previewUrl = normSigned.data?.signedUrl ?? null;
+      originalPreviewUrl = origSigned.data?.signedUrl ?? previewUrl;
     } else {
       previewUrl = buildStoragePublicUrl(
         asset.public_bucket ?? asset.bucket,
         asset.public_object_path ?? asset.object_path
       );
+      if (asset.bucket === PRIVATE_BUCKET) {
+        const supabase = requireSupabase(ctx);
+        const { data: origSigned } = await supabase.storage
+          .from(PRIVATE_BUCKET)
+          .createSignedUrl(asset.object_path, 300);
+        originalPreviewUrl = origSigned?.signedUrl ?? previewUrl;
+      } else {
+        originalPreviewUrl = previewUrl;
+      }
     }
 
     const directLinks = linksByAsset.get(asset.id) ?? [];
@@ -256,6 +281,7 @@ export async function listMediaAssets(
     enriched.push({
       ...asset,
       preview_url: previewUrl,
+      original_preview_url: originalPreviewUrl,
       references: [...directLinks, ...dynamicRefs],
     });
   }
@@ -311,6 +337,29 @@ export async function uploadPrivateMedia(
     );
   }
 
+  const isRegistryGraphic = isSvgEligibleAsset(params.category, params.kind);
+  let normalized: NormalizedAssetOutput | null = null;
+  let defaultAppearance: AssetAppearanceSettings | null = null;
+  if (isRegistryGraphic && validated.isImage) {
+    const defaultAlignX = params.category === 'icons' || params.kind === 'tech_icon' || params.kind === 'functional_icon'
+      ? 'center'
+      : 'left';
+    defaultAppearance = {
+      autoTrim: true,
+      opticalScale: 1,
+      alignX: defaultAlignX,
+      alignY: 'center',
+      crop: null,
+    };
+    normalized = await normalizeLogoOrIconAsset({
+      originalBuffer: validated.buffer,
+      detectedMime: validated.detectedMime,
+      appearance: defaultAppearance,
+      outputFormat: 'png',
+    });
+    defaultAppearance.detectedBbox = normalized.detectedBbox;
+  }
+
   const baseName = sanitizeBaseFilename(params.originalFilename);
   const objectPath = buildVersionedObjectPath(
     params.category,
@@ -318,6 +367,14 @@ export async function uploadPrivateMedia(
     validated.checksum,
     validated.extension
   );
+  const normalizedPath = normalized
+    ? buildVersionedObjectPath(
+        `${params.category}/normalized`,
+        baseName,
+        normalized.checksum,
+        normalized.extension
+      )
+    : null;
 
   // Asset replacement flow: keeps stable asset ID & content links while storing new content-hashed version
   if (params.replaceAssetId) {
@@ -329,9 +386,23 @@ export async function uploadPrivateMedia(
       const store = getTestStore();
       const target = store.assets.find((a) => a.id === params.replaceAssetId)!;
       const dataUri = `data:${validated.detectedMime};base64,${validated.buffer.toString('base64')}`;
-      store.blobData.set(target.id, { mime: validated.detectedMime, dataUri });
+      store.blobData.set(target.id, { mime: validated.detectedMime, dataUri, buffer: validated.buffer });
+      let normUri = dataUri;
+      if (normalized) {
+        normUri = `data:${normalized.mime};base64,${normalized.buffer.toString('base64')}`;
+        store.normalizedBlobData.set(target.id, { mime: normalized.mime, dataUri: normUri });
+      } else {
+        store.normalizedBlobData.delete(target.id);
+      }
       target.bucket = PRIVATE_BUCKET;
       target.object_path = objectPath;
+      target.normalized_object_path = normalizedPath;
+      target.normalized_width = normalized?.width ?? null;
+      target.normalized_height = normalized?.height ?? null;
+      target.normalization_version = normalized ? (target.normalization_version ?? 0) + 1 : 0;
+      target.appearance_settings = defaultAppearance
+        ? (defaultAppearance as unknown as Record<string, unknown>)
+        : {};
       target.mime_type = validated.detectedMime;
       target.width = validated.width;
       target.height = validated.height;
@@ -347,7 +418,14 @@ export async function uploadPrivateMedia(
 
       // If previously public, also update public versioned path so public links never break
       if (target.storage_visibility === 'public') {
-        const opt = await optimizeForPublicDelivery(validated.buffer, validated.detectedMime);
+        const opt = isRegistryGraphic && validated.isImage
+          ? await normalizeLogoOrIconAsset({
+              originalBuffer: validated.buffer,
+              detectedMime: validated.detectedMime,
+              appearance: defaultAppearance,
+              outputFormat: 'webp',
+            })
+          : await optimizeForPublicDelivery(validated.buffer, validated.detectedMime);
         target.public_bucket = PUBLIC_BUCKET;
         target.public_object_path = buildVersionedObjectPath(
           params.category,
@@ -357,7 +435,7 @@ export async function uploadPrivateMedia(
         );
       }
 
-      return { ...target, preview_url: dataUri, references: existing.references ?? [] };
+      return { ...target, preview_url: normUri, original_preview_url: dataUri, references: existing.references ?? [] };
     }
 
     const supabase = requireSupabase(ctx);
@@ -371,10 +449,29 @@ export async function uploadPrivateMedia(
       throw new CmsHttpError(500, 'STORAGE_UPLOAD_ERROR', uploadErr.message);
     }
 
+    if (normalized && normalizedPath) {
+      const { error: normErr } = await supabase.storage
+        .from(PRIVATE_BUCKET)
+        .upload(normalizedPath, normalized.buffer, {
+          contentType: normalized.mime,
+          upsert: true,
+        });
+      if (normErr) {
+        throw new CmsHttpError(500, 'STORAGE_UPLOAD_ERROR', normErr.message);
+      }
+    }
+
     let publicBucket = existing.public_bucket;
     let publicPath = existing.public_object_path;
     if (existing.storage_visibility === 'public') {
-      const opt = await optimizeForPublicDelivery(validated.buffer, validated.detectedMime);
+      const opt = isRegistryGraphic && validated.isImage
+        ? await normalizeLogoOrIconAsset({
+            originalBuffer: validated.buffer,
+            detectedMime: validated.detectedMime,
+            appearance: defaultAppearance,
+            outputFormat: 'webp',
+          })
+        : await optimizeForPublicDelivery(validated.buffer, validated.detectedMime);
       const nextPubPath = buildVersionedObjectPath(
         params.category,
         baseName,
@@ -398,6 +495,11 @@ export async function uploadPrivateMedia(
       .update({
         bucket: PRIVATE_BUCKET,
         object_path: objectPath,
+        normalized_object_path: normalizedPath,
+        normalized_width: normalized?.width ?? null,
+        normalized_height: normalized?.height ?? null,
+        normalization_version: normalized ? (existing.normalization_version ?? 0) + 1 : 0,
+        appearance_settings: (defaultAppearance ?? {}) as unknown as Json,
         public_bucket: publicBucket,
         public_object_path: publicPath,
         mime_type: validated.detectedMime,
@@ -429,7 +531,12 @@ export async function uploadPrivateMedia(
     const store = getTestStore();
     const id = randomUUID();
     const dataUri = `data:${validated.detectedMime};base64,${validated.buffer.toString('base64')}`;
-    store.blobData.set(id, { mime: validated.detectedMime, dataUri });
+    store.blobData.set(id, { mime: validated.detectedMime, dataUri, buffer: validated.buffer });
+    let normUri = dataUri;
+    if (normalized) {
+      normUri = `data:${normalized.mime};base64,${normalized.buffer.toString('base64')}`;
+      store.normalizedBlobData.set(id, { mime: normalized.mime, dataUri: normUri });
+    }
     const created: AdminAssetRecord = {
       id,
       source_key: sourceKey,
@@ -437,6 +544,11 @@ export async function uploadPrivateMedia(
       attribution_url: cleanAttribution,
       bucket: PRIVATE_BUCKET,
       object_path: objectPath,
+      normalized_object_path: normalizedPath,
+      normalized_width: normalized?.width ?? null,
+      normalized_height: normalized?.height ?? null,
+      normalization_version: normalized ? 1 : 0,
+      appearance_settings: (defaultAppearance ?? {}) as unknown as Record<string, unknown>,
       public_bucket: null,
       public_object_path: null,
       storage_visibility: 'private',
@@ -455,7 +567,8 @@ export async function uploadPrivateMedia(
       version: 1,
       archived_at: null,
       updated_at: now,
-      preview_url: dataUri,
+      preview_url: normUri,
+      original_preview_url: dataUri,
       references: [],
     };
     store.assets.unshift(created);
@@ -474,6 +587,19 @@ export async function uploadPrivateMedia(
     throw new CmsHttpError(500, 'STORAGE_UPLOAD_ERROR', uploadErr.message);
   }
 
+  if (normalized && normalizedPath) {
+    const { error: normErr } = await supabase.storage
+      .from(PRIVATE_BUCKET)
+      .upload(normalizedPath, normalized.buffer, {
+        contentType: normalized.mime,
+        upsert: true,
+      });
+    if (normErr) {
+      await supabase.storage.from(PRIVATE_BUCKET).remove([objectPath]).catch(() => {});
+      throw new CmsHttpError(500, 'STORAGE_UPLOAD_ERROR', normErr.message);
+    }
+  }
+
   const { data, error } = await supabase
     .from('portfolio_assets')
     .insert({
@@ -482,6 +608,11 @@ export async function uploadPrivateMedia(
       attribution_url: cleanAttribution,
       bucket: PRIVATE_BUCKET,
       object_path: objectPath,
+      normalized_object_path: normalizedPath,
+      normalized_width: normalized?.width ?? null,
+      normalized_height: normalized?.height ?? null,
+      normalization_version: normalized ? 1 : 0,
+      appearance_settings: (defaultAppearance ?? {}) as unknown as Json,
       storage_visibility: 'private',
       category: params.category,
       kind: params.kind,
@@ -500,18 +631,23 @@ export async function uploadPrivateMedia(
     .single();
 
   if (error || !data) {
-    // Cleanup orphan uploaded file on DB insert failure
-    await supabase.storage.from(PRIVATE_BUCKET).remove([objectPath]).catch(() => {});
+    // Cleanup orphan uploaded files on DB insert failure
+    const toRemove = normalizedPath ? [objectPath, normalizedPath] : [objectPath];
+    await supabase.storage.from(PRIVATE_BUCKET).remove(toRemove).catch(() => {});
     throw new CmsHttpError(500, 'DB_ERROR', error?.message || 'Failed to record uploaded media.');
   }
 
-  const { data: signed } = await supabase.storage
-    .from(PRIVATE_BUCKET)
-    .createSignedUrl(objectPath, 300);
+  const [normSigned, origSigned] = await Promise.all([
+    supabase.storage.from(PRIVATE_BUCKET).createSignedUrl(normalizedPath ?? objectPath, 300),
+    normalizedPath
+      ? supabase.storage.from(PRIVATE_BUCKET).createSignedUrl(objectPath, 300)
+      : Promise.resolve({ data: null }),
+  ]);
 
   return {
     ...(data as unknown as AdminAssetRecord),
-    preview_url: signed?.signedUrl ?? null,
+    preview_url: normSigned.data?.signedUrl ?? null,
+    original_preview_url: origSigned.data?.signedUrl ?? normSigned.data?.signedUrl ?? null,
     references: [],
   };
 }
@@ -617,10 +753,18 @@ export async function promoteMediaToPublic(
     }
 
     const rawBuf = Buffer.from(await blob.arrayBuffer());
-    const opt = await optimizeForPublicDelivery(
-      rawBuf,
-      asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1]
-    );
+    const useLogoNorm = isSvgEligibleAsset(asset.category, asset.kind) && asset.mime_type !== 'application/pdf';
+    const opt = useLogoNorm
+      ? await normalizeLogoOrIconAsset({
+          originalBuffer: rawBuf,
+          detectedMime: asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1],
+          appearance: asset.appearance_settings as AssetAppearanceSettings | null,
+          outputFormat: 'webp',
+        })
+      : await optimizeForPublicDelivery(
+          rawBuf,
+          asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1]
+        );
     const baseName = sanitizeBaseFilename(asset.original_filename ?? asset.source_key);
     publicPath = buildVersionedObjectPath(asset.category, baseName, opt.checksum, opt.extension);
     publicBucket = PUBLIC_BUCKET;
@@ -656,6 +800,185 @@ export async function promoteMediaToPublic(
     .eq('asset_id', assetId);
 
   return data as unknown as AdminAssetRecord;
+}
+
+/**
+ * Update optical appearance settings (autoTrim, opticalScale, alignX, alignY, manual crop)
+ * or reprocess an existing logo/icon non-destructively from its preserved private original.
+ * Generates versioned normalized derivatives (and updates public_object_path if already public).
+ */
+export async function updateAssetAppearance(
+  ctx: RepoContext,
+  assetId: string,
+  rawInput: unknown
+): Promise<AdminAssetRecord> {
+  const parsed = AssetAppearancePayloadSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new CmsHttpError(400, 'VALIDATION_ERROR', 'Invalid appearance settings.', parsed.error.flatten());
+  }
+  const input = parsed.data;
+
+  const all = await listMediaAssets(ctx, { includeArchived: false });
+  const asset = all.find((a) => a.id === assetId);
+  if (!asset) throw new CmsHttpError(404, 'NOT_FOUND', 'Asset not found.');
+  if (asset.mime_type === 'application/pdf') {
+    throw new CmsHttpError(400, 'UNSUPPORTED_ASSET', 'Appearance normalization applies to image and SVG assets only.');
+  }
+  if (input.expectedVersion !== undefined && input.expectedVersion !== asset.version) {
+    throw new CmsHttpError(409, 'VERSION_CONFLICT', 'Asset was updated in another session.');
+  }
+
+  const appearance: AssetAppearanceSettings = {
+    autoTrim: input.autoTrim,
+    opticalScale: input.opticalScale,
+    alignX: input.alignX,
+    alignY: input.alignY,
+    crop: input.crop ?? null,
+  };
+
+  if (ctx.admin.isTestMode) {
+    const store = getTestStore();
+    const target = store.assets.find((a) => a.id === assetId)!;
+    const origBlob = store.blobData.get(assetId);
+    if (origBlob?.buffer) {
+      const normalized = await normalizeLogoOrIconAsset({
+        originalBuffer: origBlob.buffer,
+        detectedMime: target.mime_type as Parameters<typeof optimizeForPublicDelivery>[1],
+        appearance,
+        outputFormat: 'png',
+      });
+      appearance.detectedBbox = normalized.detectedBbox;
+      const normUri = `data:${normalized.mime};base64,${normalized.buffer.toString('base64')}`;
+      store.normalizedBlobData.set(assetId, { mime: normalized.mime, dataUri: normUri });
+      const baseName = sanitizeBaseFilename(target.original_filename ?? target.source_key);
+      target.normalized_object_path = buildVersionedObjectPath(
+        `${target.category}/normalized`,
+        baseName,
+        normalized.checksum,
+        normalized.extension
+      );
+      target.normalized_width = normalized.width;
+      target.normalized_height = normalized.height;
+      target.normalization_version = (target.normalization_version ?? 0) + 1;
+      if (target.storage_visibility === 'public') {
+        target.public_object_path = buildVersionedObjectPath(
+          target.category,
+          baseName,
+          normalized.checksum,
+          normalized.extension
+        );
+      }
+      target.preview_url = normUri;
+    }
+    target.appearance_settings = appearance as unknown as Record<string, unknown>;
+    target.version += 1;
+    target.updated_at = new Date().toISOString();
+    return { ...target, references: asset.references ?? [] };
+  }
+
+  const supabase = requireSupabase(ctx);
+  const { data: origBlob, error: dlErr } = await supabase.storage
+    .from(asset.bucket)
+    .download(asset.object_path);
+  if (dlErr || !origBlob) {
+    throw new CmsHttpError(500, 'STORAGE_DOWNLOAD_ERROR', dlErr?.message || 'Unable to read preserved original asset.');
+  }
+
+  const origBuf = Buffer.from(await origBlob.arrayBuffer());
+  const baseName = sanitizeBaseFilename(asset.original_filename ?? asset.source_key);
+
+  const normalizedPrivate = await normalizeLogoOrIconAsset({
+    originalBuffer: origBuf,
+    detectedMime: asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1],
+    appearance,
+    outputFormat: 'png',
+  });
+  appearance.detectedBbox = normalizedPrivate.detectedBbox;
+
+  const normPrivatePath = buildVersionedObjectPath(
+    `${asset.category}/normalized`,
+    baseName,
+    normalizedPrivate.checksum,
+    normalizedPrivate.extension
+  );
+
+  const { error: normUpErr } = await supabase.storage
+    .from(PRIVATE_BUCKET)
+    .upload(normPrivatePath, normalizedPrivate.buffer, {
+      contentType: normalizedPrivate.mime,
+      upsert: true,
+    });
+  if (normUpErr) throw new CmsHttpError(500, 'STORAGE_UPLOAD_ERROR', normUpErr.message);
+
+  let nextPublicBucket = asset.public_bucket;
+  let nextPublicPath = asset.public_object_path;
+  if (asset.storage_visibility === 'public') {
+    const normalizedPublic = await normalizeLogoOrIconAsset({
+      originalBuffer: origBuf,
+      detectedMime: asset.mime_type as Parameters<typeof optimizeForPublicDelivery>[1],
+      appearance,
+      outputFormat: 'webp',
+    });
+    nextPublicBucket = PUBLIC_BUCKET;
+    nextPublicPath = buildVersionedObjectPath(
+      asset.category,
+      baseName,
+      normalizedPublic.checksum,
+      normalizedPublic.extension
+    );
+    const { error: pubUpErr } = await supabase.storage
+      .from(PUBLIC_BUCKET)
+      .upload(nextPublicPath, normalizedPublic.buffer, {
+        contentType: normalizedPublic.mime,
+        upsert: true,
+        cacheControl: '31536000',
+      });
+    if (pubUpErr) throw new CmsHttpError(500, 'PUBLIC_UPLOAD_ERROR', pubUpErr.message);
+  }
+
+  const { data, error } = await supabase
+    .from('portfolio_assets')
+    .update({
+      normalized_object_path: normPrivatePath,
+      normalized_width: normalizedPrivate.width,
+      normalized_height: normalizedPrivate.height,
+      normalization_version: (asset.normalization_version ?? 0) + 1,
+      appearance_settings: appearance as unknown as Json,
+      public_bucket: nextPublicBucket,
+      public_object_path: nextPublicPath,
+      version: asset.version + 1,
+    })
+    .eq('id', assetId)
+    .select('*')
+    .single();
+
+  if (error || !data) throw new CmsHttpError(500, 'DB_ERROR', error?.message || 'Failed to save asset appearance.');
+  return data as unknown as AdminAssetRecord;
+}
+
+/**
+ * Reprocess an existing asset (e.g. previously uploaded logo) using its current or default appearance settings.
+ */
+export async function reprocessMediaAsset(
+  ctx: RepoContext,
+  assetId: string
+): Promise<AdminAssetRecord> {
+  const all = await listMediaAssets(ctx, { includeArchived: false });
+  const asset = all.find((a) => a.id === assetId);
+  if (!asset) throw new CmsHttpError(404, 'NOT_FOUND', 'Asset not found.');
+  const defaultAlignX =
+    asset.category === 'icons' || asset.kind === 'tech_icon' || asset.kind === 'functional_icon'
+      ? 'center'
+      : 'left';
+  const norm = normalizeAppearanceSettings(asset.appearance_settings, defaultAlignX);
+  return updateAssetAppearance(ctx, assetId, {
+    autoTrim: norm.autoTrim,
+    opticalScale: norm.opticalScale,
+    alignX: norm.alignX,
+    alignY: norm.alignY,
+    crop: norm.crop,
+    expectedVersion: asset.version,
+  });
 }
 
 export interface LinkedMediaItem {

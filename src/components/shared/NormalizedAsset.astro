@@ -1,0 +1,75 @@
+---
+import {
+  computeOpticalBox,
+  type AssetAppearanceSettings,
+  type AssetRenderContext,
+} from '@/lib/content/opticalSizing';
+
+interface Props {
+  src: string;
+  alt: string;
+  context: AssetRenderContext;
+  width?: number | null;
+  height?: number | null;
+  mimeType?: string | null;
+  appearance?: AssetAppearanceSettings | null;
+  decorative?: boolean;
+  class?: string;
+}
+
+const {
+  src,
+  alt,
+  context,
+  width,
+  height,
+  mimeType,
+  appearance,
+  decorative = false,
+  class: className,
+} = Astro.props;
+
+const box = computeOpticalBox({
+  width,
+  height,
+  context,
+  appearance,
+  isVector: mimeType === 'image/svg+xml',
+});
+
+const justify =
+  box.alignX === 'center' ? 'center' : box.alignX === 'right' ? 'flex-end' : 'flex-start';
+const alignItems =
+  box.alignY === 'top' ? 'flex-start' : box.alignY === 'bottom' ? 'flex-end' : 'center';
+---
+
+<span
+  class:list={['norm-asset', `norm-asset--${context}`, className]}
+  style={`justify-content:${justify};align-items:${alignItems};max-width:${box.maxWidth}px;max-height:${box.maxHeight}px;`}
+  aria-hidden={decorative ? 'true' : undefined}
+>
+  <img
+    src={src}
+    alt={decorative ? '' : alt}
+    width={width ?? undefined}
+    height={height ?? undefined}
+    loading="lazy"
+    decoding="async"
+    class="norm-asset__img"
+    style={`width:${box.width}px;height:${box.height}px;max-width:${box.maxWidth}px;max-height:${box.maxHeight}px;object-position:${box.objectPosition};`}
+  />
+</span>
+
+<style>
+  .norm-asset {
+    display: inline-flex;
+    flex-shrink: 0;
+    line-height: 0;
+  }
+
+  .norm-asset__img {
+    display: block;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+</style>

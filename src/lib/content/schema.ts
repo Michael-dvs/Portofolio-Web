@@ -236,6 +236,36 @@ export const ExpertiseGroupSchema = z.object({
   editorialState: EditorialStateSchema,
 });
 
+export const AssetAppearanceSchema = z
+  .object({
+    autoTrim: z.boolean().optional(),
+    opticalScale: z.number().min(0.6).max(1.4).optional(),
+    alignX: z.enum(['left', 'center', 'right']).optional(),
+    alignY: z.enum(['top', 'center', 'bottom']).optional(),
+    crop: z
+      .object({
+        top: z.number().min(0).max(0.45),
+        right: z.number().min(0).max(0.45),
+        bottom: z.number().min(0).max(0.45),
+        left: z.number().min(0).max(0.45),
+      })
+      .nullable()
+      .optional(),
+    detectedBbox: z
+      .object({
+        left: z.number(),
+        top: z.number(),
+        width: z.number(),
+        height: z.number(),
+        originalWidth: z.number(),
+        originalHeight: z.number(),
+        trimmed: z.boolean(),
+      })
+      .nullable()
+      .optional(),
+  })
+  .optional();
+
 export const PublicAssetSchema = z.object({
   sourceKey: z.string().min(1),
   displayName: z.string().min(1).nullable().optional(),
@@ -263,6 +293,9 @@ export const PublicAssetSchema = z.object({
   caption: z.string().min(1).nullable().optional(),
   width: z.number().int().positive().nullable(),
   height: z.number().int().positive().nullable(),
+  normalizedWidth: z.number().int().positive().nullable().optional(),
+  normalizedHeight: z.number().int().positive().nullable().optional(),
+  appearanceSettings: AssetAppearanceSchema,
   approvalState: z.literal('approved'),
   editorialState: z.literal('published'),
   entityType: z.enum(['profile', 'experience', 'project', 'innovation', 'credential', 'expertise']),
@@ -302,6 +335,9 @@ export const RegistryAssetSchema = z.object({
   publicUrl: z.string().min(1).nullable(),
   width: z.number().int().positive().nullable(),
   height: z.number().int().positive().nullable(),
+  normalizedWidth: z.number().int().positive().nullable().optional(),
+  normalizedHeight: z.number().int().positive().nullable().optional(),
+  appearanceSettings: AssetAppearanceSchema,
 });
 
 export const ReleaseSchema = z.object({

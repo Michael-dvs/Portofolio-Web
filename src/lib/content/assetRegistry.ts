@@ -82,7 +82,16 @@ export function resolveRegistryAssetByRef(
 
 export type ResolvedBrandOrCustomLogo =
   | { type: 'builtin'; brand: BuiltInLogoKey }
-  | { type: 'custom'; url: string; alt: string; sourceKey: string; width: number | null; height: number | null }
+  | {
+      type: 'custom';
+      url: string;
+      alt: string;
+      sourceKey: string;
+      width: number | null;
+      height: number | null;
+      mimeType?: string;
+      appearance?: RegistryAsset['appearanceSettings'];
+    }
   | { type: 'none' };
 
 /**
@@ -109,8 +118,10 @@ export function resolveDynamicLogo(params: {
         url: found.publicUrl,
         alt: found.altText || found.displayName || found.sourceKey,
         sourceKey: found.sourceKey,
-        width: found.width,
-        height: found.height,
+        width: found.normalizedWidth ?? found.width,
+        height: found.normalizedHeight ?? found.height,
+        mimeType: found.mimeType,
+        appearance: found.appearanceSettings,
       };
     }
     return { type: 'none' };
@@ -126,8 +137,10 @@ export function resolveDynamicLogo(params: {
       url: linkedLogoAsset.publicUrl,
       alt: linkedLogoAsset.altText || linkedLogoAsset.displayName || linkedLogoAsset.sourceKey,
       sourceKey: linkedLogoAsset.sourceKey,
-      width: linkedLogoAsset.width,
-      height: linkedLogoAsset.height,
+      width: linkedLogoAsset.normalizedWidth ?? linkedLogoAsset.width,
+      height: linkedLogoAsset.normalizedHeight ?? linkedLogoAsset.height,
+      mimeType: linkedLogoAsset.mimeType,
+      appearance: linkedLogoAsset.appearanceSettings,
     };
   }
 

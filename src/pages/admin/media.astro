@@ -350,6 +350,105 @@ function formatBytes(bytes: number | null | undefined): string {
         </div>
       </form>
 
+      {/* Adjust Appearance & Normalization (logos & icons) */}
+      <div id="ins-appearance-section" hidden style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--color-border-subtle);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.65rem;">
+          <div>
+            <h3 class="adm-label" style="margin:0;">Adjust appearance &amp; normalization</h3>
+            <p class="adm-hint" style="margin:2px 0 0;">Trim outer whitespace and fine-tune optical sizing without altering the preserved original file.</p>
+          </div>
+          <button type="button" id="ins-reprocess-btn" class="adm-btn adm-btn--secondary adm-btn--sm">Reprocess asset</button>
+        </div>
+
+        {/* Original vs Normalized comparison + live public context preview */}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.75rem;margin-bottom:0.875rem;">
+          <div style="border:1px solid var(--color-border-subtle);border-radius:8px;padding:0.65rem;background:#fff;">
+            <div class="adm-hint" style="font-weight:600;margin-bottom:0.4rem;">Original vs Normalized</div>
+            <div style="display:flex;align-items:center;gap:0.75rem;justify-content:space-around;">
+              <div style="text-align:center;">
+                <div style="font-size:0.7rem;color:var(--color-text-muted);margin-bottom:4px;">Original</div>
+                <img id="ins-cmp-orig" src="" alt="Original uploaded asset" style="max-height:44px;max-width:96px;object-fit:contain;border:1px dashed var(--color-border);border-radius:4px;padding:2px;background:var(--color-surface);" />
+                <div id="ins-cmp-orig-dim" class="adm-hint" style="font-size:0.7rem;margin-top:3px;"></div>
+              </div>
+              <div style="text-align:center;">
+                <div style="font-size:0.7rem;color:var(--color-text-muted);margin-bottom:4px;">Normalized</div>
+                <img id="ins-cmp-norm" src="" alt="Normalized asset" style="max-height:44px;max-width:96px;object-fit:contain;border:1px solid var(--color-border);border-radius:4px;padding:2px;background:#fff;" />
+                <div id="ins-cmp-norm-dim" class="adm-hint" style="font-size:0.7rem;margin-top:3px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="border:1px solid var(--color-border-subtle);border-radius:8px;padding:0.65rem;background:#fff;">
+            <div class="adm-hint" style="font-weight:600;margin-bottom:0.4rem;">Live public context preview</div>
+            <div id="ins-live-context-box" style="display:flex;flex-direction:column;gap:0.4rem;padding:0.45rem;border-radius:6px;background:var(--color-surface);">
+              <span id="ins-live-logo-slot" style="display:inline-flex;align-items:center;justify-content:flex-start;line-height:0;">
+                <img id="ins-live-preview-img" src="" alt="" style="display:block;object-fit:contain;" />
+              </span>
+              <span id="ins-live-preview-label" style="font-size:0.9375rem;font-weight:620;color:var(--color-text);"></span>
+            </div>
+          </div>
+        </div>
+
+        <form id="ins-appearance-form" class="adm-form-grid">
+          <div class="adm-field adm-field--full">
+            <label class="adm-checkbox-row">
+              <input type="checkbox" id="ins-autoTrim" checked />
+              <span>Automatically trim transparent or uniform outer whitespace</span>
+            </label>
+          </div>
+          <div class="adm-field adm-field--full">
+            <label class="adm-label" for="ins-scale">
+              Optical scale: <strong id="ins-scale-val">100%</strong>
+            </label>
+            <input type="range" id="ins-scale" min="60" max="140" step="5" value="100" style="width:100%;" />
+          </div>
+          <div class="adm-field">
+            <label class="adm-label" for="ins-alignX">Horizontal alignment</label>
+            <select id="ins-alignX" class="adm-select">
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label class="adm-label" for="ins-alignY">Vertical alignment</label>
+            <select id="ins-alignY" class="adm-select">
+              <option value="top">Top</option>
+              <option value="center">Center</option>
+              <option value="bottom">Bottom</option>
+            </select>
+          </div>
+          <div class="adm-field adm-field--full">
+            <details>
+              <summary class="adm-hint" style="cursor:pointer;font-weight:560;">Manual crop margins (0–45% per edge, optional)</summary>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.5rem;margin-top:0.5rem;">
+                <div>
+                  <label class="adm-hint" for="ins-crop-top">Top %</label>
+                  <input type="number" id="ins-crop-top" min="0" max="45" step="1" value="0" class="adm-input" />
+                </div>
+                <div>
+                  <label class="adm-hint" for="ins-crop-right">Right %</label>
+                  <input type="number" id="ins-crop-right" min="0" max="45" step="1" value="0" class="adm-input" />
+                </div>
+                <div>
+                  <label class="adm-hint" for="ins-crop-bottom">Bottom %</label>
+                  <input type="number" id="ins-crop-bottom" min="0" max="45" step="1" value="0" class="adm-input" />
+                </div>
+                <div>
+                  <label class="adm-hint" for="ins-crop-left">Left %</label>
+                  <input type="number" id="ins-crop-left" min="0" max="45" step="1" value="0" class="adm-input" />
+                </div>
+              </div>
+            </details>
+          </div>
+          <div class="adm-field adm-field--full" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+            <button type="submit" id="ins-save-appearance-btn" class="adm-btn adm-btn--primary adm-btn--sm">Save appearance</button>
+            <button type="button" id="ins-reset-appearance-btn" class="adm-btn adm-btn--ghost adm-btn--sm">Reset to default</button>
+            <span id="ins-appearance-status" class="adm-hint" aria-live="polite"></span>
+          </div>
+        </form>
+      </div>
+
       <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--color-border-subtle);">
         <h3 class="adm-label" style="margin:0 0 0.4rem;">Replace file (preserves content links with versioned path)</h3>
         <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
@@ -562,7 +661,15 @@ function formatBytes(bytes: number | null | undefined): string {
           const img = document.createElement('img');
           img.src = asset.preview_url;
           img.alt = asset.alt_text ?? '';
-          img.style.cssText = 'max-height:300px;max-width:100%;object-fit:contain;border-radius:6px;';
+          const isLogoOrIcon =
+            asset.category === 'logos' ||
+            asset.category === 'icons' ||
+            ['institution_logo', 'company_logo', 'issuer_logo', 'brand_asset', 'tech_icon', 'functional_icon'].includes(
+              String(asset.kind)
+            );
+          img.style.cssText = isLogoOrIcon
+            ? 'max-height:84px;max-width:220px;object-fit:contain;border-radius:6px;'
+            : 'max-height:260px;max-width:100%;object-fit:contain;border-radius:6px;';
           box.appendChild(img);
         } else {
           box.textContent = 'Preview unavailable';
@@ -574,8 +681,190 @@ function formatBytes(bytes: number | null | undefined): string {
           ? refs.map((r: { entity_type: string; entity_source_key: string; purpose: string }) => `${r.entity_type}:${r.entity_source_key} (${r.purpose})`).join(', ')
           : 'Not referenced by any content records. Safe to archive or delete.';
 
+        // Populate Adjust Appearance & Normalization panel for logos & icons
+        const appSec = document.getElementById('ins-appearance-section');
+        const isGraphic =
+          asset.mime_type !== 'application/pdf' &&
+          (asset.category === 'logos' ||
+            asset.category === 'icons' ||
+            ['institution_logo', 'company_logo', 'issuer_logo', 'brand_asset', 'tech_icon', 'functional_icon'].includes(
+              String(asset.kind)
+            ));
+        if (appSec) {
+          appSec.hidden = !isGraphic;
+          if (isGraphic) {
+            const app = (asset.appearance_settings && typeof asset.appearance_settings === 'object'
+              ? asset.appearance_settings
+              : {}) as Record<string, unknown>;
+            const isIcon = asset.category === 'icons' || asset.kind === 'tech_icon' || asset.kind === 'functional_icon';
+            (document.getElementById('ins-autoTrim') as HTMLInputElement).checked =
+              app.autoTrim === undefined ? true : Boolean(app.autoTrim);
+            const scalePct = Math.round((typeof app.opticalScale === 'number' ? app.opticalScale : 1) * 100);
+            (document.getElementById('ins-scale') as HTMLInputElement).value = String(scalePct);
+            (document.getElementById('ins-scale-val') as HTMLElement).textContent = `${scalePct}%`;
+            (document.getElementById('ins-alignX') as HTMLSelectElement).value =
+              typeof app.alignX === 'string' ? app.alignX : isIcon ? 'center' : 'left';
+            (document.getElementById('ins-alignY') as HTMLSelectElement).value =
+              typeof app.alignY === 'string' ? app.alignY : 'center';
+            const crop = (app.crop && typeof app.crop === 'object' ? app.crop : {}) as Record<string, number>;
+            (document.getElementById('ins-crop-top') as HTMLInputElement).value = String(Math.round((crop.top || 0) * 100));
+            (document.getElementById('ins-crop-right') as HTMLInputElement).value = String(Math.round((crop.right || 0) * 100));
+            (document.getElementById('ins-crop-bottom') as HTMLInputElement).value = String(Math.round((crop.bottom || 0) * 100));
+            (document.getElementById('ins-crop-left') as HTMLInputElement).value = String(Math.round((crop.left || 0) * 100));
+
+            const origImg = document.getElementById('ins-cmp-orig') as HTMLImageElement;
+            const normImg = document.getElementById('ins-cmp-norm') as HTMLImageElement;
+            origImg.src = asset.original_preview_url || asset.preview_url || '';
+            normImg.src = asset.preview_url || '';
+            (document.getElementById('ins-cmp-orig-dim') as HTMLElement).textContent =
+              asset.width && asset.height ? `${asset.width}×${asset.height}` : 'Original';
+            (document.getElementById('ins-cmp-norm-dim') as HTMLElement).textContent =
+              asset.normalized_width && asset.normalized_height
+                ? `${asset.normalized_width}×${asset.normalized_height}`
+                : 'Not normalized yet';
+            const statusEl = document.getElementById('ins-appearance-status');
+            if (statusEl) statusEl.textContent = '';
+            updateLiveAppearancePreview();
+          }
+        }
+
         inspectDialog?.showModal();
       });
+    });
+
+    function updateLiveAppearancePreview() {
+      if (!currentInspected) return;
+      const isIcon =
+        currentInspected.category === 'icons' ||
+        currentInspected.kind === 'tech_icon' ||
+        currentInspected.kind === 'functional_icon';
+      const scalePct = Number((document.getElementById('ins-scale') as HTMLInputElement)?.value || '100');
+      const scale = Math.min(1.4, Math.max(0.6, scalePct / 100));
+      const alignX = (document.getElementById('ins-alignX') as HTMLSelectElement)?.value || (isIcon ? 'center' : 'left');
+      const alignY = (document.getElementById('ins-alignY') as HTMLSelectElement)?.value || 'center';
+      const scaleLbl = document.getElementById('ins-scale-val');
+      if (scaleLbl) scaleLbl.textContent = `${scalePct}%`;
+
+      const w = Number(currentInspected.normalized_width || currentInspected.width || 1);
+      const h = Number(currentInspected.normalized_height || currentInspected.height || 1);
+      const aspect = Math.min(8, Math.max(0.2, w / h));
+      const preset = isIcon
+        ? { maxW: 28, maxH: 28, sqH: 24, wideH: 22 }
+        : { maxW: 144, maxH: 48, sqH: 36, wideH: 28 };
+      const t = Math.min(1, Math.max(0, (aspect - 1.2) / 1.0));
+      let targetH = (preset.sqH + (preset.wideH - preset.sqH) * t) * scale;
+      let targetW = targetH * aspect;
+      if (targetW > preset.maxW) {
+        targetH *= preset.maxW / targetW;
+        targetW = preset.maxW;
+      }
+      if (targetH > preset.maxH) {
+        targetW *= preset.maxH / targetH;
+        targetH = preset.maxH;
+      }
+
+      const ctxBox = document.getElementById('ins-live-context-box');
+      const slot = document.getElementById('ins-live-logo-slot');
+      const img = document.getElementById('ins-live-preview-img') as HTMLImageElement | null;
+      const lbl = document.getElementById('ins-live-preview-label');
+      if (ctxBox) {
+        ctxBox.style.flexDirection = isIcon ? 'row' : 'column';
+        ctxBox.style.alignItems = isIcon ? 'center' : 'flex-start';
+      }
+      if (slot) {
+        slot.style.justifyContent = alignX === 'center' ? 'center' : alignX === 'right' ? 'flex-end' : 'flex-start';
+        slot.style.alignItems = alignY === 'top' ? 'flex-start' : alignY === 'bottom' ? 'flex-end' : 'center';
+        slot.style.width = isIcon ? 'auto' : '100%';
+      }
+      if (img) {
+        img.src = String(currentInspected.preview_url || '');
+        img.style.width = `${Math.round(targetW * 10) / 10}px`;
+        img.style.height = `${Math.round(targetH * 10) / 10}px`;
+        img.style.objectPosition = `${alignX} ${alignY}`;
+      }
+      if (lbl) {
+        lbl.textContent = String(
+          currentInspected.display_name || (isIcon ? 'Example Technology' : 'Organization Name')
+        );
+      }
+    }
+
+    ['ins-scale', 'ins-alignX', 'ins-alignY'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', updateLiveAppearancePreview);
+      document.getElementById(id)?.addEventListener('change', updateLiveAppearancePreview);
+    });
+
+    document.getElementById('ins-reset-appearance-btn')?.addEventListener('click', () => {
+      if (!currentInspected) return;
+      const isIcon =
+        currentInspected.category === 'icons' ||
+        currentInspected.kind === 'tech_icon' ||
+        currentInspected.kind === 'functional_icon';
+      (document.getElementById('ins-autoTrim') as HTMLInputElement).checked = true;
+      (document.getElementById('ins-scale') as HTMLInputElement).value = '100';
+      (document.getElementById('ins-alignX') as HTMLSelectElement).value = isIcon ? 'center' : 'left';
+      (document.getElementById('ins-alignY') as HTMLSelectElement).value = 'center';
+      ['ins-crop-top', 'ins-crop-right', 'ins-crop-bottom', 'ins-crop-left'].forEach((id) => {
+        (document.getElementById(id) as HTMLInputElement).value = '0';
+      });
+      updateLiveAppearancePreview();
+    });
+
+    document.getElementById('ins-appearance-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentInspected) return;
+      const statusEl = document.getElementById('ins-appearance-status');
+      const saveBtn = document.getElementById('ins-save-appearance-btn') as HTMLButtonElement | null;
+      if (saveBtn) saveBtn.disabled = true;
+      if (statusEl) statusEl.textContent = 'Normalizing & saving appearance...';
+
+      const top = Number((document.getElementById('ins-crop-top') as HTMLInputElement).value || '0') / 100;
+      const right = Number((document.getElementById('ins-crop-right') as HTMLInputElement).value || '0') / 100;
+      const bottom = Number((document.getElementById('ins-crop-bottom') as HTMLInputElement).value || '0') / 100;
+      const left = Number((document.getElementById('ins-crop-left') as HTMLInputElement).value || '0') / 100;
+      const hasCrop = top > 0 || right > 0 || bottom > 0 || left > 0;
+
+      const res = await fetch('/api/admin/media', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: currentInspected.id,
+          action: 'appearance',
+          autoTrim: (document.getElementById('ins-autoTrim') as HTMLInputElement).checked,
+          opticalScale: Number((document.getElementById('ins-scale') as HTMLInputElement).value || '100') / 100,
+          alignX: (document.getElementById('ins-alignX') as HTMLSelectElement).value,
+          alignY: (document.getElementById('ins-alignY') as HTMLSelectElement).value,
+          crop: hasCrop ? { top, right, bottom, left } : null,
+          expectedVersion: Number((document.getElementById('ins-version') as HTMLInputElement).value || '1'),
+        }),
+      });
+      if (saveBtn) saveBtn.disabled = false;
+      const data = await res.json();
+      if (!res.ok) {
+        if (statusEl) statusEl.textContent = data.error || 'Failed to save appearance.';
+        return;
+      }
+      window.location.reload();
+    });
+
+    document.getElementById('ins-reprocess-btn')?.addEventListener('click', async () => {
+      if (!currentInspected) return;
+      const btn = document.getElementById('ins-reprocess-btn') as HTMLButtonElement | null;
+      const statusEl = document.getElementById('ins-appearance-status');
+      if (btn) btn.disabled = true;
+      if (statusEl) statusEl.textContent = 'Reprocessing from preserved original...';
+      const res = await fetch('/api/admin/media', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: currentInspected.id, action: 'reprocess' }),
+      });
+      if (btn) btn.disabled = false;
+      const data = await res.json();
+      if (!res.ok) {
+        if (statusEl) statusEl.textContent = data.error || 'Reprocess failed.';
+        return;
+      }
+      window.location.reload();
     });
 
     document.getElementById('inspect-meta-form')?.addEventListener('submit', async (e) => {

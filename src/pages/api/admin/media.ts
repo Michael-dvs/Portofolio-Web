@@ -4,6 +4,8 @@ import {
   archiveOrDeleteMediaAsset,
   listMediaAssets,
   promoteMediaToPublic,
+  reprocessMediaAsset,
+  updateAssetAppearance,
   updateMediaMetadata,
   uploadPrivateMedia,
 } from '@/lib/admin/mediaRepository';
@@ -72,7 +74,7 @@ export const PATCH: APIRoute = async (context) => {
     const ctx = requireRepoContext(context);
     const body = (await parseJsonBody(context.request)) as {
       id?: string;
-      action?: 'promote' | 'update';
+      action?: 'promote' | 'update' | 'appearance' | 'reprocess';
       displayName?: string | null;
       altText?: string;
       caption?: string | null;
@@ -80,11 +82,24 @@ export const PATCH: APIRoute = async (context) => {
       category?: string;
       kind?: string;
       expectedVersion?: number;
+      autoTrim?: boolean;
+      opticalScale?: number;
+      alignX?: 'left' | 'center' | 'right';
+      alignY?: 'top' | 'center' | 'bottom';
+      crop?: { top: number; right: number; bottom: number; left: number } | null;
     };
     if (!body?.id) return jsonResponse({ error: 'Missing asset id.' }, 400);
 
     if (body.action === 'promote') {
       const asset = await promoteMediaToPublic(ctx, body.id);
+      return jsonResponse({ asset });
+    }
+    if (body.action === 'appearance') {
+      const asset = await updateAssetAppearance(ctx, body.id, body);
+      return jsonResponse({ asset });
+    }
+    if (body.action === 'reprocess') {
+      const asset = await reprocessMediaAsset(ctx, body.id);
       return jsonResponse({ asset });
     }
 

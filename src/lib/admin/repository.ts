@@ -2523,6 +2523,9 @@ export async function buildPrivatePreviewContent(
     publicUrl: a.preview_url ?? null,
     width: a.width,
     height: a.height,
+    normalizedWidth: a.normalized_width ?? null,
+    normalizedHeight: a.normalized_height ?? null,
+    appearanceSettings: (a.appearance_settings as RegistryAsset['appearanceSettings']) ?? undefined,
   }));
 
   const rawDataset: RawContentDataset = {

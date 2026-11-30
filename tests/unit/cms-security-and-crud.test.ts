@@ -35,9 +35,13 @@ import {
   listMediaAssets,
   promoteMediaToPublic,
   reorderMediaLinks,
+  reprocessMediaAsset,
   unlinkMediaAsset,
+  updateAssetAppearance,
   uploadPrivateMedia,
 } from '@/lib/admin/mediaRepository';
+import { normalizeLogoOrIconAsset } from '@/lib/admin/assetNormalization';
+import { computeOpticalBox } from '@/lib/content/opticalSizing';
 import {
   groupPrimaryExperiences,
   normalizeOrganizationKey,
@@ -750,5 +754,135 @@ describe('CMS draft isolation, concurrency, media integrity, and publishing', ()
 
     const deleted = await archiveOrDeleteMediaAsset(testCtx, orgLogo.id, 'delete');
     expect(deleted.removed).toBe(true);
+  });
+
+  it('normalizes padded raster logos, uniform white margins, padded SVGs, and computes optical sizing across contexts', async () => {
+    // 1. Padded transparent PNG wordmark (simulates 600x600 canvas with 480x160 horizontal wordmark)
+    const wordmarkArtwork = await sharp({
+      create: { width: 480, height: 160, channels: 4, background: { r: 22, g: 130, b: 68, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+    const paddedTransparentLogo = await sharp({
+      create: { width: 600, height: 600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .composite([{ input: wordmarkArtwork, left: 60, top: 220 }])
+      .png()
+      .toBuffer();
+
+    const normTransparent = await normalizeLogoOrIconAsset({
+      originalBuffer: paddedTransparentLogo,
+      detectedMime: 'image/png',
+      appearance: { autoTrim: true, opticalScale: 1, alignX: 'left', alignY: 'center' },
+      outputFormat: 'webp',
+    });
+    expect(normTransparent.detectedBbox?.trimmed).toBe(true);
+    expect(normTransparent.width).toBeGreaterThan(480); // includes safety margin
+    expect(normTransparent.height).toBeLessThan(200);   // trimmed massive 440px vertical padding!
+    const trimmedAspect = normTransparent.width / normTransparent.height;
+    expect(trimmedAspect).toBeGreaterThan(2.5);
+
+    // Optical box for trimmed ~3:1 wordmark harmonizes with BNI (~83x24)
+    const expBox = computeOpticalBox({
+      width: normTransparent.width,
+      height: normTransparent.height,
+      context: 'experience',
+      appearance: { opticalScale: 1 },
+    });
+    expect(expBox.height).toBeCloseTo(28, 0);
+    expect(expBox.width).toBeGreaterThan(75);
+    expect(expBox.width).toBeLessThanOrEqual(144);
+
+    // 2. Opaque JPEG/PNG with uniform white margins
+    const paddedWhiteLogo = await sharp({
+      create: { width: 400, height: 400, channels: 3, background: { r: 255, g: 255, b: 255 } },
+    })
+      .composite([{ input: wordmarkArtwork.subarray(0), left: 0, top: 0 }])
+      .png()
+      .toBuffer()
+      .catch(async () => {
+        const inner = await sharp({
+          create: { width: 240, height: 80, channels: 3, background: { r: 34, g: 57, b: 111 } },
+        })
+          .png()
+          .toBuffer();
+        return sharp({
+          create: { width: 400, height: 400, channels: 3, background: { r: 255, g: 255, b: 255 } },
+        })
+          .composite([{ input: inner, left: 80, top: 160 }])
+          .png()
+          .toBuffer();
+      });
+    const normWhite = await normalizeLogoOrIconAsset({
+      originalBuffer: paddedWhiteLogo,
+      detectedMime: 'image/png',
+      appearance: { autoTrim: true },
+    });
+    expect(normWhite.detectedBbox?.trimmed).toBe(true);
+    expect(normWhite.height).toBeLessThan(200);
+
+    // 3. SVG with excessive viewBox whitespace -> stays vector SVG with tightened viewBox
+    const paddedSvg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect x="20" y="75" width="160" height="50" fill="#22396F"/></svg>'
+    );
+    const normSvg = await normalizeLogoOrIconAsset({
+      originalBuffer: paddedSvg,
+      detectedMime: 'image/svg+xml',
+      appearance: { autoTrim: true },
+    });
+    expect(normSvg.mime).toBe('image/svg+xml');
+    expect(normSvg.detectedBbox?.trimmed).toBe(true);
+    expect(normSvg.width / normSvg.height).toBeGreaterThan(2.2);
+
+    // 4. Square, tall, ultra-wide, and low-res raster optical bounds
+    const squareBox = computeOpticalBox({ width: 256, height: 256, context: 'experience' });
+    expect(squareBox.width).toBe(36);
+    expect(squareBox.height).toBe(36);
+
+    const tallBox = computeOpticalBox({ width: 100, height: 200, context: 'experience' });
+    expect(tallBox.height).toBe(36);
+    expect(tallBox.width).toBe(18);
+
+    const wideBox = computeOpticalBox({ width: 800, height: 100, context: 'experience' });
+    expect(wideBox.width).toBeLessThanOrEqual(144);
+    expect(wideBox.height).toBeLessThanOrEqual(48);
+
+    const lowResBox = computeOpticalBox({ width: 16, height: 16, context: 'experience', isVector: false });
+    expect(lowResBox.width).toBeLessThanOrEqual(32); // never upscaled past 2x!
+
+    const credBox = computeOpticalBox({ width: 300, height: 100, context: 'credential' });
+    expect(credBox.width).toBeLessThanOrEqual(96);
+    expect(credBox.height).toBeLessThanOrEqual(32);
+
+    // 5. Non-destructive upload -> manual appearance adjustment -> reprocess preserves original
+    const uploaded = await uploadPrivateMedia(testCtx, {
+      fileBuffer: paddedTransparentLogo,
+      originalFilename: 'lepkom-padded.png',
+      claimedMime: 'image/png',
+      category: 'logos',
+      kind: 'institution_logo',
+      displayName: 'LePKom Padded',
+      altText: 'LePKom logo',
+    });
+    expect(uploaded.width).toBe(600);
+    expect(uploaded.height).toBe(600);
+    expect(uploaded.normalized_height).toBeLessThan(200);
+    expect(uploaded.normalization_version).toBe(1);
+
+    const adjusted = await updateAssetAppearance(testCtx, uploaded.id, {
+      autoTrim: true,
+      opticalScale: 1.2,
+      alignX: 'left',
+      alignY: 'center',
+      crop: null,
+      expectedVersion: uploaded.version,
+    });
+    expect(adjusted.version).toBe(2);
+    expect(adjusted.normalization_version).toBe(2);
+    expect((adjusted.appearance_settings as { opticalScale?: number })?.opticalScale).toBe(1.2);
+
+    const reprocessed = await reprocessMediaAsset(testCtx, uploaded.id);
+    expect(reprocessed.normalization_version).toBe(3);
+    expect(reprocessed.width).toBe(600); // preserved original dimensions intact!
   });
 });

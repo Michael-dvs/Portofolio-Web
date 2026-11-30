@@ -291,9 +291,19 @@ test.describe('CMS Security, Auth, CRUD, Media, Preview, Publishing & Public Reg
     await expect(page.locator('#cred-editor-panel')).toBeVisible();
     await page.screenshot({ path: `${SHOT_DIR}/10-credentials-desktop.png`, fullPage: true });
 
-    // Media Library + Upload dialog + Real PNG upload
+    // Media Library + Asset Registry + Adjust Appearance editor + Upload dialog + Real PNG upload
     await page.goto('/admin/media', { waitUntil: 'networkidle' });
     await page.screenshot({ path: `${SHOT_DIR}/11-media-library-desktop.png`, fullPage: true });
+
+    // Inspect uploaded Kubernetes SVG icon -> verify Adjust Appearance & Normalization panel
+    const k8sCard = page.locator('#media-library-grid .adm-media-card', { hasText: 'Kubernetes' }).first();
+    await k8sCard.locator('.inspect-asset-btn').click();
+    await expect(page.locator('#asset-inspect-dialog')).toBeVisible();
+    await expect(page.locator('#ins-appearance-section')).toBeVisible();
+    await page.locator('#ins-appearance-section').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOT_DIR}/27-appearance-editor-desktop.png`, fullPage: false });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#asset-inspect-dialog')).not.toBeVisible();
 
     await page.click('#open-upload-dialog');
     await expect(page.locator('#upload-dialog')).toBeVisible();

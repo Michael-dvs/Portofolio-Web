@@ -203,6 +203,11 @@ export interface AdminAssetRecord {
   caption: string | null;
   width: number | null;
   height: number | null;
+  normalized_object_path?: string | null;
+  normalized_width?: number | null;
+  normalized_height?: number | null;
+  normalization_version?: number;
+  appearance_settings?: Record<string, unknown> | null;
   file_size_bytes: number | null;
   original_filename: string | null;
   checksum: string | null;
@@ -212,6 +217,7 @@ export interface AdminAssetRecord {
   archived_at: string | null;
   updated_at: string;
   preview_url?: string | null;
+  original_preview_url?: string | null;
   references?: Array<{
     id: string;
     entity_type: string;
@@ -308,7 +314,8 @@ export interface TestStoreState {
   auditLogs: AdminAuditRecord[];
   publishRuns: AdminPublishRunRecord[];
   slugRedirects: AdminSlugRedirectRecord[];
-  blobData: Map<string, { mime: string; dataUri: string }>;
+  blobData: Map<string, { mime: string; dataUri: string; buffer?: Buffer }>;
+  normalizedBlobData: Map<string, { mime: string; dataUri: string }>;
   otpCooldownByEmail: Map<string, number>;
   simulateDeployFailure: boolean;
 }
@@ -559,6 +566,7 @@ function createInitialTestStore(): TestStoreState {
     publishRuns: [],
     slugRedirects: [],
     blobData: new Map(),
+    normalizedBlobData: new Map(),
     otpCooldownByEmail: new Map(),
     simulateDeployFailure: false,
   };

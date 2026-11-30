@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import BrandLogo from '@/components/shared/BrandLogo.astro';
+import NormalizedAsset from '@/components/shared/NormalizedAsset.astro';
 import Icon from '@/components/shared/Icon.astro';
 import { getLocalImageAsset, LEPKOM_AUTHENTIC_PHOTOS } from '@/lib/assets/localAssets';
 import {
@@ -109,15 +110,27 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
                 : '';
           const customLogoWidth =
             resolvedLogo.kind === 'registry'
-              ? resolvedLogo.asset.width ?? undefined
+              ? (resolvedLogo.asset.normalizedWidth ?? resolvedLogo.asset.width ?? undefined)
               : resolvedLogo.kind === 'custom'
-                ? resolvedLogo.asset.width ?? undefined
+                ? (resolvedLogo.asset.normalizedWidth ?? resolvedLogo.asset.width ?? undefined)
                 : undefined;
           const customLogoHeight =
             resolvedLogo.kind === 'registry'
-              ? resolvedLogo.asset.height ?? undefined
+              ? (resolvedLogo.asset.normalizedHeight ?? resolvedLogo.asset.height ?? undefined)
               : resolvedLogo.kind === 'custom'
-                ? resolvedLogo.asset.height ?? undefined
+                ? (resolvedLogo.asset.normalizedHeight ?? resolvedLogo.asset.height ?? undefined)
+                : undefined;
+          const customLogoMime =
+            resolvedLogo.kind === 'registry'
+              ? resolvedLogo.asset.mimeType
+              : resolvedLogo.kind === 'custom'
+                ? resolvedLogo.asset.mimeType
+                : undefined;
+          const customLogoAppearance =
+            resolvedLogo.kind === 'registry'
+              ? resolvedLogo.asset.appearanceSettings
+              : resolvedLogo.kind === 'custom'
+                ? resolvedLogo.asset.appearanceSettings
                 : undefined;
           const contextSubtitle = resolveGroupContextSubtitle(group.organization);
           const groupKeyAttr =
@@ -144,13 +157,14 @@ function getGroupPhotos(group: ExperienceOrgGroup): ResolvedExpPhoto[] {
                   />
                 )}
                 {(resolvedLogo.kind === 'registry' || (resolvedLogo.kind === 'custom' && !customLocalLogo)) && customRemoteLogoUrl && (
-                  <img
+                  <NormalizedAsset
                     src={customRemoteLogoUrl}
                     alt={customLogoAlt}
+                    context="experience"
                     width={customLogoWidth}
                     height={customLogoHeight}
-                    loading="lazy"
-                    decoding="async"
+                    mimeType={customLogoMime}
+                    appearance={customLogoAppearance}
                     class="exp-org__logo exp-org__custom-logo"
                   />
                 )}

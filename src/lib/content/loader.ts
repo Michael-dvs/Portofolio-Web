@@ -251,9 +251,7 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
       .limit(60),
     client
       .from('portfolio_assets')
-      .select(
-        'source_key, category, kind, mime_type, alt_text, width, height, bucket, object_path, public_bucket, public_object_path, approval_state, editorial_state, storage_visibility'
-      )
+      .select('*')
       .eq('editorial_state', 'published')
       .eq('approval_state', 'approved')
       .eq('storage_visibility', 'public')
@@ -519,9 +517,10 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
             .map((seg: string) => encodeURIComponent(seg))
             .join('/')}`
         : null;
+      const rawRec = row as unknown as Record<string, unknown>;
       return {
         sourceKey: row.source_key,
-        displayName: (row as unknown as { display_name?: string | null }).display_name ?? null,
+        displayName: (rawRec.display_name as string | null | undefined) ?? null,
         category: row.category,
         kind: row.kind as RegistryAsset['kind'],
         mimeType: row.mime_type,
@@ -529,6 +528,12 @@ async function fetchDatasetFromSupabase(): Promise<RawContentDataset> {
         publicUrl,
         width: row.width,
         height: row.height,
+        normalizedWidth: (rawRec.normalized_width as number | null | undefined) ?? null,
+        normalizedHeight: (rawRec.normalized_height as number | null | undefined) ?? null,
+        appearanceSettings:
+          rawRec.appearance_settings && typeof rawRec.appearance_settings === 'object'
+            ? (rawRec.appearance_settings as RegistryAsset['appearanceSettings'])
+            : undefined,
       };
     }),
   };

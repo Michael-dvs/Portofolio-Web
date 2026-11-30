@@ -367,6 +367,7 @@ export type Database = {
       portfolio_assets: {
         Row: {
           alt_text: string
+          appearance_settings: Json
           approval_state: string
           archived_at: string | null
           attribution_url: string | null
@@ -382,6 +383,10 @@ export type Database = {
           id: string
           kind: string
           mime_type: string
+          normalization_version: number
+          normalized_height: number | null
+          normalized_object_path: string | null
+          normalized_width: number | null
           object_path: string
           original_filename: string | null
           page_count: number | null
@@ -395,6 +400,7 @@ export type Database = {
         }
         Insert: {
           alt_text: string
+          appearance_settings?: Json
           approval_state?: string
           archived_at?: string | null
           attribution_url?: string | null
@@ -410,6 +416,10 @@ export type Database = {
           id?: string
           kind: string
           mime_type: string
+          normalization_version?: number
+          normalized_height?: number | null
+          normalized_object_path?: string | null
+          normalized_width?: number | null
           object_path: string
           original_filename?: string | null
           page_count?: number | null
@@ -423,6 +433,7 @@ export type Database = {
         }
         Update: {
           alt_text?: string
+          appearance_settings?: Json
           approval_state?: string
           archived_at?: string | null
           attribution_url?: string | null
@@ -438,6 +449,10 @@ export type Database = {
           id?: string
           kind?: string
           mime_type?: string
+          normalization_version?: number
+          normalized_height?: number | null
+          normalized_object_path?: string | null
+          normalized_width?: number | null
           object_path?: string
           original_filename?: string | null
           page_count?: number | null
